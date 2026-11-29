@@ -4,6 +4,43 @@ All notable changes to **KMPMedia** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [1.53.0] — 2026-11-29
+
+> **Tap indicator overlay for demos and guided tutorials.**
+> `OGTapRipple` — concentric expanding rings and a centre dot that pulse outward from any touch
+> point, with preset styles for fingerprint demos, neon game UI, and ghost hints.
+
+### Added — Tap indicator (`fx/`)
+- **`OGTapRippleSpec`** — data-defined, `@Serializable` spec: `color`, `dotColor`, `ringCount`
+  (1–4 rings per tap), `ringStagger` (time offset between rings), `maxRadius`, `decayLambda`,
+  `lineWidth`, `dotRadius`, `peakAlpha`. Duration auto-derived from `decayLambda` (3 × time
+  constant, clamped 400ms–4s).
+- **`OGTapRippleEvent`** — a normalised tap position `(cx, cy)` with a millisecond timestamp.
+- **`OGTapRippleState`** — `spawn(cx, cy, nowMs)` adds events; `cull()` removes expired ones
+  automatically each frame. Caps at 32 live events.
+- **`rememberOGTapRippleState()`** — Composable factory.
+- **`OGTapRippleView(spec/state, modifier, playing)`** — standalone transparent `Canvas`
+  composable. Place in a `Box` over any content to overlay the indicators. The convenience
+  overload manages its own state and returns it.
+- **`Modifier.ogTapRipple(state, spec)`** — draws rings on top of the modified composable's
+  existing content (uses `composed {}` with its own frame loop). The natural fit for attaching
+  demo-mode indicators to an existing interactive composable (e.g. a keyboard or game board).
+- **`DrawScope.drawOGTapRippleFrame(...)`** — shared render function for custom canvases and
+  future export/baking.
+- **`OGTapRipple`** codec + 3 presets:
+  - `FINGER` — soft white double-pulse with a centre dot; universal demo-mode fingerprint indicator.
+  - `NEON` — bright cyan single ring, no dot; sharp game UI / keyboard highlight.
+  - `GHOST` — near-invisible single wide ring; subtle guided-interaction hint.
+- **Ring animation**: decelerated expansion (`p^0.55` for a fast burst that coasts outward),
+  exponential alpha decay (`(1−p) · e^(−λ·p)`), dot fades in the first 35% of duration.
+- **7 `commonTest` tests** — presets/codec round-trip, sanitize clamp, duration ordering,
+  state spawn/cull, 32-event cap, position clamp.
+
+### Total tests
+1000 JVM, iOS compile-verified.
+
+---
+
 ## [1.52.0] — 2026-11-17
 
 > **Silhouette billboard characters + seeded procedural pattern primitives.**
