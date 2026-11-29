@@ -4,7 +4,7 @@ All notable changes to **KMPMedia** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/).
 
-## [1.53.0] — 2026-11-29
+## [1.57.0] — 2026-11-29
 
 > **Tap indicator overlay for demos and guided tutorials.**
 > `OGTapRipple` — concentric expanding rings and a centre dot that pulse outward from any touch
