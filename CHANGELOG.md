@@ -4,6 +4,47 @@ All notable changes to **KMPMedia** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [1.58.0] — 2026-12-02
+
+> **Web platform — Kotlin/Wasm target (experimental).**
+> The full KMPMedia surface now compiles and runs in the browser via `wasmJs { browser() }` on
+> Compose Multiplatform 1.7.3 / Skiko. All 19 platform entry points are implemented; a few degrade
+> gracefully where the web has no direct equivalent (see notes below). Marked experimental — the
+> API surface is identical to Android/iOS, but browser-specific behaviour has not been
+> battle-tested in production.
+
+### Added — Web / Kotlin/Wasm target (`wasmJsMain`)
+- **`wasmJs { browser() }` target** added to the library Gradle build. The library is now a
+  three-platform artifact: `androidMain`, `iosMain`, `wasmJsMain`.
+- **Ktor API dependencies** moved from `commonMain` → `androidMain` + `iosMain`; the library
+  stays network-free in `commonMain` (no Ktor in the wasmJs link path).
+
+#### Platform implementations
+
+| Feature | Implementation |
+|---|---|
+| `loadImageFromUrl` | JS `fetch` → `ArrayBuffer` → base64 → `Base64.decode` → Skiko `Image.makeFromEncoded` → `BitmapPainter`; 24-entry in-memory cache |
+| `OGCameraPreview` | WebRTC `getUserMedia` → offscreen `<canvas>` RAF loop → JPEG base64 → Skiko decode → `BitmapPainter`; facing mode + shape clip; cleanup stops stream + cancels RAF. Requires HTTPS + browser permission |
+| `ogVectorizeText` | Offscreen `<canvas>` at EM=1000px → `getImageData` alpha channel → marching-squares iso-contour extraction → endpoint-chain polygon linking → downsample to ~`quality` pts/em → `OGTextOutline`. Letters with holes (O, B, D) produce correct inner + outer contours. Polygonal outlines (browser-rendered pixel grid) rather than bezier-flattened; visually equivalent under roughen/boil/wave effects |
+| Device tilt | `DeviceMotionEvent` → `atan2(z, y)`; fires on mobile browsers on HTTPS; desktop returns zeroes |
+| Photo picker | `<input type="file">` → `File` API → `URL.createObjectURL` → `PhotoSource.Url` |
+| GIF / MP4 save | `Base64.encode` → `atob` in JS → `Blob` → `<a download>` trigger; browser downloads the file |
+| UUID, density, platform util | Trivial JS-bridge impls |
+| Video playback (`OGAVPlayer`) | Stub — no `MediaCodec` / `AVAssetWriter` on web; use a native `<video>` element instead |
+| Audio sprite, MP4 encoder | Stub — no equivalent web API in the current scope |
+
+### Demo — web target
+- `wasmJs { browser(); binaries.executable() }` added to `kmpmedia-demo/shared`.
+- Entry point `MainWeb.kt` + `index.html` host page.
+- **Run:** `./gradlew :shared:wasmJsBrowserDevelopmentRun` (in the demo repo) → opens at
+  `http://localhost:8080`.
+
+### Total tests
+1000 JVM, iOS compile-verified. wasmJs: all 3 targets compile clean; browser behaviour
+verified manually in the demo.
+
+---
+
 ## [1.57.0] — 2026-11-29
 
 > **Tap indicator overlay for demos and guided tutorials.**

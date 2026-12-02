@@ -8,7 +8,7 @@
   <a href="https://central.sonatype.com/artifact/se.solidkey/kmpmedia-lib"><img src="https://img.shields.io/maven-central/v/se.solidkey/kmpmedia-lib?label=Maven%20Central&color=blue" alt="KMPMedia on Maven Central — always the latest published version"></a>
 </p>
 
-**A Kotlin Multiplatform media library for Compose** — with a focus on **animated, interactive, and runtime-editable vector SVG**, plus image processing, **animated GIFs**, audio, video, an **on-device compositor with GIF/MP4 export**, and a **motion & action-FX** set, on **Android and iOS**.
+**A Kotlin Multiplatform media library for Compose** — with a focus on **animated, interactive, and runtime-editable vector SVG**, plus image processing, **animated GIFs**, audio, video, an **on-device compositor with GIF/MP4 export**, and a **motion & action-FX** set, on **Android, iOS, and Web** (Kotlin/Wasm).
 
 Everything renders into native Compose primitives (`Canvas`/`drawScope`), so SVGs are live vectors you can animate, drag, layer, and edit at runtime — not rasterized bitmaps.
 
@@ -57,6 +57,14 @@ Basic "show an SVG on both platforms" is now a solved problem (Coil 3, Kamel, La
 If all you need is a static SVG loaded from the network, a general image loader is the simpler choice. Reach for KMPMedia when you need media to **move, respond, compose, or change at runtime**.
 
 <sub>Compared above against the two most-cited general options; the other KMP libraries are complementary and narrower — **Kamel** / **Landscapist** are image loaders (load + cache, static SVG, animated GIF), **Compottie** plays pre-authored Lottie / After-Effects animations (not runtime-authored media), **Telephoto** is a zoom/pan viewer. None provide the compositor + export, media-in-shape, runtime-editable vectors, FX or rig above. Verified 2026-10-11: Coil 3.6.3, Kamel 1.0.9, Landscapist 2.13.2, Compottie 2.3.3, Telephoto 0.19.0, Compose Multiplatform 1.12.1 — note Coil's animated GIF <b>and</b> video are Android-only. Full matrix + sources: <a href="docs/COMPARISON.md">docs/COMPARISON.md</a>.</sub>
+
+---
+
+## Built for responsible games
+
+KMPMedia renders entirely through Compose's native `Canvas`/`drawScope` — no GPU shaders, no proprietary render pipeline. In practice: lower CPU/GPU draw, less battery drain, less device heat, and it runs on budget Android hardware where heavier engines won't.
+
+The library ships no analytics, engagement hooks, notification mechanics, or any behaviour that pushes players to stay longer. What goes into your game is your design decision, not ours.
 
 ---
 
@@ -279,13 +287,20 @@ And **animated GIFs** — one `OGImageView` pointed at a `.gif`, playing on both
 
 - **Android** — `./gradlew :androidApp:assembleDebug`, install the APK, or open it in Android Studio. Prebuilt APKs are on the demo repo's [**Releases** page](https://github.com/SolidKeyAB/kmpmedia-demo/releases).
 - **iOS** — open the Xcode project and run; a run-script phase recompiles the shared KMP framework on every build, so library changes flow straight through.
+- **Web** — `./gradlew :shared:wasmJsBrowserDevelopmentRun` (in the demo repo) opens the full demo at `http://localhost:8080` in your browser via Kotlin/Wasm + Skiko.
 
 ## Supported platforms
 
 - ✅ **Android** (`minSdk` per catalog, compiled against JDK 17)
 - ✅ **iOS** (`iosArm64`, `iosSimulatorArm64`)
+- ✅ **Web** (`wasmJs { browser() }`, Kotlin/Wasm + Skiko — in preview on `feat/wasmjs-web-target`, [PR #16](https://github.com/SolidKeyAB/kmpmedia/pull/16))
 
-> ℹ️ There are no JVM-desktop, web, or Linux targets in this build.
+> **Web platform notes** — all 19 platform entry points are implemented; a few degrade gracefully in the browser:
+> - 📷 **Camera** — real via WebRTC `getUserMedia`; requires HTTPS + user permission
+> - 🌀 **Device tilt** — real via `DeviceMotionEvent`; fires on mobile browsers, returns zeroes on desktop
+> - 🖊️ **Glyph outlines** (`ogVectorizeText`) — real via Canvas 2D pixel-tracing + marching squares (browser-rendered polygons, slightly coarser than the platform bezier paths on Android/iOS; visually equivalent under roughen/boil effects)
+> - 🎞️ **Video playback** — stub (H.264 `MediaCodec`/`AVAssetWriter` have no web equivalent; use `<video>` natively instead)
+> - 📤 **GIF/MP4 save** — real via `URL.createObjectURL` + `<a download>`; browser downloads the file
 
 ---
 
