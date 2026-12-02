@@ -47,6 +47,11 @@ kotlin {
         }
     }
 
+    // Web target — Compose Multiplatform 1.7.3 supports wasmJs via Skiko
+    wasmJs {
+        browser()
+    }
+
     sourceSets {
 
         val commonMain by getting {
@@ -61,11 +66,6 @@ kotlin {
                 // ✅ Expose Serialization (sample app needs it)
                 api(libs.kotlinx.serialization.core)
                 api(libs.kotlinx.serialization.json) // JSON codec for the AI-interop layer (OGAiVector)
-
-                // ✅ Expose Ktor (sample app likely does networking)
-                api(libs.ktor.client.core)
-                api(libs.ktor.client.content.negotiation)
-                api(libs.ktor.serialization.kotlinx.json)
 
                 // ✅ Expose JetBrains Compose dependencies
                 api(compose.runtime)
@@ -103,6 +103,11 @@ kotlin {
                 implementation(libs.androidx.ui.android) // ✅ Android UI utilities
                 implementation(libs.androidx.ui.unit.android) // ✅ Android UI unit utilities
                 implementation(libs.compose.ui.tooling.preview) // ✅ Android Studio preview
+
+                // Ktor re-exported for Android consumers
+                api(libs.ktor.client.core)
+                api(libs.ktor.client.content.negotiation)
+                api(libs.ktor.serialization.kotlinx.json)
             }
         }
 
@@ -112,7 +117,18 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(compose.ui)
                 api(libs.ktor.client.darwin) // Darwin engine for iOS
-                implementation(libs.kermit) //Add latest version
+                // Ktor re-exported for iOS consumers
+                api(libs.ktor.client.core)
+                api(libs.ktor.client.content.negotiation)
+                api(libs.ktor.serialization.kotlinx.json)
+                implementation(libs.kermit)
+            }
+        }
+
+        val wasmJsMain by getting {
+            dependencies {
+                implementation(compose.ui)
+                implementation(libs.kotlinx.coroutines.core)
             }
         }
 
