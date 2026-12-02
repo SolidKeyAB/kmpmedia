@@ -11,11 +11,12 @@ class OGDebrisTest {
 
     @Test
     fun presets_exist_and_are_case_insensitive() {
-        for (n in listOf("rock_earth", "rock_space", "glass", "moon", "lava"))
+        for (n in listOf("rock_earth", "rock_space", "glass", "moon", "lava", "water_soil", "water_concrete"))
             assertNotNull(OGDebris.preset(n), "preset $n")
         assertNotNull(OGDebris.preset("ROCK_EARTH"))
         assertNotNull(OGDebris.preset("Glass"))
-        assertEquals(5, OGDebris.presets.size)
+        assertNotNull(OGDebris.preset("WATER_SOIL"))
+        assertEquals(7, OGDebris.presets.size)
     }
 
     @Test

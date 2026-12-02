@@ -100,6 +100,35 @@ object OGDebris {
         duration = 1.4f,
     )
 
+    /**
+     * Water droplet hitting soil — muddy brown drops crown upward, arc back down under full gravity.
+     * Pairs with [OGShockwave.SPLASH] or [OGRipple] for the surface ring.
+     */
+    val WATER_SOIL = OGDebrisSpec(
+        name = "water_soil",
+        fragmentColor = "#795548", dustColor = "#A1887F",
+        fragmentCount = 14, dustCount = 10,
+        gravity = 980f, speed = 0.42f,
+        spread = 130f, impactAngleDeg = 270f,
+        fragmentSize = 0.018f, fragmentShape = OGDebrisShape.CIRCLE,
+        duration = 1.0f,
+    )
+
+    /**
+     * Water droplet hitting solid ground (concrete / rock) — clean blue-white drops spray upward,
+     * fall back down fast. Pairs with [OGShockwave.SPLASH] for the surface ring.
+     */
+    val WATER_CONCRETE = OGDebrisSpec(
+        name = "water_concrete",
+        fragmentColor = "#4FC3F7", dustColor = "#E1F5FE",
+        fragmentCount = 16, dustCount = 8,
+        gravity = 980f, speed = 0.50f,
+        spread = 120f, impactAngleDeg = 270f,
+        fragmentSize = 0.015f, fragmentShape = OGDebrisShape.CIRCLE,
+        duration = 0.9f,
+    )
+
     val presets: Map<String, OGDebrisSpec> =
-        listOf(ROCK_EARTH, ROCK_SPACE, GLASS, MOON, LAVA).associateBy { it.name!! }
+        listOf(ROCK_EARTH, ROCK_SPACE, GLASS, MOON, LAVA, WATER_SOIL, WATER_CONCRETE)
+            .associateBy { it.name!! }
 }
