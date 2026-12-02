@@ -4,6 +4,27 @@ All notable changes to **KMPMedia** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [1.59.0] — 2026-12-02
+
+> **Impact physics — `OGDebris` gravity-arc fragment burst.**
+> New FX primitive: fragments ejected from a collision point follow parabolic arcs under
+> configurable gravity. Set `gravity = 0` for zero-g (space), `980` for Earth, `162` for Moon.
+> 7 built-in presets cover rock, glass, water, lava, and space impacts.
+
+### Added
+- **`OGDebris`** (`com.solidkey.painpoints.fx`) — gravity-arc debris burst.
+  - `OGDebrisSpec`: `gravity` (dp/s²), `speed`, `spread`, `impactAngleDeg`, `fragmentCount`,
+    `dustCount`, `fragmentShape` (`ROCK` / `SHARD` / `SPLINTER` / `CIRCLE`), `duration`, `seed`.
+  - `debrisParticles()` — resolve fragment initial conditions once from spec + seed (deterministic,
+    cross-platform identical); reuse every frame.
+  - `drawOGDebrisFrame()` — parabolic physics: `y(t) = originY + vy·t + ½·(gravity/minSide)·t²`.
+    `gravity = 0` gives straight-line zero-g trajectories.
+  - `OGDebrisView` composable.
+  - **7 presets:** `ROCK_EARTH` (980 dp/s²), `ROCK_SPACE` (zero-g omnidirectional),
+    `GLASS` (SHARD fragments), `MOON` (162 dp/s², long arcs), `LAVA` (SPLINTER),
+    `WATER_SOIL` (muddy drops, 980 dp/s²), `WATER_CONCRETE` (clean drops, 980 dp/s²).
+  - Pairs with existing `OGShockwave` + `OGCrack` for a full collision scene.
+
 ## [1.58.0] — 2026-12-02
 
 > **Web platform — Kotlin/Wasm target (experimental).**
