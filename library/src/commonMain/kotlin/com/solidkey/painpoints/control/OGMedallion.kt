@@ -39,6 +39,8 @@ enum class OGMedallionShape {
     SCALLOP_STAR,
     /** Molded circular coin with concentric raised rims and embossed return arc (↺). */
     RETURN_COIN,
+    /** Molded circular coin, same rim as [RETURN_COIN], embossed with two crossing shuffle arrows (🔀). */
+    SHUFFLE_COIN,
     /** Two physical overlapping wooden/ivory game tiles with exchange arrows (⇄). */
     OVERLAPPING_TILES,
     /** Sculpted forward chevron arrow plaque with metallic bevel edges (⏭). */
@@ -153,6 +155,14 @@ fun OGMedallion(
                 }
                 OGMedallionShape.RETURN_COIN -> {
                     draw3DReturnCoin(
+                        center = Offset(cx, cy),
+                        radius = minDim * 0.46f,
+                        baseColor = baseColor,
+                        isPressed = isPressed,
+                    )
+                }
+                OGMedallionShape.SHUFFLE_COIN -> {
+                    draw3DShuffleCoin(
                         center = Offset(cx, cy),
                         radius = minDim * 0.46f,
                         baseColor = baseColor,
@@ -582,27 +592,81 @@ fun DrawScope.draw3DReturnCoin(
     // Inner recessed plate
     drawCircle(baseColor.shift(-0.15f), radius = radius * 0.72f, center = center)
 
-    // Embossed return arc arrow (↺)
-    val rArc = radius * 0.44f
-    val arcPath = Path().apply {
-        // Draw 270-degree circular arc
-        val arcRect = androidx.compose.ui.geometry.Rect(center.x - rArc, center.y - rArc, center.x + rArc, center.y + rArc)
-        arcTo(arcRect, startAngleDegrees = -120f, sweepAngleDegrees = 270f, forceMoveTo = true)
+    // Embossed "return" hook arrow (↩): a shaft pointing LEFT (back) with an arrowhead, hooking
+    // downward on the right. The universal return/undo mark — clearer and less busy than a full circle,
+    // and read here as "send the placed tiles back to the rack".
+    val shaftY = center.y - radius * 0.14f
+    val xLeft = center.x - radius * 0.40f
+    val xRight = center.x + radius * 0.22f
+    val a = radius * 0.17f
+    val glyph = Path().apply {
+        // arrowhead (pointing left)
+        moveTo(xLeft + a, shaftY - a)
+        lineTo(xLeft, shaftY)
+        lineTo(xLeft + a, shaftY + a)
+        // shaft + rounded hook curving downward on the right
+        moveTo(xLeft, shaftY)
+        lineTo(xRight, shaftY)
+        quadraticTo(center.x + radius * 0.46f, shaftY, center.x + radius * 0.30f, center.y + radius * 0.30f)
     }
-    // Shadow bevel under arrow
-    drawPath(arcPath, color = baseColor.shift(-0.50f), style = Stroke(width = 4.5f, cap = StrokeCap.Round))
-    drawPath(arcPath, color = Color.White.copy(alpha = 0.75f), style = Stroke(width = 2.5f, cap = StrokeCap.Round))
+    // Emboss: dark bevel under, white highlight over — matches the coin's sculpted treatment.
+    drawPath(glyph, color = baseColor.shift(-0.50f), style = Stroke(width = 4.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(glyph, color = Color.White.copy(alpha = 0.82f), style = Stroke(width = 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
 
-    // Arrowhead at the end of the arc
-    val aHead = -120f * (PI.toFloat() / 180f)
-    val hx = center.x + cos(aHead) * rArc
-    val hy = center.y + sin(aHead) * rArc
-    val arrowHead = Path().apply {
-        moveTo(hx - 8f, hy - 4f)
-        lineTo(hx + 1f, hy)
-        lineTo(hx - 2f, hy + 8f)
+/**
+ * Molded circular coin — identical base/rim/plate to [draw3DReturnCoin] — embossed with two crossing
+ * shuffle arrows (🔀): straight strokes that cross at centre, both arrowheads on the trailing (right)
+ * side. Shares the coin material so it reads as a sibling of the return coin, distinct from it (single
+ * arc) and from the overlapping-tiles exchange token (two tiles).
+ */
+fun DrawScope.draw3DShuffleCoin(
+    center: Offset,
+    radius: Float,
+    baseColor: Color,
+    isPressed: Boolean,
+) {
+    if (!isPressed) {
+        drawCircle(Color.Black.copy(alpha = 0.22f), radius = radius, center = Offset(center.x + 2f, center.y + 3f))
     }
-    drawPath(arrowHead, color = Color.White.copy(alpha = 0.85f), style = Stroke(width = 2.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+    // Outer coin surface with 135-deg bevel gradient (same as the return coin)
+    val coinGrad = Brush.linearGradient(
+        colors = listOf(baseColor.shift(0.30f), baseColor, baseColor.shift(-0.30f)),
+        start = Offset(center.x - radius, center.y - radius),
+        end = Offset(center.x + radius, center.y + radius),
+    )
+    drawCircle(coinGrad, radius = radius, center = center)
+
+    // Concentric raised toroidal rim
+    val rRim = radius * 0.88f
+    drawCircle(baseColor.shift(0.40f), radius = rRim, center = center, style = Stroke(width = 3.5f))
+    drawCircle(baseColor.shift(-0.45f), radius = rRim - 3.5f, center = center, style = Stroke(width = 1.2f))
+
+    // Inner recessed plate
+    drawCircle(baseColor.shift(-0.15f), radius = radius * 0.72f, center = center)
+
+    // Two crossing shuffle arrows embossed on the plate.
+    val hw = radius * 0.46f   // horizontal half-span
+    val hh = radius * 0.30f   // vertical half-span
+    // Arrow A: top-left → bottom-right ; Arrow B: bottom-left → top-right (they cross at centre).
+    val aStart = Offset(center.x - hw, center.y - hh)
+    val aEnd = Offset(center.x + hw, center.y + hh)
+    val bStart = Offset(center.x - hw, center.y + hh)
+    val bEnd = Offset(center.x + hw, center.y - hh)
+
+    fun emboss(p: Path) {
+        drawPath(p, color = baseColor.shift(-0.50f), style = Stroke(width = 4.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(p, color = Color.White.copy(alpha = 0.82f), style = Stroke(width = 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+
+    // Shafts
+    emboss(Path().apply { moveTo(aStart.x, aStart.y); lineTo(aEnd.x, aEnd.y) })
+    emboss(Path().apply { moveTo(bStart.x, bStart.y); lineTo(bEnd.x, bEnd.y) })
+    // Arrowhead at A end (pointing down-right): barbs back-left and back-up
+    emboss(Path().apply { moveTo(aEnd.x - 8f, aEnd.y - 1f); lineTo(aEnd.x, aEnd.y); lineTo(aEnd.x - 1f, aEnd.y - 8f) })
+    // Arrowhead at B end (pointing up-right): barbs back-left and back-down
+    emboss(Path().apply { moveTo(bEnd.x - 8f, bEnd.y + 1f); lineTo(bEnd.x, bEnd.y); lineTo(bEnd.x - 1f, bEnd.y + 8f) })
 }
 
 /**
