@@ -592,26 +592,29 @@ fun DrawScope.draw3DReturnCoin(
     // Inner recessed plate
     drawCircle(baseColor.shift(-0.15f), radius = radius * 0.72f, center = center)
 
-    // Embossed "return" hook arrow (↩): a shaft pointing LEFT (back) with an arrowhead, hooking
-    // downward on the right. The universal return/undo mark — clearer and less busy than a full circle,
-    // and read here as "send the placed tiles back to the rack".
-    val shaftY = center.y - radius * 0.14f
-    val xLeft = center.x - radius * 0.40f
-    val xRight = center.x + radius * 0.22f
-    val a = radius * 0.17f
-    val glyph = Path().apply {
-        // arrowhead (pointing left)
-        moveTo(xLeft + a, shaftY - a)
-        lineTo(xLeft, shaftY)
-        lineTo(xLeft + a, shaftY + a)
-        // shaft + rounded hook curving downward on the right
-        moveTo(xLeft, shaftY)
-        lineTo(xRight, shaftY)
-        quadraticTo(center.x + radius * 0.46f, shaftY, center.x + radius * 0.30f, center.y + radius * 0.30f)
+    // Embossed return arc arrow (↺): a 270° circular sweep with an arrowhead — the classic circular
+    // "recall / revert" mark. Kept visually distinct from the SHUFFLE_COIN's crossing arrows so the two
+    // rack verbs never read as the same glyph.
+    val rArc = radius * 0.44f
+    val arcPath = Path().apply {
+        // Draw 270-degree circular arc
+        val arcRect = androidx.compose.ui.geometry.Rect(center.x - rArc, center.y - rArc, center.x + rArc, center.y + rArc)
+        arcTo(arcRect, startAngleDegrees = -120f, sweepAngleDegrees = 270f, forceMoveTo = true)
     }
-    // Emboss: dark bevel under, white highlight over — matches the coin's sculpted treatment.
-    drawPath(glyph, color = baseColor.shift(-0.50f), style = Stroke(width = 4.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(glyph, color = Color.White.copy(alpha = 0.82f), style = Stroke(width = 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    // Shadow bevel under arrow
+    drawPath(arcPath, color = baseColor.shift(-0.50f), style = Stroke(width = 4.5f, cap = StrokeCap.Round))
+    drawPath(arcPath, color = Color.White.copy(alpha = 0.75f), style = Stroke(width = 2.5f, cap = StrokeCap.Round))
+
+    // Arrowhead at the end of the arc
+    val aHead = -120f * (PI.toFloat() / 180f)
+    val hx = center.x + cos(aHead) * rArc
+    val hy = center.y + sin(aHead) * rArc
+    val arrowHead = Path().apply {
+        moveTo(hx - 8f, hy - 4f)
+        lineTo(hx + 1f, hy)
+        lineTo(hx - 2f, hy + 8f)
+    }
+    drawPath(arrowHead, color = Color.White.copy(alpha = 0.85f), style = Stroke(width = 2.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 /**
