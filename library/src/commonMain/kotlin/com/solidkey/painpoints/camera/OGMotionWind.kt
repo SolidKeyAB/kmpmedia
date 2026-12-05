@@ -13,12 +13,18 @@ import com.solidkey.painpoints.motion.OGSpringValue
  * One smoothed motion reading — "how much is moving, and where."
  * [directionX] is the motion centroid in screen space (after mirroring):
  * the user's right hand waving right reads positive.
+ * [directionY] is the vertical centroid: −1 = motion at top of frame (body rising/jumping),
+ * +1 = motion at bottom of frame (legs/landing).
  */
 data class OGMotionWindSample(
     /** Left→right position of the motion: −1 (far left) … 0 (centered/still) … +1 (far right). */
     val directionX: Float = 0f,
     /** How much of the frame is moving: 0 (still) … 1 (≥ [OGMotionWindSpec.maxMotionFraction]). */
     val magnitude: Float = 0f,
+    /** Top→bottom centroid of motion: −1 (top of frame, body rising) … +1 (bottom, legs/landing). */
+    val directionY: Float = 0f,
+    /** Lateral spread of motion: 0 (concentrated in center) … 1 (arms spread full width). */
+    val spreadX: Float = 0f,
 ) {
     companion object {
         val STILL = OGMotionWindSample()
@@ -133,6 +139,8 @@ internal fun computeMotionWind(
     var movedCount = 0
     var weightSum = 0L
     var weightedX = 0L
+    var weightedX2 = 0L
+    var weightedY = 0L
     var i = 0
     for (y in 0 until height) {
         for (x in 0 until width) {
@@ -144,6 +152,8 @@ internal fun computeMotionWind(
                 movedCount++
                 weightSum += excess
                 weightedX += excess.toLong() * x
+                weightedX2 += excess.toLong() * x * x
+                weightedY += excess.toLong() * y
             }
             i++
         }
@@ -152,24 +162,31 @@ internal fun computeMotionWind(
     if (weightSum == 0L) return OGMotionWindSample.STILL
 
     val cx = weightedX.toFloat() / weightSum
+    val cy = weightedY.toFloat() / weightSum
     val directionX = ((cx / (width - 1)) * 2f - 1f).coerceIn(-1f, 1f)
+    // cy=0 → top of frame (body rising) → directionY=-1; cy=height-1 → bottom → directionY=+1
+    val directionY = ((cy / (height - 1)) * 2f - 1f).coerceIn(-1f, 1f)
+    val varX = (weightedX2.toFloat() / weightSum) - (cx * cx)
+    val spreadX = (kotlin.math.sqrt(varX.coerceAtLeast(0f)) / (width * 0.5f)).coerceIn(0f, 1f)
     val maxMoved = (n * maxMotionFraction).coerceAtLeast(1f)
     val magnitude = (movedCount / maxMoved).coerceIn(0f, 1f)
 
-    return OGMotionWindSample(directionX, magnitude)
+    return OGMotionWindSample(directionX, magnitude, directionY, spreadX)
 }
 
 // ── Processor — diffs frames, smooths via OGSpring, emits ────────────────────
 
-/** Owns prev-frame state and the two smoothing springs. Must be called from ONE background thread. */
+/** Owns prev-frame state and the four smoothing springs. Must be called from ONE background thread. */
 internal class OGMotionWindProcessor(
     private val spec: OGMotionWindSpec,
     private val emit: (OGMotionWindSample) -> Unit,
 ) {
     private var prev: ByteArray? = null
     private var prevNanos = 0L
-    private val dir = OGSpringValue(0f)
-    private val mag = OGSpringValue(0f)
+    private val dir     = OGSpringValue(0f)
+    private val mag     = OGSpringValue(0f)
+    private val dirY    = OGSpringValue(0f)
+    private val spreadX = OGSpringValue(0f)
 
     fun onLumaFrame(curr: ByteArray, timestampNanos: Long) {
         val p = prev
@@ -183,8 +200,15 @@ internal class OGMotionWindProcessor(
         val dt = ((timestampNanos - prevNanos) / 1_000_000_000f).coerceIn(0f, 0.25f)
         prevNanos = timestampNanos
 
-        dir.update(target = rawDir, dt = dt, spec = spec.directionSpring)
-        mag.update(target = raw.magnitude, dt = dt, spec = spec.magnitudeSpring)
-        emit(OGMotionWindSample(dir.value.coerceIn(-1f, 1f), mag.value.coerceIn(0f, 1f)))
+        dir.update(target = rawDir,          dt = dt, spec = spec.directionSpring)
+        mag.update(target = raw.magnitude,   dt = dt, spec = spec.magnitudeSpring)
+        dirY.update(target = raw.directionY, dt = dt, spec = spec.directionSpring)
+        spreadX.update(target = raw.spreadX, dt = dt, spec = spec.directionSpring)
+        emit(OGMotionWindSample(
+            dir.value.coerceIn(-1f, 1f),
+            mag.value.coerceIn(0f, 1f),
+            dirY.value.coerceIn(-1f, 1f),
+            spreadX.value.coerceIn(0f, 1f),
+        ))
     }
 }
