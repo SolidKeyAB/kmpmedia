@@ -1,12 +1,13 @@
 package com.solidkey.painpoints.audio.playing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.solidkey.painpoints.source.OGSource
 
 actual class OGAudioPlayer {
     actual companion object {
         @Composable
-        actual fun create(): OGAudioPlayer = OGAudioPlayer()
+        actual fun create(): OGAudioPlayer = remember { OGAudioPlayer() }
     }
 
     actual fun load(source: OGSource, config: OGAudioPlaybackConfig, onError: ((String) -> Unit)?) {

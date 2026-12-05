@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.solidkey.painpoints.source.OGSource
 
@@ -20,7 +21,9 @@ actual class OGAudioPlayer(private val context: Context) {
         @Composable
         actual fun create(): OGAudioPlayer {
             val ctx = LocalContext.current
-            return OGAudioPlayer(ctx)
+            // Keep one player across recompositions — a fresh instance each frame would never be
+            // the one load() ran on, so play()/stop() would act on an unloaded player.
+            return remember { OGAudioPlayer(ctx) }
         }
     }
 
@@ -58,7 +61,17 @@ actual class OGAudioPlayer(private val context: Context) {
             try {
                 when (source) {
                     is OGSource.FilePath -> setDataSource(source.path)
-                    is OGSource.Url -> setDataSource(source.url)
+                    is OGSource.Url -> {
+                        // Android assets aren't real files on disk — MediaPlayer.setDataSource(String)
+                        // can't open a file:///android_asset/… URL (e.g. a Compose-resources Res.getUri).
+                        // Open an AssetFileDescriptor for those; pass everything else through unchanged.
+                        val assetPath = source.url.substringAfter("/android_asset/", missingDelimiterValue = "")
+                        if (assetPath.isNotEmpty()) {
+                            context.assets.openFd(assetPath).use { setDataSource(it) }
+                        } else {
+                            setDataSource(source.url)
+                        }
+                    }
                     is OGSource.Resource -> {
                         val resId = context.resources.getIdentifier(source.resource, "raw", context.packageName)
                         setDataSource(context, Uri.parse("android.resource://${context.packageName}/$resId"))

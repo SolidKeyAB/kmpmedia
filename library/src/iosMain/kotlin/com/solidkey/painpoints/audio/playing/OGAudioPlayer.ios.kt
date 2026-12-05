@@ -1,6 +1,7 @@
 package com.solidkey.painpoints.audio.playing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.solidkey.painpoints.source.OGSource
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFoundation.AVPlayer
@@ -29,7 +30,7 @@ actual class OGAudioPlayer {
 
     actual companion object {
         @Composable
-        actual fun create(): OGAudioPlayer = OGAudioPlayer()
+        actual fun create(): OGAudioPlayer = remember { OGAudioPlayer() }
     }
 
     @OptIn(ExperimentalForeignApi::class)
