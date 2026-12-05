@@ -4,6 +4,48 @@ All notable changes to **KMPMedia** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [1.60.0] — 2026-12-05
+
+> **Audio fix · Motion sensing · Orb-web · Game primitives · Reflections.**
+> Five additions across the library: a cross-platform audio player recomposition bug fix,
+> richer motion-wind sensing (vertical + spread axes), a biologically-modelled spider web,
+> two pure-Kotlin exergame primitives, and a full reflection/mirror rendering package.
+
+### Fixed
+- **`OGAudioPlayer.create()`** now wraps in `remember {}` on Android, iOS, and wasmJs.
+  Previously a fresh instance was created each recomposition, so `load()` and `play()` acted
+  on different objects — the player never started. Android also gains support for
+  `file:///android_asset/…` URLs (Compose-resources `Res.getUri` paths) via `AssetFileDescriptor`.
+
+### Added
+- **`OGMotionWindSample`** gains two new fields (additive, backward-compatible defaults):
+  - `directionY` — vertical motion centroid: `−1` = body rising / top of frame, `+1` = landing.
+  - `spreadX` — lateral spread of motion: `0` = concentrated, `1` = arms full width.
+  Both are computed from the weighted centroid + variance of the luma diff frame and smoothed
+  through the existing `OGSpring` pipeline.
+- **`OGSpiderWeb`** — full rewrite to a biologically-inspired orb-web model
+  (Zschokke & Vollrath 1995):
+  - Hub placed off-centre with downward bias (orb-weavers hang below their hub).
+  - Each spoke has a distinct random length → irregular outer boundary, not a circle.
+  - Capture rings follow per-spoke mesh-height jitter → no two rings are perfect circles.
+  - 4 arc-sampled segments per inter-spoke span with parabolic inward bow (tension sag).
+  - Defaults updated to `spokes = 12`, `rings = 6`.
+- **`OGExergameRhythm`** (`com.solidkey.painpoints.game`) — state machine mapping continuous
+  game state to `RhythmEvent` objects (`TICK`, `JUMP_LAUNCH`, `AIRBORNE`, `LAND`,
+  `GLIDE_FLUTTER`, `OBSTACLE_WARN`, `OBSTACLE_JUMP`) for haptic / TTS / audio feedback.
+  Pure Kotlin, no Android or Compose dependency.
+- **`OGHillTone`** (`com.solidkey.painpoints.game`) — maps terrain slope fraction to a pitch
+  multiplier (`0.75` steep downhill → `1.0` flat → `1.35` steep uphill) for a continuous audio
+  hum giving auditory gradient cues. Pure Kotlin.
+- **`OGReflectionSpec`** + **`OGReflection`** (`com.solidkey.painpoints.reflection`) — data-driven
+  reflection/mirror rendering with four built-in modes:
+  - `MIRROR` — sharp, near-perfect mirror; neutral tint, tight Fresnel band.
+  - `WATER` — animated water surface; blue-green tint, strong Fresnel, sinusoidal ripple.
+  - `GLASS` — partial glass-pane reflection; pale blue, edge-only Fresnel, no ripple.
+  - `WET_PAVEMENT` — wet floor streaks; dark tint, medium Fresnel, slight ripple.
+  Each mode drives sensible defaults for `intensity`, `fresnelEdge`, and `ripple`; callers
+  override only what they need. 131 unit tests.
+
 ## [1.59.0] — 2026-12-02
 
 > **Impact physics — `OGDebris` gravity-arc fragment burst.**
