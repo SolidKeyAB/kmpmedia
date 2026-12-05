@@ -4,74 +4,108 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * A seeded procedural spider web — a deterministic `seed` → a unique radial web as plain line
- * segments. [spokes] radiate from the centre; [rings] concentric rings connect adjacent spokes at
- * increasing radii. Each seed varies spoke angles and ring spacing so two webs placed side-by-side
- * read as naturally distinct.
+ * A seeded procedural orb-web — biologically-inspired model (Zschokke & Vollrath 1995):
+ * - Hub placed off-centre, biased downward (orb-weavers hang below their hub)
+ * - Each spoke has a distinct length → irregular outer boundary, not a circle
+ * - Capture rings follow per-spoke mesh-height jitter → no two rings are perfect circles
+ * - 4 arc-sampled segments per inter-spoke span with parabolic inward bow
  *
- * Result segments are in a unit circle centred at `(0,0)` — scale + translate to place them.
- * Render as stroked paths; webs are line figures, not filled shapes.
+ * Result segments are approximately within a unit circle centred at `(0,0)`.
+ * Scale + translate via the `a.x * rx` / `a.y * ry` pattern to place on-screen.
  */
 object OGSpiderWeb {
 
     /**
-     * Generate a web for [seed]. [spokes] = radial line count (8 is natural, 4–16); [rings] =
-     * concentric ring count (5 is natural, 2–12). The result fits a unit circle centred at `(0,0)`.
+     * Generate a web for [seed]. [spokes] = radial lines (12 is natural, 5–20); [rings] =
+     * capture-ring count (6 is natural, 3–12). Two different seeds produce structurally different
+     * webs: distinct spoke lengths, hub positions, and per-ring mesh heights.
      */
-    fun generate(seed: Int, spokes: Int = 8, rings: Int = 5): List<OGSnowflakeSegment> {
-        val s = spokes.coerceIn(4, 16)
-        val r = rings.coerceIn(2, 12)
+    fun generate(seed: Int, spokes: Int = 12, rings: Int = 6): List<OGSnowflakeSegment> {
+        val s = spokes.coerceIn(5, 20)
+        val r = rings.coerceIn(3, 12)
         var rng = (seed * -1640531527) xor 0x9E3779B1.toInt()
         fun next(): Float {
             rng = rng xor (rng shl 13); rng = rng xor (rng ushr 17); rng = rng xor (rng shl 5)
             return ((rng ushr 8) and 0xFFFFFF) / 16_777_216f
         }
 
-        // Spoke angles — base = even spacing, jittered slightly per seed
+        // Hub offset — slightly below centre (orb-weavers build the hub below midpoint)
+        val hubX = (next() - 0.5f) * 0.22f
+        val hubY = (next() - 0.5f) * 0.12f - 0.08f
+
+        // Spoke angles — evenly spaced with per-seed jitter
         val angles = FloatArray(s) { k ->
-            k * (TWO_PI / s) + (next() - 0.5f) * (0.4f * TWO_PI / s)
+            k * (TWO_PI / s) + (next() - 0.5f) * (0.40f * TWO_PI / s)
         }
 
-        // Ring radii — irregular inward-to-outward spacing
-        var cumulative = 0.08f + next() * 0.04f
-        val radii = FloatArray(r)
-        for (k in 0 until r) {
-            val step = (0.78f / r) * (0.65f + next() * 0.7f)
-            cumulative = (cumulative + step).coerceAtMost(0.98f)
-            radii[k] = cumulative
+        // Spoke lengths — vary per spoke → irregular outer frame, not a circle
+        val lengths = FloatArray(s) { 0.65f + next() * 0.28f }
+
+        val hubR = 0.04f + next() * 0.03f
+
+        // Free zone — dead area between hub and first capture ring
+        val innerT = 0.12f + next() * 0.10f
+
+        // Ring t-parameters — each ring's fractional position along the spokes
+        var cumT = innerT
+        val ringTs = FloatArray(r) {
+            val step = ((1.0f - innerT) / r) * (0.55f + next() * 0.90f)
+            cumT = (cumT + step).coerceAtMost(0.98f)
+            cumT
         }
 
-        val out = ArrayList<OGSnowflakeSegment>(s * (r + 2) + s)
-        val hubR = 0.04f + next() * 0.02f
+        // Pre-compute ring sample points with per-spoke mesh-height jitter.
+        // Each spoke has a slightly different t for each ring → rings are irregular polygons.
+        val rpx = Array(r) { FloatArray(s) }
+        val rpy = Array(r) { FloatArray(s) }
+        for (ri in 0 until r) {
+            for (k in 0 until s) {
+                val tj = (ringTs[ri] + (next() - 0.5f) * 0.028f).coerceIn(innerT, 0.97f)
+                rpx[ri][k] = hubX + cos(angles[k]) * lengths[k] * tj
+                rpy[ri][k] = hubY + sin(angles[k]) * lengths[k] * tj
+            }
+        }
 
-        // Spokes: hub edge → outermost ring
+        val out = ArrayList<OGSnowflakeSegment>(s * 2 + r * s * 4)
+
+        // Spokes: hub edge → spoke tip
         for (k in 0 until s) {
-            val a = angles[k]
+            val a = angles[k]; val len = lengths[k]
             out += OGSnowflakeSegment(
-                OGPoint(cos(a) * hubR, sin(a) * hubR),
-                OGPoint(cos(a) * radii[r - 1], sin(a) * radii[r - 1]),
+                OGPoint(hubX + cos(a) * hubR, hubY + sin(a) * hubR),
+                OGPoint(hubX + cos(a) * len,  hubY + sin(a) * len),
             )
         }
 
-        // Hub ring (small polygon around centre)
+        // Hub ring
         for (k in 0 until s) {
             val a0 = angles[k]; val a1 = angles[(k + 1) % s]
             out += OGSnowflakeSegment(
-                OGPoint(cos(a0) * hubR, sin(a0) * hubR),
-                OGPoint(cos(a1) * hubR, sin(a1) * hubR),
+                OGPoint(hubX + cos(a0) * hubR, hubY + sin(a0) * hubR),
+                OGPoint(hubX + cos(a1) * hubR, hubY + sin(a1) * hubR),
             )
         }
 
-        // Concentric rings: two segments per inter-spoke arc (with a slight inward sag mid-span)
+        // Capture rings — 4 subdivided segments per inter-spoke span.
+        // Bow pulls the mid-span slightly toward the hub (tension sag).
         for (ri in 0 until r) {
-            val rad = radii[ri]
+            val sagScale = 0.88f + next() * 0.10f   // 0.88–0.98 inward bow per ring
             for (k in 0 until s) {
-                val a0 = angles[k]; val a1 = angles[(k + 1) % s]
-                val midA = (a0 + a1) * 0.5f
-                val sagR = rad * (0.92f + next() * 0.09f)   // slight inward bow
-                val mx = cos(midA) * sagR; val my = sin(midA) * sagR
-                out += OGSnowflakeSegment(OGPoint(cos(a0) * rad, sin(a0) * rad), OGPoint(mx, my))
-                out += OGSnowflakeSegment(OGPoint(mx, my), OGPoint(cos(a1) * rad, sin(a1) * rad))
+                val k1 = (k + 1) % s
+                val px0 = rpx[ri][k];  val py0 = rpy[ri][k]
+                val px1 = rpx[ri][k1]; val py1 = rpy[ri][k1]
+                var prevX = px0; var prevY = py0
+                for (j in 1..4) {
+                    val t  = j.toFloat() / 4f
+                    val lx = px0 + (px1 - px0) * t
+                    val ly = py0 + (py1 - py0) * t
+                    // Parabolic bow toward hub: zero at endpoints, peaks at mid-span
+                    val bowStr = 4f * t * (1f - t) * (1f - sagScale)
+                    val nx = lx + (hubX - lx) * bowStr
+                    val ny = ly + (hubY - ly) * bowStr
+                    out += OGSnowflakeSegment(OGPoint(prevX, prevY), OGPoint(nx, ny))
+                    prevX = nx; prevY = ny
+                }
             }
         }
 
