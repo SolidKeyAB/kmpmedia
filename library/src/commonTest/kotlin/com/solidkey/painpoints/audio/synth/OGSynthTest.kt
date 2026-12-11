@@ -4,6 +4,7 @@ import com.solidkey.painpoints.audio.reactive.OGAudioSource
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.sqrt
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -329,35 +330,32 @@ class OGSynthTest {
     }
 
     @Test
-    fun authoring_modelAuthor_uses_model_reply() {
+    fun authoring_modelAuthor_uses_model_reply() = runTest {
         val fakeModel = OGSynthModel { _ ->
             """{"name":"custom","layers":[{"waveform":"SINE","frequency":660,"amplitude":0.5,"durationMs":400}]}"""
         }
         val author = OGSynthAuthoring.modelAuthor(fakeModel)
-        var result: OGSynthScene? = null
-        kotlinx.coroutines.runBlocking { result = author.author("a custom sound") }
-        assertNotNull(result)
-        assertEquals("custom", result!!.name)
+        
+        val result = author.author("a custom sound")
+        assertEquals("custom", result.name)
     }
 
     @Test
-    fun authoring_resilient_falls_back_on_bad_model() {
+    fun authoring_resilient_falls_back_on_bad_model() = runTest {
         val badModel = OGSynthModel { _ -> "not json at all" }
         val author = OGSynthAuthoring.resilient(badModel, OGOfflineSynthAuthor())
-        var result: OGSynthScene? = null
-        kotlinx.coroutines.runBlocking { result = author.author("explosion") }
-        assertNotNull(result)
-        assertTrue(result!!.layers.isNotEmpty(), "resilient should fall back to offline scene")
+        
+        val result = author.author("explosion")
+        assertTrue(result.layers.isNotEmpty(), "resilient should fall back to offline scene")
     }
 
     @Test
-    fun authoring_resilient_falls_back_on_throwing_model() {
+    fun authoring_resilient_falls_back_on_throwing_model() = runTest {
         val throwingModel = OGSynthModel { _ -> throw RuntimeException("network error") }
         val author = OGSynthAuthoring.resilient(throwingModel, OGOfflineSynthAuthor())
-        var result: OGSynthScene? = null
-        kotlinx.coroutines.runBlocking { result = author.author("fire") }
-        assertNotNull(result)
-        assertTrue(result!!.layers.isNotEmpty())
+        
+        val result = author.author("fire")
+        assertTrue(result.layers.isNotEmpty())
     }
 
     // ── OGOfflineSynthAuthor ──────────────────────────────────────────────────
@@ -615,34 +613,31 @@ class OGSynthTest {
     }
 
     @Test
-    fun offline_song_as_author_interface_works() {
+    fun offline_song_as_author_interface_works() = runTest {
         val author = OGOfflineSynthAuthor().asSongAuthor()
-        var result: OGSynthSong? = null
-        kotlinx.coroutines.runBlocking { result = author.author("victory fanfare!") }
-        assertNotNull(result)
-        assertEquals("victory_fanfare", result!!.name)
+        
+        val result = author.author("victory fanfare!")
+        assertEquals("victory_fanfare", result.name)
     }
 
     @Test
-    fun authoring_resilient_song_uses_model() {
+    fun authoring_resilient_song_uses_model() = runTest {
         val fakeModel = OGSynthModel { _ ->
             """{"name":"test","tracks":[{"waveform":"SINE","amplitude":0.4,"notes":[{"frequency":440,"durationMs":200}]}]}"""
         }
         val author = OGSynthAuthoring.resilientSong(fakeModel)
-        var result: OGSynthSong? = null
-        kotlinx.coroutines.runBlocking { result = author.author("any sound") }
-        assertNotNull(result)
-        assertEquals("test", result!!.name)
+        
+        val result = author.author("any sound")
+        assertEquals("test", result.name)
     }
 
     @Test
-    fun authoring_resilient_song_falls_back_on_bad_model() {
+    fun authoring_resilient_song_falls_back_on_bad_model() = runTest {
         val badModel = OGSynthModel { _ -> "not json" }
         val author = OGSynthAuthoring.resilientSong(badModel)
-        var result: OGSynthSong? = null
-        kotlinx.coroutines.runBlocking { result = author.author("victory") }
-        assertNotNull(result)
-        assertTrue(result!!.tracks.isNotEmpty())
+        
+        val result = author.author("victory")
+        assertTrue(result.tracks.isNotEmpty())
     }
 
     // ── Fable review fixes ────────────────────────────────────────────────────
@@ -687,13 +682,13 @@ class OGSynthTest {
     }
 
     @Test
-    fun resilient_rethrows_cancellation() {
+    fun resilient_rethrows_cancellation() = runTest {
         val cancelled = OGSynthModel { _ -> throw CancellationException("cancelled") }
         assertFailsWith<CancellationException> {
-            kotlinx.coroutines.runBlocking { OGSynthAuthoring.resilient(cancelled).author("rain") }
+            OGSynthAuthoring.resilient(cancelled).author("rain")
         }
         assertFailsWith<CancellationException> {
-            kotlinx.coroutines.runBlocking { OGSynthAuthoring.resilientSong(cancelled).author("victory") }
+            OGSynthAuthoring.resilientSong(cancelled).author("victory")
         }
     }
 

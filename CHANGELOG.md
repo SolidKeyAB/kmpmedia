@@ -4,6 +4,41 @@ All notable changes to **KMPMedia** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [1.61.0] — 2026-12-11
+
+> **Synth audio.** A new `audio/synth` package: parametric, asset-free sound effects and music,
+> generated in pure Kotlin and played through a polyphonic streaming engine — plus an AI
+> "describe → sound / song" seam. Reviewed by Fable; all must-fix findings addressed.
+
+### Added
+- **`OGSynthSpec` / `OGSynth`** — one synthesized layer: SINE / SQUARE / SAW / NOISE oscillator,
+  ADSR envelope, linear pitch sweep (`frequencyEnd`), tremolo LFO. NOISE is low-pass filtered at
+  `frequency` (60 Hz = rumble, 5 kHz = hiss) and loudness-normalised. `OGSynth` is an
+  `OGAudioSource`, so it drives `rememberOGAudioReactive` with no hardware. `noteOff()` releases
+  from the current level (ends infinite sounds cleanly).
+- **`OGSynthScene`** — multi-layer sound events (rain, thunder, fire, hurricane, explosion, magic,
+  powerup_full, glass_shatter); `render()` fades looping layers at the end.
+- **`OGSynthNote` / `OGSynthTrack` / `OGSynthSong`** — a melodic sequencer. Notes by name
+  (`"C#4"`, `"Db4"`, `"rest"`) or Hz; lengths in `beats` against the song's `bpm` or in ms. Tracks
+  stream note by note on a shared sample grid. Presets: victory_fanfare, game_over, item_pickup,
+  creepy_theme, boss_intro.
+- **`OGSynthPlayer`** — polyphonic streaming playback (`OGSynthEngine`, 32 voices, oldest stolen).
+  `play` / `playScene` / `playSong` return an **`OGSynthVoice`** immediately (`stop()` with a
+  de-click fade, `release()` for a natural fade, `isPlaying`); DSP runs on the audio thread, never the
+  caller's. Android: float `AudioTrack` stream on a thread that sleeps when idle. iOS:
+  `AVAudioEngine` + `AVAudioSourceNode`. wasmJs: no output yet (returns finished voices).
+- **`OGSynths`** — codec (`encode` / `decodeSpec` / `decodeScene` / `decodeSong`, fence- and
+  prose-tolerant), presets, and `synthPrompt` / `scenePrompt` / `songPrompt` (song prompt asks for
+  note names + beats with a worked example).
+- **`OGSynthAuthoring`** + **`OGOfflineSynthAuthor`** — the describe→sound/song seam: bring your
+  own `OGSynthModel`; `resilient` / `resilientSong` fall back to the network-free offline director
+  (cancellation still propagates; unplayable replies are rejected).
+- **`OGWav.encode`** — mono float PCM → 16-bit WAV bytes.
+
+### Fixed
+- `commonTest` now depends on `kotlinx-coroutines-test` (suspend tests use `runTest`, which also
+  compiles for wasmJs).
+
 ## [1.60.0] — 2026-12-05
 
 > **Audio fix · Motion sensing · Orb-web · Game primitives · Reflections.**

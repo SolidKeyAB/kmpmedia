@@ -135,13 +135,13 @@ kotlin {
         val commonTest by getting {
             dependencies {
                 implementation(libs.kotlin.test)
+                implementation(libs.kotlinx.coroutines.test) // runTest for suspend APIs on every target
             }
         }
 
         val androidUnitTest by getting {
             dependencies {
                 implementation(libs.kotlin.test.junit) // JUnit support
-                implementation(libs.kotlinx.coroutines.test) // Coroutine testing
             }
         }
 
