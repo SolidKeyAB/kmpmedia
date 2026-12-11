@@ -55,6 +55,8 @@ actual class OGAudioPlayer {
         }
 
         player = AVPlayer(url).apply {
+            // volume = config.volume — AVPlayer.volume is not exposed as a settable property in
+            // this Kotlin/Native AVFoundation binding; use setVolume:atTime: via AVAudioMix if needed.
             addPeriodicTimeObserverForInterval(
                 interval = CMTimeMake(1, 1),
                 queue = null
