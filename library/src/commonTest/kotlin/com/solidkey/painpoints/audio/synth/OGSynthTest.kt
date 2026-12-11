@@ -428,4 +428,212 @@ class OGSynthTest {
         val b = OGOfflineSynthAuthor().direct("heavy rain shower")
         assertEquals(a, b, "same instruction must yield identical scene")
     }
+
+    // ── OGSynthNote / OGSynthNotes ────────────────────────────────────────────
+
+    @Test
+    fun note_frequencies_are_in_expected_range() {
+        assertTrue(OGSynthNotes.A4 in 439f..441f, "A4 should be ~440Hz (got ${OGSynthNotes.A4})")
+        assertTrue(OGSynthNotes.C4 in 261f..262f, "C4 should be ~261.63Hz (got ${OGSynthNotes.C4})")
+        assertTrue(OGSynthNotes.C5 > OGSynthNotes.C4, "C5 should be an octave above C4")
+        assertTrue(OGSynthNotes.C5 / OGSynthNotes.C4 in 1.99f..2.01f, "octave ratio should be 2.0")
+    }
+
+    // ── OGSynthTrack ──────────────────────────────────────────────────────────
+
+    @Test
+    fun track_renders_notes_in_sequence() {
+        val track = OGSynthTrack(
+            waveform = OGWaveform.SINE, amplitude = 0.6f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f,
+            notes = listOf(
+                OGSynthNote(440f, 100f),
+                OGSynthNote(880f, 100f),
+            ),
+            sampleRate = 44100,
+        )
+        val samples = track.render()
+        val expected = (200f * 44100 / 1000f).toInt()
+        assertEquals(expected, samples.size, "track render should concatenate all note lengths")
+    }
+
+    @Test
+    fun track_rest_produces_silence() {
+        val track = OGSynthTrack(
+            notes = listOf(OGSynthNote(0f, 100f)),
+            sampleRate = 44100,
+        )
+        val samples = track.render()
+        assertTrue(samples.all { it == 0f }, "rest note should produce silence")
+    }
+
+    @Test
+    fun track_total_duration_matches_sum_of_notes() {
+        val track = OGSynthTrack(
+            notes = listOf(OGSynthNote(440f, 100f), OGSynthNote(0f, 50f), OGSynthNote(880f, 200f))
+        )
+        assertEquals(350f, track.totalDurationMs, 0.001f, "totalDurationMs should be sum of notes")
+    }
+
+    @Test
+    fun track_renders_nonzero_energy() {
+        val track = OGSynthTrack(
+            waveform = OGWaveform.SINE, amplitude = 0.6f,
+            notes = listOf(OGSynthNote(440f, 200f)),
+        )
+        val samples = track.render()
+        val rms = samples.map { it * it }.average()
+        assertTrue(rms > 0.01, "rendered track should have non-zero energy")
+    }
+
+    // ── OGSynthSong ───────────────────────────────────────────────────────────
+
+    @Test
+    fun song_mixes_tracks() {
+        val song = OGSynthSong(
+            tracks = listOf(
+                OGSynthTrack(waveform = OGWaveform.SINE, amplitude = 0.4f,
+                    attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f,
+                    notes = listOf(OGSynthNote(440f, 200f))),
+                OGSynthTrack(waveform = OGWaveform.SINE, amplitude = 0.4f,
+                    attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f,
+                    notes = listOf(OGSynthNote(880f, 200f))),
+            )
+        )
+        val samples = song.render()
+        assertTrue(samples.isNotEmpty(), "song render should produce samples")
+        assertTrue(samples.any { abs(it) > 0.01f }, "mixed output should have energy")
+    }
+
+    @Test
+    fun song_render_length_matches_longest_track() {
+        val song = OGSynthSong(
+            tracks = listOf(
+                OGSynthTrack(notes = listOf(OGSynthNote(440f, 100f))),
+                OGSynthTrack(notes = listOf(OGSynthNote(880f, 300f))),
+            )
+        )
+        val expected = (300f * song.sampleRate / 1000f).toInt()
+        assertEquals(expected, song.render().size, "song length should match the longest track")
+    }
+
+    @Test
+    fun song_player_isDone_after_reading_all() {
+        val song = OGSynthSong(tracks = listOf(
+            OGSynthTrack(notes = listOf(OGSynthNote(440f, 10f)), sampleRate = 44100)
+        ))
+        val player = OGSynthSong.Player(song)
+        player.read(FloatArray(10000))
+        assertTrue(player.isDone, "song player should be done after reading all samples")
+    }
+
+    @Test
+    fun song_player_reset_replays() {
+        val song = OGSynthSong(tracks = listOf(
+            OGSynthTrack(waveform = OGWaveform.SINE,
+                notes = listOf(OGSynthNote(440f, 100f)))
+        ))
+        val player = OGSynthSong.Player(song)
+        val first = FloatArray(1024).also { player.read(it) }
+        player.reset()
+        val again = FloatArray(1024).also { player.read(it) }
+        assertTrue(first.contentEquals(again), "reset should replay identical samples")
+    }
+
+    // ── Song codec & presets ──────────────────────────────────────────────────
+
+    @Test
+    fun song_codec_round_trips() {
+        val song = OGSynths.song("victory_fanfare")!!
+        val back = OGSynths.decodeSong(OGSynths.encode(song))
+        assertEquals(song, back)
+    }
+
+    @Test
+    fun all_song_presets_exist_and_render() {
+        val names = listOf("victory_fanfare", "game_over", "item_pickup", "creepy_theme", "boss_intro")
+        for (name in names) {
+            val song = OGSynths.song(name)
+            assertNotNull(song, "song preset '$name' should exist")
+            assertTrue(song.tracks.isNotEmpty(), "song '$name' should have at least one track")
+            val samples = song.render()
+            assertTrue(samples.isNotEmpty(), "song '$name' should render non-empty audio")
+        }
+    }
+
+    @Test
+    fun song_prompt_contains_note_frequencies() {
+        val p = OGSynths.songPrompt("a cheerful melody")
+        assertTrue(p.contains("440") && p.contains("261.63"), "song prompt should include note frequencies")
+        assertTrue(p.contains("tracks") && p.contains("notes"))
+        assertTrue(p.contains("cheerful melody"))
+    }
+
+    @Test
+    fun unknown_song_preset_is_null() {
+        assertNull(OGSynths.song("definitely_not_a_song"))
+    }
+
+    // ── OGOfflineSynthAuthor — song ───────────────────────────────────────────
+
+    @Test
+    fun offline_song_victory() {
+        val song = OGOfflineSynthAuthor().directSong("victory fanfare!")
+        assertEquals("victory_fanfare", song.name)
+    }
+
+    @Test
+    fun offline_song_game_over() {
+        val song = OGOfflineSynthAuthor().directSong("game over")
+        assertEquals("game_over", song.name)
+    }
+
+    @Test
+    fun offline_song_item_pickup() {
+        val song = OGOfflineSynthAuthor().directSong("coin pickup")
+        assertEquals("item_pickup", song.name)
+    }
+
+    @Test
+    fun offline_song_boss() {
+        val song = OGOfflineSynthAuthor().directSong("boss enters the arena")
+        assertEquals("boss_intro", song.name)
+    }
+
+    @Test
+    fun offline_song_unknown_produces_fallback() {
+        val song = OGOfflineSynthAuthor().directSong("completely unknown xyzzy event")
+        assertTrue(song.tracks.isNotEmpty(), "unknown instruction must still produce a song")
+    }
+
+    @Test
+    fun offline_song_as_author_interface_works() {
+        val author = OGOfflineSynthAuthor().asSongAuthor()
+        var result: OGSynthSong? = null
+        kotlinx.coroutines.runBlocking { result = author.author("victory fanfare!") }
+        assertNotNull(result)
+        assertEquals("victory_fanfare", result!!.name)
+    }
+
+    @Test
+    fun authoring_resilient_song_uses_model() {
+        val fakeModel = OGSynthModel { _ ->
+            """{"name":"test","tracks":[{"waveform":"SINE","amplitude":0.4,"notes":[{"frequency":440,"durationMs":200}]}]}"""
+        }
+        val author = OGSynthAuthoring.resilientSong(fakeModel)
+        var result: OGSynthSong? = null
+        kotlinx.coroutines.runBlocking { result = author.author("any sound") }
+        assertNotNull(result)
+        assertEquals("test", result!!.name)
+    }
+
+    @Test
+    fun authoring_resilient_song_falls_back_on_bad_model() {
+        val badModel = OGSynthModel { _ -> "not json" }
+        val author = OGSynthAuthoring.resilientSong(badModel)
+        var result: OGSynthSong? = null
+        kotlinx.coroutines.runBlocking { result = author.author("victory") }
+        assertNotNull(result)
+        assertTrue(result!!.tracks.isNotEmpty())
+    }
 }

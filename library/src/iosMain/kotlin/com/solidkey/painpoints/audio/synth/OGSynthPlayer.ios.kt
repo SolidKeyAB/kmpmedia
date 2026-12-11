@@ -39,6 +39,13 @@ actual class OGSynthPlayer {
         playWav(buildWav(mixed, sampleRate))
     }
 
+    actual fun playSong(song: OGSynthSong) {
+        val samples = song.render()
+        if (samples.isEmpty()) return
+        stop()
+        playWav(buildWav(samples, song.sampleRate))
+    }
+
     actual fun stop() {
         player?.stop()
         player = null

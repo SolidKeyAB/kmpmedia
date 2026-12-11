@@ -37,6 +37,12 @@ expect class OGSynthPlayer {
      */
     fun playScene(scene: OGSynthScene)
 
+    /**
+     * Render and mix all tracks of [song] to PCM samples and play through the platform audio
+     * output. Any currently playing sound is stopped first.
+     */
+    fun playSong(song: OGSynthSong)
+
     /** Stop the currently playing sound immediately. */
     fun stop()
 

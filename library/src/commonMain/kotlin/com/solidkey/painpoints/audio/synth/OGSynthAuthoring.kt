@@ -34,10 +34,17 @@ public fun interface OGSynthModel {
     public suspend fun complete(prompt: String): String
 }
 
+/** An [OGSynthSongAuthor] turns a plain-language description into a playable [OGSynthSong]. */
+public fun interface OGSynthSongAuthor {
+    public suspend fun author(instruction: String): OGSynthSong
+}
+
 /**
  * Ties the describe→sound loop together: build the prompt, ask a model, decode the reply, and
  * fall back when no model is present or returns junk. Pure glue — all the network stays in the
  * caller's [OGSynthModel].
+ *
+ * Covers both [OGSynthScene] (atmosphere / FX) and [OGSynthSong] (melodic sequences).
  */
 public object OGSynthAuthoring {
 
@@ -69,6 +76,36 @@ public object OGSynthAuthoring {
         fallback: OGSynthSoundAuthor = OGOfflineSynthAuthor(),
     ): OGSynthSoundAuthor = OGSynthSoundAuthor { instruction ->
         val fromModel = runCatching { fromReply(model.complete(promptFor(instruction))) }.getOrNull()
+        fromModel ?: fallback.author(instruction)
+    }
+
+    // ── Song authoring ────────────────────────────────────────────────────────
+
+    /** The exact string to send a model for a melodic [instruction] ([OGSynths.songPrompt] contract). */
+    public fun songPromptFor(instruction: String): String = OGSynths.songPrompt(instruction)
+
+    /** Turn a model's raw [reply] into a song, or `null` if it won't decode into a non-empty song. */
+    public fun songFromReply(reply: String): OGSynthSong? =
+        OGSynths.decodeSongOrNull(reply)?.takeIf { it.tracks.isNotEmpty() }
+
+    /**
+     * Wrap a raw text [model] into an [OGSynthSongAuthor]. Throws [IllegalStateException] if the
+     * model reply does not decode into a non-empty song — use [resilientSong] to fall back instead.
+     */
+    public fun songModelAuthor(model: OGSynthModel): OGSynthSongAuthor = OGSynthSongAuthor { instruction ->
+        songFromReply(model.complete(songPromptFor(instruction)))
+            ?: error("model reply did not decode into a playable OGSynthSong")
+    }
+
+    /**
+     * Song production shape: try [model] first; fall back to [fallback] (the offline director)
+     * on failure so the caller always gets a song.
+     */
+    public fun resilientSong(
+        model: OGSynthModel,
+        fallback: OGSynthSongAuthor = OGOfflineSynthAuthor().asSongAuthor(),
+    ): OGSynthSongAuthor = OGSynthSongAuthor { instruction ->
+        val fromModel = runCatching { songFromReply(model.complete(songPromptFor(instruction))) }.getOrNull()
         fromModel ?: fallback.author(instruction)
     }
 }

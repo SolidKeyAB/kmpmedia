@@ -78,6 +78,33 @@ actual class OGSynthPlayer {
         track = newTrack
     }
 
+    actual fun playSong(song: OGSynthSong) {
+        val samples = song.render()
+        if (samples.isEmpty()) return
+        stop()
+        val sampleRate = song.sampleRate
+        val newTrack = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(samples.size * 4)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+        newTrack.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+        newTrack.play()
+        track = newTrack
+    }
+
     actual fun stop() {
         track?.let {
             if (it.state == AudioTrack.STATE_INITIALIZED) it.stop()

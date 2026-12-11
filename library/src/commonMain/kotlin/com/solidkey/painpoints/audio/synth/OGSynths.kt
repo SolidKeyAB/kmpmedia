@@ -239,6 +239,150 @@ object OGSynths {
     /** Look up a [scenes] entry by name, or `null` if there is none. */
     fun scene(name: String): OGSynthScene? = scenes[name.lowercase()]
 
+    // ── OGSynthSong codec ─────────────────────────────────────────────────────
+
+    /** Decode a JSON song pack. Throws on malformed input. */
+    fun decodeSong(text: String): OGSynthSong =
+        json.decodeFromString(OGSynthSong.serializer(), OGAiVector.extractJson(text))
+
+    /** [decodeSong] but returns `null` instead of throwing. */
+    fun decodeSongOrNull(text: String): OGSynthSong? = runCatching { decodeSong(text) }.getOrNull()
+
+    /** Serialize a song to compact JSON. */
+    fun encode(song: OGSynthSong): String = json.encodeToString(OGSynthSong.serializer(), song)
+
+    // ── Song presets ──────────────────────────────────────────────────────────
+
+    /**
+     * Ready-made multi-track [OGSynthSong] objects — short compositions for common game events.
+     *
+     * - **victory_fanfare** — C–E–G–C5 on SQUARE; classic game win jingle.
+     * - **game_over** — descending G–E–C–A3 on SINE; melancholy defeat.
+     * - **item_pickup** — ascending pair of notes on SINE; coin/item collect.
+     * - **creepy_theme** — minor descending loop on SAW; horror / tension ambience.
+     * - **boss_intro** — low staccato pulse + high shriek on SQUARE; boss appearance.
+     */
+    val songs: Map<String, OGSynthSong> = linkedMapOf(
+        "victory_fanfare" to OGSynthSong(
+            name = "victory_fanfare",
+            tracks = listOf(
+                OGSynthTrack(
+                    name = "melody",
+                    waveform = OGWaveform.SQUARE,
+                    amplitude = 0.4f,
+                    attackMs = 5f, decayMs = 20f, sustain = 0.8f, releaseMs = 40f,
+                    notes = listOf(
+                        OGSynthNote(OGSynthNotes.C4, 150f),
+                        OGSynthNote(OGSynthNotes.E4, 150f),
+                        OGSynthNote(OGSynthNotes.G4, 150f),
+                        OGSynthNote(OGSynthNotes.C5, 500f),
+                    ),
+                ),
+                OGSynthTrack(
+                    name = "bass",
+                    waveform = OGWaveform.SQUARE,
+                    amplitude = 0.25f,
+                    attackMs = 5f, decayMs = 30f, sustain = 0.6f, releaseMs = 60f,
+                    notes = listOf(
+                        OGSynthNote(OGSynthNotes.C3, 300f),
+                        OGSynthNote(0f, 150f),   // rest
+                        OGSynthNote(OGSynthNotes.G3, 500f),
+                    ),
+                ),
+            ),
+        ),
+        "game_over" to OGSynthSong(
+            name = "game_over",
+            tracks = listOf(
+                OGSynthTrack(
+                    name = "melody",
+                    waveform = OGWaveform.SINE,
+                    amplitude = 0.5f,
+                    attackMs = 20f, decayMs = 60f, sustain = 0.6f, releaseMs = 200f,
+                    notes = listOf(
+                        OGSynthNote(OGSynthNotes.G4, 300f),
+                        OGSynthNote(OGSynthNotes.E4, 300f),
+                        OGSynthNote(OGSynthNotes.C4, 300f),
+                        OGSynthNote(OGSynthNotes.A3, 700f),
+                    ),
+                ),
+            ),
+        ),
+        "item_pickup" to OGSynthSong(
+            name = "item_pickup",
+            tracks = listOf(
+                OGSynthTrack(
+                    name = "pickup",
+                    waveform = OGWaveform.SINE,
+                    amplitude = 0.55f,
+                    attackMs = 5f, decayMs = 15f, sustain = 0.0f, releaseMs = 30f,
+                    notes = listOf(
+                        OGSynthNote(OGSynthNotes.A4, 80f),
+                        OGSynthNote(OGSynthNotes.C5, 120f),
+                    ),
+                ),
+            ),
+        ),
+        "creepy_theme" to OGSynthSong(
+            name = "creepy_theme",
+            tracks = listOf(
+                OGSynthTrack(
+                    name = "melody",
+                    waveform = OGWaveform.SAW,
+                    amplitude = 0.3f,
+                    attackMs = 60f, decayMs = 40f, sustain = 0.5f, releaseMs = 300f,
+                    notes = listOf(
+                        OGSynthNote(OGSynthNotes.A4, 500f),
+                        OGSynthNote(OGSynthNotes.Ab4, 500f),
+                        OGSynthNote(OGSynthNotes.G4, 500f),
+                        OGSynthNote(OGSynthNotes.Fs4, 800f),
+                        OGSynthNote(0f, 200f),
+                    ),
+                ),
+                OGSynthTrack(
+                    name = "drone",
+                    waveform = OGWaveform.SAW,
+                    amplitude = 0.15f,
+                    attackMs = 400f, decayMs = 0f, sustain = 1f, releaseMs = 500f,
+                    notes = listOf(
+                        OGSynthNote(OGSynthNotes.A3, 2500f),
+                    ),
+                ),
+            ),
+        ),
+        "boss_intro" to OGSynthSong(
+            name = "boss_intro",
+            tracks = listOf(
+                OGSynthTrack(
+                    name = "pulse",
+                    waveform = OGWaveform.SQUARE,
+                    amplitude = 0.5f,
+                    attackMs = 2f, decayMs = 60f, sustain = 0f, releaseMs = 40f,
+                    notes = listOf(
+                        OGSynthNote(OGSynthNotes.A3, 200f),
+                        OGSynthNote(0f, 100f),
+                        OGSynthNote(OGSynthNotes.A3, 200f),
+                        OGSynthNote(0f, 100f),
+                        OGSynthNote(OGSynthNotes.A3, 200f),
+                    ),
+                ),
+                OGSynthTrack(
+                    name = "shriek",
+                    waveform = OGWaveform.SAW,
+                    amplitude = 0.35f,
+                    attackMs = 50f, decayMs = 80f, sustain = 0.4f, releaseMs = 300f,
+                    notes = listOf(
+                        OGSynthNote(0f, 700f),  // rest — enters late
+                        OGSynthNote(OGSynthNotes.Eb5, 600f),
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /** Look up a [songs] entry by name, or `null` if there is none. */
+    fun song(name: String): OGSynthSong? = songs[name.lowercase()]
+
     // ── Prompts ───────────────────────────────────────────────────────────────
 
     /**
@@ -305,6 +449,56 @@ object OGSynths {
         - Sub-bass (50-120Hz NOISE) + mid crack (500-2000Hz) is a classic explosion combo
         - Harmonic sines (440+660+880Hz) make magic/mystical chords
         - Multiple NOISE layers at different frequencies (100Hz+1000Hz+5000Hz) = full rain spectrum
+
+        Output JSON only, no prose, no fences.
+
+        Task: $instruction
+    """.trimIndent()
+
+    /**
+     * Build a prompt constraining a model to output a valid [OGSynthSong] JSON pack.
+     * Pass the reply to [decodeSong].
+     *
+     * Includes a note-frequency table so the model can compose real melodies without looking up math.
+     */
+    fun songPrompt(instruction: String): String = """
+        You output ONLY a JSON object describing a synthesized song for the KMPMedia library.
+        A song has 1-4 tracks; each track is one voice (melody, bass, percussion) with a list of notes
+        played in sequence. All tracks play simultaneously and are mixed.
+
+        Note frequency reference (Hz — use these numbers directly in "frequency"):
+          C3=130.81  D3=146.83  E3=164.81  F3=174.61  G3=196.00  A3=220.00  B3=246.94
+          C4=261.63  D4=293.66  E4=329.63  F4=349.23  G4=392.00  A4=440.00  B4=493.88
+          C5=523.25  D5=587.33  E5=659.25  F5=698.46  G5=783.99  A5=880.00  B5=987.77
+          Cs4=277.18  Eb4=311.13  Fs4=369.99  Ab4=415.30  Bb4=466.16
+
+        Schema:
+        {
+          "name": "<song name>",
+          "tracks": [
+            {
+              "name": "<voice name, e.g. melody/bass/drums>",
+              "waveform": "SINE"|"SQUARE"|"SAW"|"NOISE",
+              "amplitude": <0..1; keep ≤0.5 per track to avoid clipping when mixed>,
+              "attackMs": <ms (10)>,
+              "decayMs": <ms (30)>,
+              "sustain": <0..1 (0.7)>,
+              "releaseMs": <ms (80)>,
+              "notes": [
+                {"frequency": <Hz; 0=rest>, "durationMs": <ms>, "velocity": <0..1 (1.0)>}
+              ]
+            }
+          ]
+        }
+
+        Composition tips:
+        - Short staccato notes (attackMs≤5, sustain=0, durationMs≤120) → chiptune / 8-bit feel
+        - Longer notes with slow attack → pads, ambient melodies
+        - SQUARE = classic 8-bit / game; SINE = clean / ethereal; SAW = string / lead; NOISE = percussion
+        - Bass track: same rhythm as melody but one or two octaves down (C3/D3/E3)
+        - Percussion: NOISE, very low frequency (60Hz), zero sustain, durationMs≤100
+        - Use frequency=0 for rests; this keeps tracks aligned in time
+        - Keep all track totals the same length so they end together
 
         Output JSON only, no prose, no fences.
 

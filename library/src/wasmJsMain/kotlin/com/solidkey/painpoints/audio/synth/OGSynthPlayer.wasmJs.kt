@@ -11,6 +11,7 @@ actual class OGSynthPlayer {
 
     actual fun play(spec: OGSynthSpec) {}
     actual fun playScene(scene: OGSynthScene) {}
+    actual fun playSong(song: OGSynthSong) {}
     actual fun stop() {}
     actual fun release() {}
 }
