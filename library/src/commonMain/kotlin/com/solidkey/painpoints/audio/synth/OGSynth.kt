@@ -24,7 +24,7 @@ import kotlin.math.sqrt
  * their retro character. NOISE is white noise through a one-pole low-pass whose cutoff is the
  * current frequency, so `frequency` / `frequencyEnd` shape its colour (60 Hz = rumble, 5 kHz = hiss).
  */
-class OGSynth(val spec: OGSynthSpec) : OGAudioSource {
+class OGSynth(val spec: OGSynthSpec) : OGAudioSource, OGReleasable {
 
     private val sampleRate = spec.sampleRate
     private val amplitude = spec.amplitude.coerceIn(0f, 1f)
@@ -60,7 +60,7 @@ class OGSynth(val spec: OGSynthSpec) : OGAudioSource {
      * Start the release phase now: the level ramps from wherever the envelope currently is down to
      * silence over [OGSynthSpec.releaseMs], then the engine is [isDone]. No-op if already releasing.
      */
-    fun noteOff() {
+    override fun noteOff() {
         if (samplePos >= releaseStart) return
         releaseStart = samplePos
         totalSamples = samplePos + releaseSamples

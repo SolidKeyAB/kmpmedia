@@ -42,7 +42,7 @@ data class OGSynthTrack(
      * Streaming [OGAudioSource] for one track: synthesizes each note only when the playhead reaches it.
      * Throws [IllegalArgumentException] up front if a note name is invalid or beats are used without [bpm].
      */
-    class Player(val track: OGSynthTrack, bpm: Float = 0f) : OGAudioSource {
+    class Player(val track: OGSynthTrack, bpm: Float = 0f) : OGAudioSource, OGReleasable {
 
         private val frequencies: List<Float> = track.notes.map { it.resolvedFrequency() }
         /** ends[i] = first sample after note i, from cumulative time (no per-note rounding drift). */
@@ -61,11 +61,20 @@ data class OGSynthTrack(
         private var index = 0
         private var engine: OGSynth? = null
 
-        val isDone: Boolean get() = pos >= totalSamples
+        private var released = false
 
-        fun reset() { pos = 0L; index = 0; engine = null }
+        val isDone: Boolean get() = if (released) engine?.isDone ?: true else pos >= totalSamples
+
+        fun reset() { pos = 0L; index = 0; engine = null; released = false }
+
+        /** Release the note currently sounding; no later notes start. */
+        override fun noteOff() {
+            released = true
+            engine?.noteOff()
+        }
 
         override fun read(out: FloatArray): Int {
+            if (released) return engine?.read(out) ?: 0
             var written = 0
             while (written < out.size && pos < totalSamples) {
                 while (pos >= ends[index]) { index++; engine = null }

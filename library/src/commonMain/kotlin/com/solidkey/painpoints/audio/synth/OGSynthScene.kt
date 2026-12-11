@@ -74,7 +74,7 @@ data class OGSynthScene(
      * [OGAudioSource] backed by an [OGSynthScene] — mixes all layers on every [read] call.
      * Advances until the longest finite layer is done; infinite layers run forever.
      */
-    class Player(val scene: OGSynthScene) : OGAudioSource {
+    class Player(val scene: OGSynthScene) : OGAudioSource, OGReleasable {
 
         init { scene.requireValid() }
 
@@ -87,7 +87,7 @@ data class OGSynthScene(
         fun reset() = engines.forEach { it.reset() }
 
         /** Release every layer from its current level (the way to end infinite layers cleanly). */
-        fun noteOff() = engines.forEach { it.noteOff() }
+        override fun noteOff() = engines.forEach { it.noteOff() }
 
         override fun read(out: FloatArray): Int = mixer.read(out)
     }

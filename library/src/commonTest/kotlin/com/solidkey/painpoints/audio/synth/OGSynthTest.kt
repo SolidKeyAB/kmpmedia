@@ -806,4 +806,93 @@ class OGSynthTest {
         assertEquals(22050, rate)
         assertEquals(0, OGWav.encode(FloatArray(0), 44100).size)
     }
+
+    // ── Streaming engine (A7) ─────────────────────────────────────────────────
+
+    private fun blip(ms: Float = 50f) = OGSynth(OGSynthSpec(waveform = OGWaveform.SINE, amplitude = 0.5f,
+        attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 5f, durationMs = ms))
+
+    private fun OGSynthEngine.pump(samples: Int) {
+        val block = FloatArray(512)
+        repeat(samples / 512 + 1) { render(block) }
+    }
+
+    @Test
+    fun engine_plays_voices_concurrently() {
+        val engine = OGSynthEngine()
+        val a = engine.start(blip(), 44100)
+        val b = engine.start(blip(), 44100)
+        val block = FloatArray(512)
+        engine.render(block)
+        assertEquals(2, engine.activeVoices)
+        assertTrue(a.isPlaying && b.isPlaying, "second sound must not cut the first")
+        val single = FloatArray(512).also { OGSynthEngine().apply { start(blip(), 44100) }.render(it) }
+        assertTrue(rms(block) > rms(single) * 1.5f, "two voices should be louder than one")
+    }
+
+    @Test
+    fun engine_drops_finished_voices() {
+        val engine = OGSynthEngine()
+        val v = engine.start(blip(20f), 44100)
+        engine.pump(2000)
+        assertFalse(v.isPlaying)
+        assertEquals(0, engine.activeVoices)
+    }
+
+    @Test
+    fun infinite_voice_runs_until_released_then_fades() {
+        val engine = OGSynthEngine()
+        val loop = engine.start(OGSynth(OGSynthSpec(amplitude = 0.5f, sustain = 1f, releaseMs = 50f, durationMs = 0f)), 44100)
+        engine.pump(44100)
+        assertTrue(loop.isPlaying)
+        loop.release()
+        val block = FloatArray(512)
+        engine.render(block)
+        assertTrue(rms(block) > 0.05f, "release fades rather than cutting")
+        engine.pump(44100 / 10)
+        assertFalse(loop.isPlaying)
+        assertEquals(0, engine.activeVoices)
+    }
+
+    @Test
+    fun stop_fades_out_within_a_block() {
+        val engine = OGSynthEngine()
+        val loop = engine.start(OGSynth(OGSynthSpec(amplitude = 0.5f, sustain = 1f, durationMs = 0f)), 44100)
+        engine.pump(4410)
+        loop.stop()
+        val block = FloatArray(512)
+        engine.render(block)
+        assertFalse(loop.isPlaying)
+        assertTrue(abs(block[0]) > abs(block[300]) || abs(block[300]) < 1e-6f, "de-click ramp")
+        assertEquals(0f, block[400], "silent after the de-click fade")
+    }
+
+    @Test
+    fun song_voice_release_stops_further_notes() {
+        val engine = OGSynthEngine()
+        val voice = engine.start(OGSynthSong.Player(OGSynths.song("game_over")!!), 44100)
+        engine.pump(4410)
+        voice.release()
+        engine.pump(44100 / 2)
+        assertFalse(voice.isPlaying, "song should end after its current note releases")
+    }
+
+    @Test
+    fun engine_steals_oldest_voice_past_the_cap() {
+        val engine = OGSynthEngine(maxVoices = 2)
+        val loop = { OGSynth(OGSynthSpec(amplitude = 0.1f, durationMs = 0f)) }
+        val first = engine.start(loop(), 44100)
+        engine.start(loop(), 44100)
+        engine.start(loop(), 44100)
+        engine.pump(1024)
+        assertFalse(first.isPlaying, "oldest voice is stolen")
+        assertEquals(2, engine.activeVoices)
+    }
+
+    @Test
+    fun engine_rejects_other_sample_rates() {
+        assertFailsWith<IllegalArgumentException> {
+            OGSynthEngine(44100).start(OGSynth(OGSynthSpec(sampleRate = 22050)), 22050)
+        }
+    }
 }

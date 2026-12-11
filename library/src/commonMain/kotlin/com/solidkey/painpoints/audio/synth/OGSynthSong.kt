@@ -58,7 +58,7 @@ data class OGSynthSong(
      * Streaming [OGAudioSource] that mixes all tracks as it goes — each note is synthesized only when
      * the playhead reaches it. Plug it into `rememberOGAudioReactive` to drive visuals off a song.
      */
-    class Player(val song: OGSynthSong) : OGAudioSource {
+    class Player(val song: OGSynthSong) : OGAudioSource, OGReleasable {
 
         init { song.requireValid() }
 
@@ -73,6 +73,9 @@ data class OGSynthSong(
 
         /** Restart from the beginning. */
         fun reset() = players.forEach { it.reset() }
+
+        /** Release the notes currently sounding and play nothing further. */
+        override fun noteOff() = players.forEach { it.noteOff() }
 
         override fun read(out: FloatArray): Int = mixer.read(out)
     }
