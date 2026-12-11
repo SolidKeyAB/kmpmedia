@@ -295,4 +295,137 @@ class OGSynthTest {
         assertTrue(p.contains("layers") && p.contains("tremoloRate") && p.contains("frequencyEnd"))
         assertTrue(p.contains("haunted house"))
     }
+
+    // ── OGSynthAuthoring ──────────────────────────────────────────────────────
+
+    @Test
+    fun authoring_promptFor_includes_instruction() {
+        val p = OGSynthAuthoring.promptFor("a raging thunderstorm")
+        assertTrue(p.contains("layers") && p.contains("frequencyEnd"))
+        assertTrue(p.contains("raging thunderstorm"))
+    }
+
+    @Test
+    fun authoring_fromReply_decodes_valid_json() {
+        val json = """{"name":"boom","layers":[{"waveform":"NOISE","frequency":200,"amplitude":0.6,"durationMs":500}]}"""
+        val scene = OGSynthAuthoring.fromReply(json)
+        assertNotNull(scene)
+        assertEquals("boom", scene.name)
+        assertEquals(1, scene.layers.size)
+    }
+
+    @Test
+    fun authoring_fromReply_returns_null_for_junk() {
+        assertNull(OGSynthAuthoring.fromReply("not json at all"))
+    }
+
+    @Test
+    fun authoring_fromReply_returns_null_for_empty_layers() {
+        assertNull(OGSynthAuthoring.fromReply("""{"name":"empty","layers":[]}"""))
+    }
+
+    @Test
+    fun authoring_modelAuthor_uses_model_reply() {
+        val fakeModel = OGSynthModel { _ ->
+            """{"name":"custom","layers":[{"waveform":"SINE","frequency":660,"amplitude":0.5,"durationMs":400}]}"""
+        }
+        val author = OGSynthAuthoring.modelAuthor(fakeModel)
+        var result: OGSynthScene? = null
+        kotlinx.coroutines.runBlocking { result = author.author("a custom sound") }
+        assertNotNull(result)
+        assertEquals("custom", result!!.name)
+    }
+
+    @Test
+    fun authoring_resilient_falls_back_on_bad_model() {
+        val badModel = OGSynthModel { _ -> "not json at all" }
+        val author = OGSynthAuthoring.resilient(badModel, OGOfflineSynthAuthor())
+        var result: OGSynthScene? = null
+        kotlinx.coroutines.runBlocking { result = author.author("explosion") }
+        assertNotNull(result)
+        assertTrue(result!!.layers.isNotEmpty(), "resilient should fall back to offline scene")
+    }
+
+    @Test
+    fun authoring_resilient_falls_back_on_throwing_model() {
+        val throwingModel = OGSynthModel { _ -> throw RuntimeException("network error") }
+        val author = OGSynthAuthoring.resilient(throwingModel, OGOfflineSynthAuthor())
+        var result: OGSynthScene? = null
+        kotlinx.coroutines.runBlocking { result = author.author("fire") }
+        assertNotNull(result)
+        assertTrue(result!!.layers.isNotEmpty())
+    }
+
+    // ── OGOfflineSynthAuthor ──────────────────────────────────────────────────
+
+    @Test
+    fun offline_author_rain() {
+        val scene = OGOfflineSynthAuthor().direct("heavy rain shower")
+        assertEquals("rain", scene.name)
+        assertTrue(scene.layers.isNotEmpty())
+    }
+
+    @Test
+    fun offline_author_thunder() {
+        val scene = OGOfflineSynthAuthor().direct("a thunderclap overhead")
+        assertEquals("thunder", scene.name)
+    }
+
+    @Test
+    fun offline_author_fire() {
+        val scene = OGOfflineSynthAuthor().direct("crackling fire in the hearth")
+        assertEquals("fire", scene.name)
+    }
+
+    @Test
+    fun offline_author_hurricane() {
+        val scene = OGOfflineSynthAuthor().direct("hurricane wind")
+        assertEquals("hurricane", scene.name)
+    }
+
+    @Test
+    fun offline_author_explosion() {
+        val scene = OGOfflineSynthAuthor().direct("a massive explosion")
+        assertEquals("explosion", scene.name)
+    }
+
+    @Test
+    fun offline_author_magic() {
+        val scene = OGOfflineSynthAuthor().direct("mystical magic spell")
+        assertEquals("magic", scene.name)
+    }
+
+    @Test
+    fun offline_author_powerup() {
+        val scene = OGOfflineSynthAuthor().direct("player power-up boost")
+        assertEquals("powerup_full", scene.name)
+    }
+
+    @Test
+    fun offline_author_glass_shatter() {
+        val scene = OGOfflineSynthAuthor().direct("glass shatter")
+        assertEquals("glass_shatter", scene.name)
+    }
+
+    @Test
+    fun offline_author_sword() {
+        val scene = OGOfflineSynthAuthor().direct("sword slash")
+        assertEquals("sword_swing", scene.name)
+        assertEquals(1, scene.layers.size)
+    }
+
+    @Test
+    fun offline_author_unknown_produces_ambient_fallback() {
+        val scene = OGOfflineSynthAuthor().direct("some completely unknown event xyzzy")
+        assertTrue(scene.layers.isNotEmpty(), "unknown instruction must still produce a scene")
+        // fallback is an ambient noise loop
+        assertEquals(0f, scene.layers[0].durationMs, "fallback should be a loop (durationMs=0)")
+    }
+
+    @Test
+    fun offline_author_is_deterministic() {
+        val a = OGOfflineSynthAuthor().direct("heavy rain shower")
+        val b = OGOfflineSynthAuthor().direct("heavy rain shower")
+        assertEquals(a, b, "same instruction must yield identical scene")
+    }
 }
