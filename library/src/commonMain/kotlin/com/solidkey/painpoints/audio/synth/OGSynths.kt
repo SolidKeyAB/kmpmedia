@@ -397,7 +397,7 @@ object OGSynths {
         {
           "name":          "<short label>",
           "waveform":      <"SINE"|"SQUARE"|"SAW"|"NOISE" ("SINE")>,
-          "frequency":     <Hz (440): start pitch>,
+          "frequency":     <Hz (440): start pitch; for NOISE the low-pass cutoff (60=rumble, 5000=hiss)>,
           "frequencyEnd":  <Hz (-1): sweep target; -1 = no sweep>,
           "amplitude":     <0..1 (0.8)>,
           "attackMs":      <ms (10): ramp-up time>,
@@ -413,6 +413,7 @@ object OGSynths {
         - Pitch sweep (frequencyEnd): thunder (high→low), powerup (low→high), sword (mid→low)
         - Tremolo: wind (rate=0.5-2, depth=0.4-0.7), engine (rate=8-20, depth=0.1-0.2)
         - Impacts: NOISE/SQUARE, low freq, attack≤5ms, sustain=0
+        - NOISE colour: frequency is a low-pass cutoff — low = dark rumble, high = bright hiss
         - Blips/UI: SINE, mid-high freq, total ≤150ms
         - Ambience: durationMs=0 (loop), slow attack
 
@@ -443,6 +444,9 @@ object OGSynths {
           ]
         }
 
+        For NOISE layers "frequency" is a low-pass cutoff: low values = dark rumble, high = bright hiss.
+        A NOISE sweep (frequency → frequencyEnd) darkens or brightens the noise over time.
+
         Layer mixing strategy:
         - Keep per-layer amplitudes low (0.3-0.5) to avoid clipping when summed
         - Use different waveforms per layer for timbral richness
@@ -459,22 +463,22 @@ object OGSynths {
      * Build a prompt constraining a model to output a valid [OGSynthSong] JSON pack.
      * Pass the reply to [decodeSong].
      *
-     * Includes a note-frequency table so the model can compose real melodies without looking up math.
+     * Asks for note names and beats (not raw Hz / ms) — what models compose reliably — plus one worked example.
      */
     fun songPrompt(instruction: String): String = """
         You output ONLY a JSON object describing a synthesized song for the KMPMedia library.
         A song has 1-4 tracks; each track is one voice (melody, bass, percussion) with a list of notes
-        played in sequence. All tracks play simultaneously and are mixed.
+        played in sequence. All tracks start together and are mixed.
 
-        Note frequency reference (Hz — use these numbers directly in "frequency"):
-          C3=130.81  D3=146.83  E3=164.81  F3=174.61  G3=196.00  A3=220.00  B3=246.94
-          C4=261.63  D4=293.66  E4=329.63  F4=349.23  G4=392.00  A4=440.00  B4=493.88
-          C5=523.25  D5=587.33  E5=659.25  F5=698.46  G5=783.99  A5=880.00  B5=987.77
-          Cs4=277.18  Eb4=311.13  Fs4=369.99  Ab4=415.30  Bb4=466.16
+        Pitch: write "note" as a name — letter A-G, optional # (sharp) or b (flat), octave number
+        (e.g. "C4" = middle C, "F#3", "Bb4"). Use "rest" for silence.
+        Length: set "bpm" on the song and write each note's "beats" (1 = quarter note, 0.5 = eighth,
+        2 = half). Make every track's beats add up to the same total so they end together.
 
         Schema:
         {
           "name": "<song name>",
+          "bpm": <tempo, e.g. 90-160>,
           "tracks": [
             {
               "name": "<voice name, e.g. melody/bass/drums>",
@@ -484,21 +488,26 @@ object OGSynths {
               "decayMs": <ms (30)>,
               "sustain": <0..1 (0.7)>,
               "releaseMs": <ms (80)>,
-              "notes": [
-                {"frequency": <Hz; 0=rest>, "durationMs": <ms>, "velocity": <0..1 (1.0)>}
-              ]
+              "notes": [ {"note": "<name or rest>", "beats": <number>, "velocity": <0..1 (1.0)>} ]
             }
           ]
         }
 
+        Example — a 2-bar victory jingle (each track totals 8 beats):
+        {"name":"victory","bpm":140,"tracks":[
+          {"name":"melody","waveform":"SQUARE","amplitude":0.4,"attackMs":5,"decayMs":20,"sustain":0.8,"releaseMs":40,
+           "notes":[{"note":"C5","beats":1},{"note":"E5","beats":1},{"note":"G5","beats":1},{"note":"C6","beats":3},{"note":"rest","beats":2}]},
+          {"name":"bass","waveform":"SQUARE","amplitude":0.25,"attackMs":5,"decayMs":30,"sustain":0.6,"releaseMs":60,
+           "notes":[{"note":"C3","beats":2},{"note":"G3","beats":2},{"note":"C3","beats":4}]}
+        ]}
+
         Composition tips:
-        - Short staccato notes (attackMs≤5, sustain=0, durationMs≤120) → chiptune / 8-bit feel
+        - Short staccato notes (attackMs≤5, sustain=0, beats≤0.5) → chiptune / 8-bit feel
         - Longer notes with slow attack → pads, ambient melodies
         - SQUARE = classic 8-bit / game; SINE = clean / ethereal; SAW = string / lead; NOISE = percussion
-        - Bass track: same rhythm as melody but one or two octaves down (C3/D3/E3)
-        - Percussion: NOISE, very low frequency (60Hz), zero sustain, durationMs≤100
-        - Use frequency=0 for rests; this keeps tracks aligned in time
-        - Keep all track totals the same length so they end together
+        - Bass track: one or two octaves below the melody (octave 2-3)
+        - Percussion: NOISE; the note sets the noise brightness ("C2" = kick thump, "C7" = hi-hat hiss),
+          sustain=0, short decay
 
         Output JSON only, no prose, no fences.
 

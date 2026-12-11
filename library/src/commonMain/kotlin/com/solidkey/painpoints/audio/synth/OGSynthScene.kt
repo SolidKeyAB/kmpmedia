@@ -17,7 +17,8 @@ import kotlinx.serialization.Serializable
  * val bands = rememberOGAudioReactive(source = source)
  * ```
  *
- * Layers are mixed by summing their outputs and clamping to [-1, 1]. Amplitude of each layer's
+ * Layers are mixed by summing their outputs, then clamping the sum once to [-1, 1]. All layers must
+ * share one [OGSynthSpec.sampleRate] ([Player] rejects a mix). Amplitude of each layer's
  * [OGSynthSpec] acts as its per-layer volume; keep individual amplitudes below 1/N for N loud
  * layers to avoid clipping.
  *
@@ -28,31 +29,66 @@ data class OGSynthScene(
     val name: String? = null,
     val layers: List<OGSynthSpec> = emptyList(),
 ) {
+    /** Sample rate shared by every layer (`44100` for an empty scene). */
+    val sampleRate: Int get() = layers.firstOrNull()?.sampleRate ?: 44100
+
+    /** Length in ms of the longest finite layer, or `null` when every layer is infinite (or none exist). */
+    val finiteDurationMs: Float? get() = layers.filter { it.durationMs > 0f }.maxOfOrNull { it.durationMs }
+
+    /** Throws [IllegalArgumentException] if the layers do not share one sample rate. */
+    fun requireValid() {
+        require(layers.all { it.sampleRate == sampleRate }) {
+            "all layers must share one sampleRate, got ${layers.map { it.sampleRate }.distinct()}"
+        }
+    }
+
+    /**
+     * Render a one-shot of the scene, [finiteDurationMs] long, clamped once to `[-1, 1]`. Infinite
+     * (looping) layers are released so they fade out exactly at the end instead of being cut.
+     * Empty when every layer is infinite — stream those through [Player] and call [Player.noteOff].
+     */
+    fun render(): FloatArray {
+        requireValid()
+        val durationMs = finiteDurationMs ?: return FloatArray(0)
+        val total = (durationMs * sampleRate / 1000f).toInt()
+        val mix = FloatArray(total)
+        val layerBuf = FloatArray(total)
+        for (layer in layers) {
+            layerBuf.fill(0f)
+            val engine = OGSynth(layer)
+            if (layer.durationMs > 0f) {
+                engine.read(layerBuf)
+            } else {
+                val releaseStart = (total - (layer.releaseMs * sampleRate / 1000f).toInt()).coerceAtLeast(0)
+                engine.read(layerBuf, 0, releaseStart)
+                engine.noteOff()
+                engine.read(layerBuf, releaseStart, total - releaseStart)
+            }
+            for (i in 0 until total) mix[i] += layerBuf[i]
+        }
+        for (i in mix.indices) mix[i] = mix[i].coerceIn(-1f, 1f)
+        return mix
+    }
+
     /**
      * [OGAudioSource] backed by an [OGSynthScene] — mixes all layers on every [read] call.
      * Advances until the longest finite layer is done; infinite layers run forever.
      */
     class Player(val scene: OGSynthScene) : OGAudioSource {
 
-        private val engines: List<OGSynth> = scene.layers.map { OGSynth(it) }
-        private val temp = FloatArray(4096)
+        init { scene.requireValid() }
 
-        /** `true` once every finite layer has exhausted its samples (never true when any layer is infinite). */
+        private val engines: List<OGSynth> = scene.layers.map { OGSynth(it) }
+        private val mixer = OGSynthMixer(engines)
+
+        /** `true` once every finite layer has exhausted its samples (never true while an infinite layer runs). */
         val isDone: Boolean get() = engines.all { it.isDone }
 
         fun reset() = engines.forEach { it.reset() }
 
-        override fun read(out: FloatArray): Int {
-            out.fill(0f)
-            var maxWritten = 0
-            val buf = if (temp.size >= out.size) temp else FloatArray(out.size)
-            for (engine in engines) {
-                buf.fill(0f, 0, out.size)
-                val n = engine.read(buf)
-                for (i in 0 until n) out[i] = (out[i] + buf[i]).coerceIn(-1f, 1f)
-                if (n > maxWritten) maxWritten = n
-            }
-            return maxWritten
-        }
+        /** Release every layer from its current level (the way to end infinite layers cleanly). */
+        fun noteOff() = engines.forEach { it.noteOff() }
+
+        override fun read(out: FloatArray): Int = mixer.read(out)
     }
 }

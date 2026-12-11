@@ -5,10 +5,13 @@ import kotlinx.serialization.Serializable
 
 /**
  * A complete musical composition: one or more [tracks] (melody, bass, percussion…) that play
- * simultaneously and are mixed down to a single stereo-mono output.
+ * simultaneously and are mixed down to a single mono output.
  *
- * Songs are **fully synthesized at render time** — no assets, no network. The DSP is the same
- * [OGSynth] engine used by [OGSynthSpec]/[OGSynthScene]; songs are simply note sequences layered on top.
+ * Songs are **fully synthesized** — no assets, no network. The DSP is the same [OGSynth] engine
+ * used by [OGSynthSpec]/[OGSynthScene]; songs are note sequences layered on top.
+ *
+ * Set [bpm] > 0 to write note lengths in [OGSynthNote.beats] instead of milliseconds — every track
+ * then shares one tempo grid and stays aligned without summing durations by hand.
  *
  * Usage:
  * ```kotlin
@@ -23,61 +26,54 @@ import kotlinx.serialization.Serializable
 data class OGSynthSong(
     val name: String? = null,
     val tracks: List<OGSynthTrack> = emptyList(),
+    val bpm: Float = 0f,
 ) {
 
     /** Longest track duration in milliseconds; `0` when there are no tracks. */
-    val totalDurationMs: Float get() =
-        tracks.maxOfOrNull { it.totalDurationMs } ?: 0f
+    val totalDurationMs: Float get() = tracks.maxOfOrNull { it.totalDurationMs(bpm) } ?: 0f
 
-    /** Sample rate from the first track, or `44100` when there are no tracks. */
+    /** Sample rate shared by every track (`44100` when there are no tracks). */
     val sampleRate: Int get() = tracks.firstOrNull()?.sampleRate ?: 44100
 
     /**
-     * Render and mix all tracks to a single PCM float array. Each track is rendered in full then
-     * summed; the final mix is clamped to `[-1, 1]`. Returns an empty array when there are no tracks.
+     * Throws [IllegalArgumentException] if tracks differ in sample rate, a note name does not parse,
+     * or a note uses beats while [bpm] is not positive.
      */
+    fun requireValid() {
+        require(tracks.all { it.sampleRate == sampleRate }) {
+            "all tracks must share one sampleRate, got ${tracks.map { it.sampleRate }.distinct()}"
+        }
+        tracks.forEach { track ->
+            track.notes.forEach { it.resolvedFrequency(); it.resolvedDurationMs(bpm) }
+        }
+    }
+
+    /** Render and mix all tracks to one PCM array (clamped once to `[-1, 1]`). Empty when there are no tracks. */
     fun render(): FloatArray {
-        if (tracks.isEmpty()) return FloatArray(0)
-        val totalSamples = (totalDurationMs * sampleRate / 1000f).toInt()
-        if (totalSamples <= 0) return FloatArray(0)
-        return FloatArray(totalSamples).also { Player(this).read(it) }
+        val player = Player(this)
+        return FloatArray(player.totalSamples.toInt()).also { player.read(it) }
     }
 
     /**
-     * Streaming [OGAudioSource] that mixes all [OGSynthSong.tracks] on first read and streams the
-     * result — identical to [OGSynthScene.Player] but driven by note sequences rather than
-     * continuous oscillators. Plug it into `rememberOGAudioReactive` to drive visuals off a song.
+     * Streaming [OGAudioSource] that mixes all tracks as it goes — each note is synthesized only when
+     * the playhead reaches it. Plug it into `rememberOGAudioReactive` to drive visuals off a song.
      */
     class Player(val song: OGSynthSong) : OGAudioSource {
 
-        private var mixed: FloatArray? = null
-        private var cursor = 0
+        init { song.requireValid() }
 
-        /** `true` once every sample has been consumed via [read]. */
-        val isDone: Boolean get() = mixed != null && cursor >= (mixed?.size ?: 0)
+        private val players = song.tracks.map { OGSynthTrack.Player(it, song.bpm) }
+        private val mixer = OGSynthMixer(players)
 
-        /** Reset playback to the beginning (reuses the already-rendered mix). */
-        fun reset() { cursor = 0 }
+        /** Length of the longest track in samples. */
+        val totalSamples: Long = players.maxOfOrNull { it.totalSamples } ?: 0L
 
-        override fun read(out: FloatArray): Int {
-            val buf = mixed ?: buildMix().also { mixed = it }
-            if (cursor >= buf.size) return 0
-            val n = minOf(out.size, buf.size - cursor)
-            buf.copyInto(out, 0, cursor, cursor + n)
-            cursor += n
-            return n
-        }
+        /** `true` once every track has played out. */
+        val isDone: Boolean get() = players.all { it.isDone }
 
-        private fun buildMix(): FloatArray {
-            if (song.tracks.isEmpty()) return FloatArray(0)
-            val rendered = song.tracks.map { it.render() }
-            val totalSamples = rendered.maxOf { it.size }
-            val out = FloatArray(totalSamples)
-            for (track in rendered) {
-                for (i in track.indices) out[i] += track[i]
-            }
-            for (i in out.indices) out[i] = out[i].coerceIn(-1f, 1f)
-            return out
-        }
+        /** Restart from the beginning. */
+        fun reset() = players.forEach { it.reset() }
+
+        override fun read(out: FloatArray): Int = mixer.read(out)
     }
 }

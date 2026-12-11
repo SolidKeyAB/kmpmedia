@@ -11,6 +11,6 @@ enum class OGWaveform {
     SQUARE,
     /** Rising sawtooth — bright, buzzy. */
     SAW,
-    /** White noise — impacts, whooshes, percussion. */
+    /** Low-pass-filtered noise (cutoff = the spec's frequency) — impacts, rumble, hiss, percussion. */
     NOISE,
 }

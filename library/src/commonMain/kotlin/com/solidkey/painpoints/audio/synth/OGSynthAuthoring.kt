@@ -1,5 +1,7 @@
 package com.solidkey.painpoints.audio.synth
 
+import kotlin.coroutines.cancellation.CancellationException
+
 /**
  * The seam that turns a plain-language description into a playable [OGSynthScene] — the app side of
  * KMPMedia's **"describe → sound"** loop.
@@ -51,9 +53,9 @@ public object OGSynthAuthoring {
     /** The exact string to send a model for [instruction] (the [OGSynths.scenePrompt] contract). */
     public fun promptFor(instruction: String): String = OGSynths.scenePrompt(instruction)
 
-    /** Turn a model's raw [reply] into a scene, or `null` if it won't decode into a non-empty scene. */
+    /** Turn a model's raw [reply] into a scene, or `null` if it won't decode into a non-empty, playable scene. */
     public fun fromReply(reply: String): OGSynthScene? =
-        OGSynths.decodeSceneOrNull(reply)?.takeIf { it.layers.isNotEmpty() }
+        OGSynths.decodeSceneOrNull(reply)?.takeIf { it.layers.isNotEmpty() && isValid(it::requireValid) }
 
     /**
      * Wrap a raw text [model] into an [OGSynthSoundAuthor]: build the scene prompt from the plain
@@ -75,8 +77,8 @@ public object OGSynthAuthoring {
         model: OGSynthModel,
         fallback: OGSynthSoundAuthor = OGOfflineSynthAuthor(),
     ): OGSynthSoundAuthor = OGSynthSoundAuthor { instruction ->
-        val fromModel = runCatching { fromReply(model.complete(promptFor(instruction))) }.getOrNull()
-        fromModel ?: fallback.author(instruction)
+        orNullUnlessCancelled { fromReply(model.complete(promptFor(instruction))) }
+            ?: fallback.author(instruction)
     }
 
     // ── Song authoring ────────────────────────────────────────────────────────
@@ -84,9 +86,9 @@ public object OGSynthAuthoring {
     /** The exact string to send a model for a melodic [instruction] ([OGSynths.songPrompt] contract). */
     public fun songPromptFor(instruction: String): String = OGSynths.songPrompt(instruction)
 
-    /** Turn a model's raw [reply] into a song, or `null` if it won't decode into a non-empty song. */
+    /** Turn a model's raw [reply] into a song, or `null` if it won't decode into a non-empty, playable song. */
     public fun songFromReply(reply: String): OGSynthSong? =
-        OGSynths.decodeSongOrNull(reply)?.takeIf { it.tracks.isNotEmpty() }
+        OGSynths.decodeSongOrNull(reply)?.takeIf { it.tracks.isNotEmpty() && isValid(it::requireValid) }
 
     /**
      * Wrap a raw text [model] into an [OGSynthSongAuthor]. Throws [IllegalStateException] if the
@@ -105,7 +107,20 @@ public object OGSynthAuthoring {
         model: OGSynthModel,
         fallback: OGSynthSongAuthor = OGOfflineSynthAuthor().asSongAuthor(),
     ): OGSynthSongAuthor = OGSynthSongAuthor { instruction ->
-        val fromModel = runCatching { songFromReply(model.complete(songPromptFor(instruction))) }.getOrNull()
-        fromModel ?: fallback.author(instruction)
+        orNullUnlessCancelled { songFromReply(model.complete(songPromptFor(instruction))) }
+            ?: fallback.author(instruction)
     }
+
+    private fun isValid(check: () -> Unit): Boolean =
+        try { check(); true } catch (_: IllegalArgumentException) { false }
+
+    /** Any model failure → `null` (so the fallback runs), but cancellation still propagates. */
+    private suspend fun <T> orNullUnlessCancelled(block: suspend () -> T?): T? =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
 }

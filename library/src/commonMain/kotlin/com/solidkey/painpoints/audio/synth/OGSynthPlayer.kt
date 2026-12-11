@@ -3,8 +3,9 @@ package com.solidkey.painpoints.audio.synth
 import androidx.compose.runtime.Composable
 
 /**
- * Plays synthesized sounds generated from an [OGSynthSpec]. Create one instance and reuse it —
- * calling [play] while a sound is running stops the previous one and starts the new one immediately.
+ * Plays synthesized sounds (mono) — Android via `AudioTrack`, iOS via `AVAudioPlayer` on an
+ * [OGWav]-encoded buffer, wasmJs is a silent stub. Create one instance and reuse it — it is
+ * monophonic: calling [play] while a sound is running stops the previous one.
  *
  * ```kotlin
  * val synth = OGSynthPlayer.create()
@@ -25,21 +26,22 @@ expect class OGSynthPlayer {
     }
 
     /**
-     * Render [spec] to PCM samples and play them through the platform's audio output. Any currently
-     * playing sound is stopped first. For infinite [OGSynthSpec.durationMs] specs this is a no-op.
+     * Render [spec] to PCM samples (on the calling thread) and play them through the platform's audio
+     * output. Any currently playing sound is stopped first. For infinite [OGSynthSpec.durationMs]
+     * specs this is a no-op — stream those through [OGSynth] instead.
      */
     fun play(spec: OGSynthSpec)
 
     /**
-     * Mix and render all layers of [scene] to PCM samples and play through the platform audio
-     * output. Any currently playing sound is stopped first. Scenes where every layer is infinite
-     * are a no-op.
+     * Render [scene] via [OGSynthScene.render] and play it. Looping layers fade out at the end of the
+     * longest finite layer. Any currently playing sound is stopped first. Scenes where every layer
+     * is infinite are a no-op.
      */
     fun playScene(scene: OGSynthScene)
 
     /**
-     * Render and mix all tracks of [song] to PCM samples and play through the platform audio
-     * output. Any currently playing sound is stopped first.
+     * Render [song] via [OGSynthSong.render] (on the calling thread) and play it. Any currently
+     * playing sound is stopped first.
      */
     fun playSong(song: OGSynthSong)
 

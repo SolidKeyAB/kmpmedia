@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
  *  - **attack** — ramp from 0 → 1 over [attackMs].
  *  - **decay** — ramp from 1 → [sustain] over [decayMs].
  *  - **sustain** — hold at [sustain] until the release phase begins.
- *  - **release** — ramp from [sustain] → 0 over the final [releaseMs] of [durationMs].
+ *  - **release** — ramp from the current level → 0 over the final [releaseMs] of [durationMs]
+ *    (shortened if the sound is too short to fit it; triggered early by [OGSynth.noteOff]).
  *
  * **Pitch sweep**: set [frequencyEnd] > 0 to sweep the oscillator frequency linearly from
  * [frequency] → [frequencyEnd] over the full duration. Useful for thunder rolls (sweep down),
@@ -26,9 +27,10 @@ import kotlinx.serialization.Serializable
  * Set [durationMs] to `0f` for an infinite loop (useful when fed to [OGSynth] as an [OGAudioSource]).
  *
  * @property waveform oscillator shape (sine / square / saw / noise).
- * @property frequency fundamental frequency in Hz at the start (or throughout if no sweep).
+ * @property frequency pitch in Hz at the start (or throughout if no sweep). For [OGWaveform.NOISE]
+ *   it is the low-pass cutoff: low values give rumble, high values give hiss.
  * @property frequencyEnd target frequency in Hz for the pitch sweep; ≤ 0 means no sweep.
- * @property amplitude peak amplitude before the envelope, clamped to [0, 1].
+ * @property amplitude peak amplitude before the envelope, clamped to [0, 1] by [OGSynth].
  * @property attackMs attack ramp length in milliseconds.
  * @property decayMs decay ramp length in milliseconds.
  * @property sustain sustain level 0..1.

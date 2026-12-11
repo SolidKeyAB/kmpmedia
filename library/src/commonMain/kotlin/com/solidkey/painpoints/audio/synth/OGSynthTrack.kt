@@ -1,13 +1,18 @@
 package com.solidkey.painpoints.audio.synth
 
+import com.solidkey.painpoints.audio.reactive.OGAudioSource
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToLong
 
 /**
  * A single melodic or rhythmic voice in an [OGSynthSong]: one waveform, one ADSR envelope, one list of
- * [notes] played in sequence. Rests ([OGSynthNote.frequency] == `0f`) produce silence for their duration.
+ * [notes] played in sequence. Rests produce silence for their duration.
  *
  * All notes in the track share the same waveform and envelope; [OGSynthNote.velocity] scales the per-note
  * amplitude relative to the track's [amplitude], giving melodic expression without changing the master level.
+ *
+ * Note boundaries are placed on the sample grid from the *cumulative* time, so tracks with the same
+ * total length end on the same sample regardless of how their notes divide it.
  *
  * Compose multiple tracks into an [OGSynthSong] to get harmony, bass lines, and percussion together.
  */
@@ -24,41 +29,76 @@ data class OGSynthTrack(
     val sampleRate: Int = 44100,
 ) {
 
-    /** Total playback duration of this track in milliseconds (sum of all note durations). */
-    val totalDurationMs: Float get() = notes.sumOf { it.durationMs.toDouble() }.toFloat()
+    /** Total duration in ms at [bpm] (sum of all note lengths). [bpm] only matters for notes using beats. */
+    fun totalDurationMs(bpm: Float = 0f): Float = notes.sumOf { it.resolvedDurationMs(bpm).toDouble() }.toFloat()
+
+    /** Render all notes in sequence to a single PCM array at [bpm]. Empty when there are no notes. */
+    fun render(bpm: Float = 0f): FloatArray {
+        val player = Player(this, bpm)
+        return FloatArray(player.totalSamples.toInt()).also { player.read(it) }
+    }
 
     /**
-     * Render all notes in sequence to a single PCM float array.
-     * Each note becomes one [OGSynth] render; rests become a silent chunk of the same length.
-     * Returns an empty array if [notes] is empty.
+     * Streaming [OGAudioSource] for one track: synthesizes each note only when the playhead reaches it.
+     * Throws [IllegalArgumentException] up front if a note name is invalid or beats are used without [bpm].
      */
-    fun render(): FloatArray {
-        if (notes.isEmpty()) return FloatArray(0)
-        val parts = notes.map { note ->
-            if (note.frequency <= 0f || note.durationMs <= 0f) {
-                FloatArray((note.durationMs * sampleRate / 1000f).toInt())
-            } else {
-                val spec = OGSynthSpec(
-                    waveform = waveform,
-                    frequency = note.frequency,
-                    amplitude = amplitude * note.velocity.coerceIn(0f, 1f),
-                    attackMs = attackMs,
-                    decayMs = decayMs,
-                    sustain = sustain,
-                    releaseMs = releaseMs,
-                    durationMs = note.durationMs,
-                    sampleRate = sampleRate,
-                )
-                OGSynth(spec).render()
+    class Player(val track: OGSynthTrack, bpm: Float = 0f) : OGAudioSource {
+
+        private val frequencies: List<Float> = track.notes.map { it.resolvedFrequency() }
+        /** ends[i] = first sample after note i, from cumulative time (no per-note rounding drift). */
+        private val ends: LongArray = run {
+            var cumulativeMs = 0.0
+            LongArray(track.notes.size) { i ->
+                cumulativeMs += track.notes[i].resolvedDurationMs(bpm)
+                (cumulativeMs * track.sampleRate / 1000.0).roundToLong()
             }
         }
-        val total = parts.sumOf { it.size }
-        val out = FloatArray(total)
-        var offset = 0
-        for (part in parts) {
-            part.copyInto(out, offset)
-            offset += part.size
+
+        /** Total length in samples. */
+        val totalSamples: Long = ends.lastOrNull() ?: 0L
+
+        private var pos = 0L
+        private var index = 0
+        private var engine: OGSynth? = null
+
+        val isDone: Boolean get() = pos >= totalSamples
+
+        fun reset() { pos = 0L; index = 0; engine = null }
+
+        override fun read(out: FloatArray): Int {
+            var written = 0
+            while (written < out.size && pos < totalSamples) {
+                while (pos >= ends[index]) { index++; engine = null }
+                val chunk = minOf((out.size - written).toLong(), ends[index] - pos).toInt()
+                val voice = engine ?: startNote(index)?.also { engine = it }
+                out.fill(0f, written, written + chunk)
+                voice?.read(out, written, chunk)
+                written += chunk
+                pos += chunk
+            }
+            return written
         }
-        return out
+
+        /** A fresh engine for note [i], or `null` for a rest. */
+        private fun startNote(i: Int): OGSynth? {
+            val frequency = frequencies[i]
+            if (frequency <= 0f) return null
+            val start = if (i == 0) 0L else ends[i - 1]
+            val lengthMs = (ends[i] - start) * 1000f / track.sampleRate
+            if (lengthMs <= 0f) return null
+            return OGSynth(
+                OGSynthSpec(
+                    waveform = track.waveform,
+                    frequency = frequency,
+                    amplitude = track.amplitude * track.notes[i].velocity.coerceIn(0f, 1f),
+                    attackMs = track.attackMs,
+                    decayMs = track.decayMs,
+                    sustain = track.sustain,
+                    releaseMs = track.releaseMs,
+                    durationMs = lengthMs,
+                    sampleRate = track.sampleRate,
+                ),
+            )
+        }
     }
 }
