@@ -36,7 +36,7 @@ actual class OGAudioPlayer(private val context: Context) {
         pendingPlayRequest = false
 
         mediaPlayer = MediaPlayer().apply {
-            setVolume(1.0f, 1.0f)
+            setVolume(config.volume, config.volume)  // 🔊 honor requested gain (was hardcoded 1.0f)
             isLooping = config.autoRepeat  // 🔁 Loop if needed
 
             setOnPreparedListener {

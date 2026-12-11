@@ -1,0 +1,893 @@
+package com.solidkey.painpoints.audio.synth
+
+import com.solidkey.painpoints.audio.reactive.OGAudioSource
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
+import kotlin.math.sqrt
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class OGSynthTest {
+
+    // ── DSP correctness ───────────────────────────────────────────────────────
+
+    @Test
+    fun sine_samples_in_unit_range() {
+        val synth = OGSynth(OGSynthSpec(waveform = OGWaveform.SINE, amplitude = 1f))
+        val buf = FloatArray(1024)
+        synth.read(buf)
+        for (v in buf) assertTrue(v in -1f..1f, "sample out of range: $v")
+    }
+
+    @Test
+    fun noise_samples_in_unit_range() {
+        val synth = OGSynth(OGSynthSpec(waveform = OGWaveform.NOISE, amplitude = 1f))
+        val buf = FloatArray(1024)
+        synth.read(buf)
+        for (v in buf) assertTrue(v in -1f..1f, "noise sample out of range: $v")
+    }
+
+    @Test
+    fun square_has_no_intermediate_values_in_sustain() {
+        // Long attack+decay so samples in the middle are in the sustain plateau at full level.
+        val spec = OGSynthSpec(waveform = OGWaveform.SQUARE, frequency = 220f, amplitude = 1f,
+            attackMs = 10f, decayMs = 0f, sustain = 1f, releaseMs = 10f, durationMs = 500f, sampleRate = 44100)
+        val samples = OGSynth(spec).render()
+        // Check samples in the middle (well past attack, before release) — expect near ±1, nothing in between.
+        val mid = samples.slice(1000..8000)
+        for (v in mid) {
+            assertTrue(abs(v) > 0.9f, "square wave in sustain should be near ±1 (got $v)")
+        }
+    }
+
+    @Test
+    fun render_length_matches_duration() {
+        val spec = OGSynthSpec(durationMs = 500f, sampleRate = 44100)
+        val samples = OGSynth(spec).render()
+        val expected = (500f * 44100 / 1000f).toInt()
+        assertEquals(expected, samples.size, "render should produce exactly duration * sampleRate samples")
+    }
+
+    @Test
+    fun render_produces_nonzero_energy() {
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 440f, amplitude = 0.8f, durationMs = 200f)
+        val samples = OGSynth(spec).render()
+        val rms = samples.map { it * it }.average()
+        assertTrue(rms > 0.01, "rendered audio should have non-zero energy (rms=$rms)")
+    }
+
+    @Test
+    fun infinite_spec_renders_empty() {
+        val samples = OGSynth(OGSynthSpec(durationMs = 0f)).render()
+        assertEquals(0, samples.size, "infinite spec renders nothing (use read() instead)")
+    }
+
+    // ── Envelope shape ────────────────────────────────────────────────────────
+
+    @Test
+    fun envelope_starts_near_zero_and_rises() {
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, amplitude = 1f, attackMs = 50f, durationMs = 300f)
+        val synth = OGSynth(spec)
+        val buf = FloatArray(2048)
+        synth.read(buf)
+        // First sample should be small (early in attack), later sample should be larger
+        assertTrue(abs(buf[0]) < abs(buf[500]), "amplitude should grow during attack")
+    }
+
+    @Test
+    fun envelope_ends_near_zero() {
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 440f, amplitude = 1f,
+            attackMs = 5f, decayMs = 10f, sustain = 0.8f, releaseMs = 100f, durationMs = 200f)
+        val samples = OGSynth(spec).render()
+        // Last sample should be very close to zero (end of release)
+        assertTrue(abs(samples.last()) < 0.05f, "last sample should be near zero after release (got ${samples.last()})")
+    }
+
+    // ── OGAudioSource integration ─────────────────────────────────────────────
+
+    @Test
+    fun read_stops_at_end_and_returns_zero() {
+        val spec = OGSynthSpec(durationMs = 10f, sampleRate = 44100)
+        val synth = OGSynth(spec)
+        val totalSamples = (10f * 44100 / 1000f).toInt()
+        val bigBuf = FloatArray(totalSamples + 1000)
+        val written = synth.read(bigBuf)
+        assertEquals(totalSamples, written, "read should stop at totalSamples")
+        assertTrue(synth.isDone, "isDone should be true after reading all samples")
+        val next = synth.read(FloatArray(64))
+        assertEquals(0, next, "read after isDone should return 0")
+    }
+
+    @Test
+    fun reset_replays_from_start() {
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, durationMs = 100f)
+        val synth = OGSynth(spec)
+        val first = FloatArray(256).also { synth.read(it) }
+        synth.read(FloatArray(256)) // advance
+        synth.reset()
+        val again = FloatArray(256).also { synth.read(it) }
+        assertTrue(first.contentEquals(again), "reset should replay identical samples")
+    }
+
+    // ── Codec & presets ───────────────────────────────────────────────────────
+
+    @Test
+    fun codec_round_trips() {
+        val spec = OGSynthSpec(name = "rt", waveform = OGWaveform.SAW, frequency = 330f, amplitude = 0.5f)
+        val back = OGSynths.decodeSpec(OGSynths.encode(spec))
+        assertEquals(spec, back)
+    }
+
+    @Test
+    fun codec_decodes_partial_json() {
+        val spec = OGSynths.decodeSpec("""{"frequency":880,"waveform":"SQUARE"}""")
+        assertEquals(880f, spec.frequency)
+        assertEquals(OGWaveform.SQUARE, spec.waveform)
+        assertEquals(0.8f, spec.amplitude, "omitted fields keep defaults")
+    }
+
+    @Test
+    fun codec_tolerates_fences_and_prose() {
+        val reply = "Here you go:\n```json\n{\"frequency\":660}\n```"
+        val spec = OGSynths.decodeSpecOrNull(reply)
+        assertNotNull(spec)
+        assertEquals(660f, spec.frequency)
+    }
+
+    @Test
+    fun codec_bad_input_is_null() {
+        assertNull(OGSynths.decodeSpecOrNull("not json at all"))
+    }
+
+    @Test
+    fun all_presets_exist_and_render() {
+        val names = listOf("thud", "blip", "whoosh", "ding", "impact")
+        for (name in names) {
+            val spec = OGSynths.preset(name)
+            assertNotNull(spec, "preset '$name' should exist")
+            val samples = OGSynth(spec).render()
+            assertTrue(samples.isNotEmpty(), "preset '$name' should render non-empty audio")
+        }
+    }
+
+    @Test
+    fun hum_preset_is_infinite() {
+        val spec = OGSynths.preset("hum")!!
+        assertEquals(0f, spec.durationMs, "hum should be an infinite loop (durationMs=0)")
+        val synth = OGSynth(spec)
+        assertFalse(synth.isDone, "infinite synth should never be done")
+        val buf = FloatArray(4096)
+        val written = synth.read(buf)
+        assertEquals(4096, written, "infinite synth should fill every slot requested")
+    }
+
+    @Test
+    fun unknown_preset_is_null() {
+        assertNull(OGSynths.preset("definitely_not_a_preset"))
+    }
+
+    @Test
+    fun prompt_contains_schema_fields() {
+        val p = OGSynths.synthPrompt("a soft click")
+        assertTrue(p.contains("waveform") && p.contains("attackMs") && p.contains("releaseMs"))
+        assertTrue(p.contains("a soft click"))
+    }
+
+    // ── Frequency sweep ───────────────────────────────────────────────────────
+
+    @Test
+    fun frequency_sweep_produces_different_pitch_at_start_and_end() {
+        // With a dramatic sweep 220→1760Hz we expect the dominant frequency content to shift.
+        // Check via zero-crossing rate — higher pitch = more zero crossings per unit time.
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 220f, frequencyEnd = 1760f,
+            amplitude = 1f, attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f, durationMs = 1000f)
+        val samples = OGSynth(spec).render()
+        fun zeroCrossings(slice: FloatArray): Int {
+            var count = 0
+            for (i in 1 until slice.size) if (slice[i - 1] < 0f && slice[i] >= 0f) count++
+            return count
+        }
+        val window = 1024
+        val early = zeroCrossings(samples.sliceArray(0 until window))
+        val late = zeroCrossings(samples.sliceArray(samples.size - window until samples.size))
+        assertTrue(late > early * 2, "late pitch ($late zc) should be much higher than early ($early zc) for 220→1760Hz sweep")
+    }
+
+    @Test
+    fun no_sweep_when_frequencyEnd_negative() {
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 440f, frequencyEnd = -1f,
+            amplitude = 1f, durationMs = 500f)
+        val samples = OGSynth(spec).render()
+        val window = 4096  // ~41 cycles at 440 Hz, so ±1 crossing quantisation stays well under 20%
+        fun zeroCrossings(slice: FloatArray): Int {
+            var c = 0; for (i in 1 until slice.size) if (slice[i-1] < 0f && slice[i] >= 0f) c++; return c
+        }
+        val early = zeroCrossings(samples.sliceArray(100 until 100 + window))
+        val late = zeroCrossings(samples.sliceArray(samples.size - window until samples.size))
+        // Within ±20% — no significant pitch change
+        assertTrue(abs(late - early).toFloat() / early < 0.2f,
+            "without sweep, zero-crossing rate should be stable (early=$early late=$late)")
+    }
+
+    // ── Tremolo ───────────────────────────────────────────────────────────────
+
+    @Test
+    fun tremolo_modulates_amplitude() {
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 440f, amplitude = 1f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f, durationMs = 500f,
+            tremoloRate = 10f, tremoloDepth = 1f)   // deep 10Hz tremolo
+        val samples = OGSynth(spec).render()
+        // Peak amplitude should vary — min abs significantly lower than max abs
+        val mid = samples.sliceArray(1000..samples.size - 1000)
+        val maxAbs = mid.maxOf { abs(it) }
+        val minAbs = mid.minOf { abs(it) }
+        assertTrue(maxAbs > 0.5f, "peak amplitude should reach above 0.5 (got $maxAbs)")
+        assertTrue(minAbs < 0.05f, "tremolo depth=1 should silence the signal at trough (got $minAbs)")
+    }
+
+    @Test
+    fun no_tremolo_when_rate_is_zero() {
+        val specWith = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 440f, amplitude = 0.8f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f, durationMs = 200f,
+            tremoloRate = 0f, tremoloDepth = 0.9f)
+        val specWithout = specWith.copy(tremoloDepth = 0f)
+        val withTremolo = OGSynth(specWith).render()
+        val withoutTremolo = OGSynth(specWithout).render()
+        // With rate=0 tremolo should have no effect regardless of depth
+        assertTrue(withTremolo.contentEquals(withoutTremolo), "tremoloRate=0 should produce identical output to no tremolo")
+    }
+
+    // ── OGSynthScene ──────────────────────────────────────────────────────────
+
+    @Test
+    fun scene_mixes_layers() {
+        val spec1 = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 440f, amplitude = 0.5f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f, durationMs = 100f)
+        val spec2 = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 880f, amplitude = 0.5f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f, durationMs = 100f)
+        val scene = OGSynthScene(layers = listOf(spec1, spec2))
+        val player = OGSynthScene.Player(scene)
+        val buf = FloatArray(4096)
+        val n = player.read(buf)
+        assertTrue(n > 0, "scene player should produce samples")
+        assertTrue(buf.take(n).any { abs(it) > 0.01f }, "mixed output should have energy")
+    }
+
+    @Test
+    fun scene_isDone_when_all_finite_layers_done() {
+        val spec = OGSynthSpec(durationMs = 10f, sampleRate = 44100)
+        val scene = OGSynthScene(layers = listOf(spec))
+        val player = OGSynthScene.Player(scene)
+        val buf = FloatArray(10000)
+        player.read(buf)
+        assertTrue(player.isDone, "scene player should be done after all finite layers exhausted")
+    }
+
+    @Test
+    fun all_scene_presets_exist_and_render() {
+        val names = listOf("rain", "thunder", "fire", "hurricane", "explosion", "magic", "powerup_full", "glass_shatter")
+        for (name in names) {
+            val scene = OGSynths.scene(name)
+            assertNotNull(scene, "scene preset '$name' should exist")
+            assertTrue(scene.layers.isNotEmpty(), "scene '$name' should have at least one layer")
+        }
+    }
+
+    @Test
+    fun new_spec_presets_exist() {
+        val names = listOf("thunder_crack", "powerup", "sword_swing", "wind_gust", "rain_drip", "horror_drone")
+        for (name in names) {
+            assertNotNull(OGSynths.preset(name), "preset '$name' should exist")
+        }
+    }
+
+    @Test
+    fun scene_codec_round_trips() {
+        val scene = OGSynths.scene("magic")!!
+        val back = OGSynths.decodeScene(OGSynths.encode(scene))
+        assertEquals(scene, back)
+    }
+
+    @Test
+    fun scene_prompt_contains_schema() {
+        val p = OGSynths.scenePrompt("a haunted house atmosphere")
+        assertTrue(p.contains("layers") && p.contains("tremoloRate") && p.contains("frequencyEnd"))
+        assertTrue(p.contains("haunted house"))
+    }
+
+    // ── OGSynthAuthoring ──────────────────────────────────────────────────────
+
+    @Test
+    fun authoring_promptFor_includes_instruction() {
+        val p = OGSynthAuthoring.promptFor("a raging thunderstorm")
+        assertTrue(p.contains("layers") && p.contains("frequencyEnd"))
+        assertTrue(p.contains("raging thunderstorm"))
+    }
+
+    @Test
+    fun authoring_fromReply_decodes_valid_json() {
+        val json = """{"name":"boom","layers":[{"waveform":"NOISE","frequency":200,"amplitude":0.6,"durationMs":500}]}"""
+        val scene = OGSynthAuthoring.fromReply(json)
+        assertNotNull(scene)
+        assertEquals("boom", scene.name)
+        assertEquals(1, scene.layers.size)
+    }
+
+    @Test
+    fun authoring_fromReply_returns_null_for_junk() {
+        assertNull(OGSynthAuthoring.fromReply("not json at all"))
+    }
+
+    @Test
+    fun authoring_fromReply_returns_null_for_empty_layers() {
+        assertNull(OGSynthAuthoring.fromReply("""{"name":"empty","layers":[]}"""))
+    }
+
+    @Test
+    fun authoring_modelAuthor_uses_model_reply() = runTest {
+        val fakeModel = OGSynthModel { _ ->
+            """{"name":"custom","layers":[{"waveform":"SINE","frequency":660,"amplitude":0.5,"durationMs":400}]}"""
+        }
+        val author = OGSynthAuthoring.modelAuthor(fakeModel)
+        
+        val result = author.author("a custom sound")
+        assertEquals("custom", result.name)
+    }
+
+    @Test
+    fun authoring_resilient_falls_back_on_bad_model() = runTest {
+        val badModel = OGSynthModel { _ -> "not json at all" }
+        val author = OGSynthAuthoring.resilient(badModel, OGOfflineSynthAuthor())
+        
+        val result = author.author("explosion")
+        assertTrue(result.layers.isNotEmpty(), "resilient should fall back to offline scene")
+    }
+
+    @Test
+    fun authoring_resilient_falls_back_on_throwing_model() = runTest {
+        val throwingModel = OGSynthModel { _ -> throw RuntimeException("network error") }
+        val author = OGSynthAuthoring.resilient(throwingModel, OGOfflineSynthAuthor())
+        
+        val result = author.author("fire")
+        assertTrue(result.layers.isNotEmpty())
+    }
+
+    // ── OGOfflineSynthAuthor ──────────────────────────────────────────────────
+
+    @Test
+    fun offline_author_rain() {
+        val scene = OGOfflineSynthAuthor().direct("heavy rain shower")
+        assertEquals("rain", scene.name)
+        assertTrue(scene.layers.isNotEmpty())
+    }
+
+    @Test
+    fun offline_author_thunder() {
+        val scene = OGOfflineSynthAuthor().direct("a thunderclap overhead")
+        assertEquals("thunder", scene.name)
+    }
+
+    @Test
+    fun offline_author_fire() {
+        val scene = OGOfflineSynthAuthor().direct("crackling fire in the hearth")
+        assertEquals("fire", scene.name)
+    }
+
+    @Test
+    fun offline_author_hurricane() {
+        val scene = OGOfflineSynthAuthor().direct("hurricane wind")
+        assertEquals("hurricane", scene.name)
+    }
+
+    @Test
+    fun offline_author_explosion() {
+        val scene = OGOfflineSynthAuthor().direct("a massive explosion")
+        assertEquals("explosion", scene.name)
+    }
+
+    @Test
+    fun offline_author_magic() {
+        val scene = OGOfflineSynthAuthor().direct("mystical magic spell")
+        assertEquals("magic", scene.name)
+    }
+
+    @Test
+    fun offline_author_powerup() {
+        val scene = OGOfflineSynthAuthor().direct("player power-up boost")
+        assertEquals("powerup_full", scene.name)
+    }
+
+    @Test
+    fun offline_author_glass_shatter() {
+        val scene = OGOfflineSynthAuthor().direct("glass shatter")
+        assertEquals("glass_shatter", scene.name)
+    }
+
+    @Test
+    fun offline_author_sword() {
+        val scene = OGOfflineSynthAuthor().direct("sword slash")
+        assertEquals("sword_swing", scene.name)
+        assertEquals(1, scene.layers.size)
+    }
+
+    @Test
+    fun offline_author_unknown_produces_ambient_fallback() {
+        val scene = OGOfflineSynthAuthor().direct("some completely unknown event xyzzy")
+        assertTrue(scene.layers.isNotEmpty(), "unknown instruction must still produce a scene")
+        // fallback is an ambient noise loop
+        assertEquals(0f, scene.layers[0].durationMs, "fallback should be a loop (durationMs=0)")
+    }
+
+    @Test
+    fun offline_author_is_deterministic() {
+        val a = OGOfflineSynthAuthor().direct("heavy rain shower")
+        val b = OGOfflineSynthAuthor().direct("heavy rain shower")
+        assertEquals(a, b, "same instruction must yield identical scene")
+    }
+
+    // ── OGSynthNote / OGSynthNotes ────────────────────────────────────────────
+
+    @Test
+    fun note_frequencies_are_in_expected_range() {
+        assertTrue(OGSynthNotes.A4 in 439f..441f, "A4 should be ~440Hz (got ${OGSynthNotes.A4})")
+        assertTrue(OGSynthNotes.C4 in 261f..262f, "C4 should be ~261.63Hz (got ${OGSynthNotes.C4})")
+        assertTrue(OGSynthNotes.C5 > OGSynthNotes.C4, "C5 should be an octave above C4")
+        assertTrue(OGSynthNotes.C5 / OGSynthNotes.C4 in 1.99f..2.01f, "octave ratio should be 2.0")
+    }
+
+    // ── OGSynthTrack ──────────────────────────────────────────────────────────
+
+    @Test
+    fun track_renders_notes_in_sequence() {
+        val track = OGSynthTrack(
+            waveform = OGWaveform.SINE, amplitude = 0.6f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f,
+            notes = listOf(
+                OGSynthNote(440f, 100f),
+                OGSynthNote(880f, 100f),
+            ),
+            sampleRate = 44100,
+        )
+        val samples = track.render()
+        val expected = (200f * 44100 / 1000f).toInt()
+        assertEquals(expected, samples.size, "track render should concatenate all note lengths")
+    }
+
+    @Test
+    fun track_rest_produces_silence() {
+        val track = OGSynthTrack(
+            notes = listOf(OGSynthNote(0f, 100f)),
+            sampleRate = 44100,
+        )
+        val samples = track.render()
+        assertTrue(samples.all { it == 0f }, "rest note should produce silence")
+    }
+
+    @Test
+    fun track_total_duration_matches_sum_of_notes() {
+        val track = OGSynthTrack(
+            notes = listOf(OGSynthNote(440f, 100f), OGSynthNote(0f, 50f), OGSynthNote(880f, 200f))
+        )
+        assertEquals(350f, track.totalDurationMs(), 0.001f, "totalDurationMs should be sum of notes")
+    }
+
+    @Test
+    fun track_renders_nonzero_energy() {
+        val track = OGSynthTrack(
+            waveform = OGWaveform.SINE, amplitude = 0.6f,
+            notes = listOf(OGSynthNote(440f, 200f)),
+        )
+        val samples = track.render()
+        val rms = samples.map { it * it }.average()
+        assertTrue(rms > 0.01, "rendered track should have non-zero energy")
+    }
+
+    // ── OGSynthSong ───────────────────────────────────────────────────────────
+
+    @Test
+    fun song_mixes_tracks() {
+        val song = OGSynthSong(
+            tracks = listOf(
+                OGSynthTrack(waveform = OGWaveform.SINE, amplitude = 0.4f,
+                    attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f,
+                    notes = listOf(OGSynthNote(440f, 200f))),
+                OGSynthTrack(waveform = OGWaveform.SINE, amplitude = 0.4f,
+                    attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f,
+                    notes = listOf(OGSynthNote(880f, 200f))),
+            )
+        )
+        val samples = song.render()
+        assertTrue(samples.isNotEmpty(), "song render should produce samples")
+        assertTrue(samples.any { abs(it) > 0.01f }, "mixed output should have energy")
+    }
+
+    @Test
+    fun song_render_length_matches_longest_track() {
+        val song = OGSynthSong(
+            tracks = listOf(
+                OGSynthTrack(notes = listOf(OGSynthNote(440f, 100f))),
+                OGSynthTrack(notes = listOf(OGSynthNote(880f, 300f))),
+            )
+        )
+        val expected = (300f * song.sampleRate / 1000f).toInt()
+        assertEquals(expected, song.render().size, "song length should match the longest track")
+    }
+
+    @Test
+    fun song_player_isDone_after_reading_all() {
+        val song = OGSynthSong(tracks = listOf(
+            OGSynthTrack(notes = listOf(OGSynthNote(440f, 10f)), sampleRate = 44100)
+        ))
+        val player = OGSynthSong.Player(song)
+        player.read(FloatArray(10000))
+        assertTrue(player.isDone, "song player should be done after reading all samples")
+    }
+
+    @Test
+    fun song_player_reset_replays() {
+        val song = OGSynthSong(tracks = listOf(
+            OGSynthTrack(waveform = OGWaveform.SINE,
+                notes = listOf(OGSynthNote(440f, 100f)))
+        ))
+        val player = OGSynthSong.Player(song)
+        val first = FloatArray(1024).also { player.read(it) }
+        player.reset()
+        val again = FloatArray(1024).also { player.read(it) }
+        assertTrue(first.contentEquals(again), "reset should replay identical samples")
+    }
+
+    // ── Song codec & presets ──────────────────────────────────────────────────
+
+    @Test
+    fun song_codec_round_trips() {
+        val song = OGSynths.song("victory_fanfare")!!
+        val back = OGSynths.decodeSong(OGSynths.encode(song))
+        assertEquals(song, back)
+    }
+
+    @Test
+    fun all_song_presets_exist_and_render() {
+        val names = listOf("victory_fanfare", "game_over", "item_pickup", "creepy_theme", "boss_intro")
+        for (name in names) {
+            val song = OGSynths.song(name)
+            assertNotNull(song, "song preset '$name' should exist")
+            assertTrue(song.tracks.isNotEmpty(), "song '$name' should have at least one track")
+            val samples = song.render()
+            assertTrue(samples.isNotEmpty(), "song '$name' should render non-empty audio")
+        }
+    }
+
+    @Test
+    fun song_prompt_teaches_note_names_and_beats() {
+        val p = OGSynths.songPrompt("a cheerful melody")
+        assertTrue(p.contains("\"note\"") && p.contains("\"beats\"") && p.contains("\"bpm\""))
+        // the worked example inside the prompt must itself decode into a valid song
+        val example = p.substringAfter("Example").substringAfter("\n").substringBefore("\n\n")
+        val song = OGSynthAuthoring.songFromReply(example)
+        assertNotNull(song, "prompt example should decode: $example")
+        assertTrue(p.contains("tracks") && p.contains("notes"))
+        assertTrue(p.contains("cheerful melody"))
+    }
+
+    @Test
+    fun unknown_song_preset_is_null() {
+        assertNull(OGSynths.song("definitely_not_a_song"))
+    }
+
+    // ── OGOfflineSynthAuthor — song ───────────────────────────────────────────
+
+    @Test
+    fun offline_song_victory() {
+        val song = OGOfflineSynthAuthor().directSong("victory fanfare!")
+        assertEquals("victory_fanfare", song.name)
+    }
+
+    @Test
+    fun offline_song_game_over() {
+        val song = OGOfflineSynthAuthor().directSong("game over")
+        assertEquals("game_over", song.name)
+    }
+
+    @Test
+    fun offline_song_item_pickup() {
+        val song = OGOfflineSynthAuthor().directSong("coin pickup")
+        assertEquals("item_pickup", song.name)
+    }
+
+    @Test
+    fun offline_song_boss() {
+        val song = OGOfflineSynthAuthor().directSong("boss enters the arena")
+        assertEquals("boss_intro", song.name)
+    }
+
+    @Test
+    fun offline_song_unknown_produces_fallback() {
+        val song = OGOfflineSynthAuthor().directSong("completely unknown xyzzy event")
+        assertTrue(song.tracks.isNotEmpty(), "unknown instruction must still produce a song")
+    }
+
+    @Test
+    fun offline_song_as_author_interface_works() = runTest {
+        val author = OGOfflineSynthAuthor().asSongAuthor()
+        
+        val result = author.author("victory fanfare!")
+        assertEquals("victory_fanfare", result.name)
+    }
+
+    @Test
+    fun authoring_resilient_song_uses_model() = runTest {
+        val fakeModel = OGSynthModel { _ ->
+            """{"name":"test","tracks":[{"waveform":"SINE","amplitude":0.4,"notes":[{"frequency":440,"durationMs":200}]}]}"""
+        }
+        val author = OGSynthAuthoring.resilientSong(fakeModel)
+        
+        val result = author.author("any sound")
+        assertEquals("test", result.name)
+    }
+
+    @Test
+    fun authoring_resilient_song_falls_back_on_bad_model() = runTest {
+        val badModel = OGSynthModel { _ -> "not json" }
+        val author = OGSynthAuthoring.resilientSong(badModel)
+        
+        val result = author.author("victory")
+        assertTrue(result.tracks.isNotEmpty())
+    }
+
+    // ── Fable review fixes ────────────────────────────────────────────────────
+
+    private fun zeroCrossingsOf(buf: FloatArray): Int =
+        (1 until buf.size).count { (buf[it - 1] < 0f) != (buf[it] < 0f) }
+
+    private fun rms(buf: FloatArray): Float = sqrt(buf.sumOf { (it * it).toDouble() } / buf.size).toFloat()
+
+    private fun sustainedNoise(cutoff: Float): FloatArray {
+        val buf = FloatArray(44100)
+        OGSynth(OGSynthSpec(waveform = OGWaveform.NOISE, frequency = cutoff, amplitude = 1f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, durationMs = 0f)).read(buf)
+        return buf
+    }
+
+    @Test
+    fun noise_frequency_sets_its_colour() {
+        val dark = sustainedNoise(80f)
+        val bright = sustainedNoise(8000f)
+        assertTrue(zeroCrossingsOf(dark) * 5 < zeroCrossingsOf(bright),
+            "80 Hz noise should cross zero far less often than 8 kHz noise")
+    }
+
+    @Test
+    fun noise_loudness_does_not_collapse_at_low_cutoff() {
+        val dark = rms(sustainedNoise(60f))
+        val bright = rms(sustainedNoise(10000f))
+        assertTrue(dark > bright * 0.5f && dark < bright * 2f, "rms dark=$dark bright=$bright")
+    }
+
+    private class Constant(private val v: Float) : OGAudioSource {
+        override fun read(out: FloatArray): Int { out.fill(v); return out.size }
+    }
+
+    @Test
+    fun mixer_clamps_once_so_order_does_not_matter() {
+        fun mix(vararg v: Float) = FloatArray(4).also { OGSynthMixer(v.map { Constant(it) }).read(it) }[0]
+        assertEquals(0.8f, mix(0.8f, 0.8f, -0.8f), 1e-5f)
+        assertEquals(0.8f, mix(-0.8f, 0.8f, 0.8f), 1e-5f)
+        assertEquals(1f, mix(0.8f, 0.8f), 1e-5f)
+    }
+
+    @Test
+    fun resilient_rethrows_cancellation() = runTest {
+        val cancelled = OGSynthModel { _ -> throw CancellationException("cancelled") }
+        assertFailsWith<CancellationException> {
+            OGSynthAuthoring.resilient(cancelled).author("rain")
+        }
+        assertFailsWith<CancellationException> {
+            OGSynthAuthoring.resilientSong(cancelled).author("victory")
+        }
+    }
+
+    @Test
+    fun short_sound_still_fades_out_instead_of_cutting_mid_attack() {
+        val samples = OGSynth(OGSynthSpec(waveform = OGWaveform.SINE, amplitude = 1f,
+            attackMs = 50f, decayMs = 0f, releaseMs = 100f, durationMs = 20f)).render()
+        assertTrue(rms(samples) > 0.01f, "sound should be audible")
+        assertTrue(abs(samples.last()) < 0.02f, "tail should be released, got ${samples.last()}")
+    }
+
+    @Test
+    fun noteOff_releases_an_infinite_spec_from_its_current_level() {
+        val synth = OGSynth(OGSynthSpec(waveform = OGWaveform.SINE, amplitude = 1f,
+            attackMs = 5f, decayMs = 0f, sustain = 1f, releaseMs = 50f, durationMs = 0f))
+        synth.read(FloatArray(4410))
+        assertFalse(synth.isDone)
+        synth.noteOff()
+        val tail = FloatArray(10_000)
+        val n = synth.read(tail)
+        assertEquals((50f * 44100 / 1000f).toInt(), n, "release length")
+        assertTrue(synth.isDone)
+        assertTrue(tail.take(200).maxOf { abs(it) } > 0.8f, "release starts from the sustained level")
+        assertTrue(abs(tail[n - 1]) < 0.01f, "ends at silence")
+    }
+
+    @Test
+    fun scene_render_fades_looping_layers_at_the_end() {
+        val scene = OGSynthScene(layers = listOf(
+            OGSynthSpec(waveform = OGWaveform.SINE, amplitude = 0.5f, releaseMs = 100f, durationMs = 0f),
+            OGSynthSpec(waveform = OGWaveform.SINE, frequency = 660f, amplitude = 0.3f, durationMs = 400f),
+        ))
+        val samples = scene.render()
+        assertEquals((400f * 44100 / 1000f).toInt(), samples.size)
+        assertTrue(abs(samples.last()) < 0.02f, "looping layer should be released, got ${samples.last()}")
+    }
+
+    @Test
+    fun mixed_sample_rates_are_rejected() {
+        val scene = OGSynthScene(layers = listOf(OGSynthSpec(sampleRate = 44100), OGSynthSpec(sampleRate = 22050)))
+        assertFailsWith<IllegalArgumentException> { OGSynthScene.Player(scene) }
+        assertNull(OGSynthAuthoring.fromReply(OGSynths.encode(scene)))
+        val song = OGSynthSong(tracks = listOf(
+            OGSynthTrack(notes = listOf(OGSynthNote()), sampleRate = 44100),
+            OGSynthTrack(notes = listOf(OGSynthNote()), sampleRate = 48000),
+        ))
+        assertFailsWith<IllegalArgumentException> { OGSynthSong.Player(song) }
+        assertNull(OGSynthAuthoring.songFromReply(OGSynths.encode(song)))
+    }
+
+    @Test
+    fun note_names_resolve_to_equal_temperament() {
+        assertEquals(440f, OGSynthNotes.frequencyOf("A4"), 0.01f)
+        assertEquals(OGSynthNotes.Cs4, OGSynthNotes.frequencyOf("C#4"), 0.01f)
+        assertEquals(OGSynthNotes.Cs4, OGSynthNotes.frequencyOf("Db4"), 0.01f)
+        assertEquals(OGSynthNotes.Cs4, OGSynthNotes.frequencyOf("Cs4"), 0.01f)
+        assertEquals(OGSynthNotes.Bb3, OGSynthNotes.frequencyOf("Bb3"), 0.01f)
+        assertEquals(OGSynthNotes.C6, OGSynthNotes.frequencyOf("c6"), 0.01f)
+        assertEquals(0f, OGSynthNotes.frequencyOf("rest"))
+        assertFailsWith<IllegalArgumentException> { OGSynthNotes.frequencyOf("H4") }
+        assertEquals(OGSynthNotes.E4, OGSynthNote(frequency = 1f, note = "E4").resolvedFrequency(), 0.01f)
+    }
+
+    @Test
+    fun beats_resolve_against_bpm_and_tracks_end_on_the_same_sample() {
+        val song = OGSynthSong(bpm = 120f, tracks = listOf(
+            OGSynthTrack(notes = List(3) { OGSynthNote(note = "C4", beats = 1f / 3f) }),
+            OGSynthTrack(notes = listOf(OGSynthNote(note = "C3", beats = 1f))),
+        ))
+        assertEquals(500f, song.totalDurationMs, 0.01f)
+        val players = song.tracks.map { OGSynthTrack.Player(it, song.bpm) }
+        assertEquals(players[0].totalSamples, players[1].totalSamples)
+        assertEquals(22050, song.render().size)
+    }
+
+    @Test
+    fun beats_without_bpm_or_bad_note_names_are_not_playable() {
+        val noBpm = """{"tracks":[{"notes":[{"note":"C4","beats":1}]}]}"""
+        assertNull(OGSynthAuthoring.songFromReply(noBpm))
+        val badName = """{"bpm":120,"tracks":[{"notes":[{"note":"X9","beats":1}]}]}"""
+        assertNull(OGSynthAuthoring.songFromReply(badName))
+    }
+
+    @Test
+    fun song_player_streams_in_small_chunks_same_as_render() {
+        val song = OGSynths.song("victory_fanfare")!!
+        val whole = song.render()
+        val player = OGSynthSong.Player(song)
+        val streamed = FloatArray(whole.size)
+        val chunk = FloatArray(333)
+        var off = 0
+        while (true) {
+            val n = player.read(chunk)
+            if (n == 0) break
+            chunk.copyInto(streamed, off, 0, n)
+            off += n
+        }
+        assertEquals(whole.size, off)
+        for (i in whole.indices) assertEquals(whole[i], streamed[i], 1e-6f)
+    }
+
+    @Test
+    fun wav_header_and_size() {
+        val wav = OGWav.encode(FloatArray(10) { 0.5f }, 22050)
+        assertEquals(44 + 20, wav.size)
+        assertEquals("RIFF", wav.copyOfRange(0, 4).decodeToString())
+        assertEquals("WAVE", wav.copyOfRange(8, 12).decodeToString())
+        val rate = (wav[24].toInt() and 0xff) or ((wav[25].toInt() and 0xff) shl 8) or
+            ((wav[26].toInt() and 0xff) shl 16)
+        assertEquals(22050, rate)
+        assertEquals(0, OGWav.encode(FloatArray(0), 44100).size)
+    }
+
+    // ── Streaming engine (A7) ─────────────────────────────────────────────────
+
+    private fun blip(ms: Float = 50f) = OGSynth(OGSynthSpec(waveform = OGWaveform.SINE, amplitude = 0.5f,
+        attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 5f, durationMs = ms))
+
+    private fun OGSynthEngine.pump(samples: Int) {
+        val block = FloatArray(512)
+        repeat(samples / 512 + 1) { render(block) }
+    }
+
+    @Test
+    fun engine_plays_voices_concurrently() {
+        val engine = OGSynthEngine()
+        val a = engine.start(blip(), 44100)
+        val b = engine.start(blip(), 44100)
+        val block = FloatArray(512)
+        engine.render(block)
+        assertEquals(2, engine.activeVoices)
+        assertTrue(a.isPlaying && b.isPlaying, "second sound must not cut the first")
+        val single = FloatArray(512).also { OGSynthEngine().apply { start(blip(), 44100) }.render(it) }
+        assertTrue(rms(block) > rms(single) * 1.5f, "two voices should be louder than one")
+    }
+
+    @Test
+    fun engine_drops_finished_voices() {
+        val engine = OGSynthEngine()
+        val v = engine.start(blip(20f), 44100)
+        engine.pump(2000)
+        assertFalse(v.isPlaying)
+        assertEquals(0, engine.activeVoices)
+    }
+
+    @Test
+    fun infinite_voice_runs_until_released_then_fades() {
+        val engine = OGSynthEngine()
+        val loop = engine.start(OGSynth(OGSynthSpec(amplitude = 0.5f, sustain = 1f, releaseMs = 50f, durationMs = 0f)), 44100)
+        engine.pump(44100)
+        assertTrue(loop.isPlaying)
+        loop.release()
+        val block = FloatArray(512)
+        engine.render(block)
+        assertTrue(rms(block) > 0.05f, "release fades rather than cutting")
+        engine.pump(44100 / 10)
+        assertFalse(loop.isPlaying)
+        assertEquals(0, engine.activeVoices)
+    }
+
+    @Test
+    fun stop_fades_out_within_a_block() {
+        val engine = OGSynthEngine()
+        val loop = engine.start(OGSynth(OGSynthSpec(amplitude = 0.5f, sustain = 1f, durationMs = 0f)), 44100)
+        engine.pump(4410)
+        loop.stop()
+        val block = FloatArray(512)
+        engine.render(block)
+        assertFalse(loop.isPlaying)
+        assertTrue(abs(block[0]) > abs(block[300]) || abs(block[300]) < 1e-6f, "de-click ramp")
+        assertEquals(0f, block[400], "silent after the de-click fade")
+    }
+
+    @Test
+    fun song_voice_release_stops_further_notes() {
+        val engine = OGSynthEngine()
+        val voice = engine.start(OGSynthSong.Player(OGSynths.song("game_over")!!), 44100)
+        engine.pump(4410)
+        voice.release()
+        engine.pump(44100 / 2)
+        assertFalse(voice.isPlaying, "song should end after its current note releases")
+    }
+
+    @Test
+    fun engine_steals_oldest_voice_past_the_cap() {
+        val engine = OGSynthEngine(maxVoices = 2)
+        val loop = { OGSynth(OGSynthSpec(amplitude = 0.1f, durationMs = 0f)) }
+        val first = engine.start(loop(), 44100)
+        engine.start(loop(), 44100)
+        engine.start(loop(), 44100)
+        engine.pump(1024)
+        assertFalse(first.isPlaying, "oldest voice is stolen")
+        assertEquals(2, engine.activeVoices)
+    }
+
+    @Test
+    fun engine_rejects_other_sample_rates() {
+        assertFailsWith<IllegalArgumentException> {
+            OGSynthEngine(44100).start(OGSynth(OGSynthSpec(sampleRate = 22050)), 22050)
+        }
+    }
+}
