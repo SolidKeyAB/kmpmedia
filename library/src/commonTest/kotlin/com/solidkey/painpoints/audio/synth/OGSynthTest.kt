@@ -39,11 +39,12 @@ class OGSynthTest {
         val spec = OGSynthSpec(waveform = OGWaveform.SQUARE, frequency = 220f, amplitude = 1f,
             attackMs = 10f, decayMs = 0f, sustain = 1f, releaseMs = 10f, durationMs = 500f, sampleRate = 44100)
         val samples = OGSynth(spec).render()
-        // Check samples in the middle (well past attack, before release) — expect near ±1, nothing in between.
+        // In the sustain plateau a square sits at ±1 except the 2 PolyBLEP-smoothed samples per edge.
         val mid = samples.slice(1000..8000)
-        for (v in mid) {
-            assertTrue(abs(v) > 0.9f, "square wave in sustain should be near ±1 (got $v)")
-        }
+        val edges = mid.count { abs(it) < 0.9f }
+        val cycles = 7001 * 220 / 44100   // ≈ 35 cycles → 2 edges each
+        assertTrue(edges <= cycles * 2 * 2 + 4, "only edge samples may be intermediate (got $edges)")
+        assertTrue(mid.count { abs(it) > 0.99f } > mid.size * 0.9, "square should mostly sit at ±1")
     }
 
     @Test
@@ -888,6 +889,32 @@ class OGSynthTest {
     fun engine_rejects_other_sample_rates() {
         assertFailsWith<IllegalArgumentException> {
             OGSynthEngine(44100).start(OGSynth(OGSynthSpec(sampleRate = 22050)), 22050)
+        }
+    }
+
+    @Test
+    fun polyblep_saw_softens_the_reset_edge() {
+        val samples = OGSynth(OGSynthSpec(waveform = OGWaveform.SAW, frequency = 3000f, amplitude = 1f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, durationMs = 200f)).render()
+        val maxStep = (1001 until 7000).maxOf { abs(samples[it] - samples[it - 1]) }
+        assertTrue(maxStep < 1.6f, "band-limited saw should not jump the full 2.0 at the reset (max step $maxStep)")
+    }
+
+    @Test
+    fun wordstorm_presets_carry_low_end() {
+        fun lowestHz(scene: OGSynthScene) = scene.layers.minOf { minOf(it.frequency, if (it.frequencyEnd > 0f) it.frequencyEnd else it.frequency) }
+        assertTrue(lowestHz(OGSynths.scene("thunder")!!) < 50f)
+        assertTrue(lowestHz(OGSynths.scene("powerup_full")!!) <= 55f)
+        for (name in listOf("thunder", "powerup_full")) {
+            val pcm = OGSynths.scene(name)!!.render()
+            assertTrue(pcm.count { abs(it) >= 1f } < pcm.size / 100, "$name should not clip heavily")
+        }
+        for (name in listOf("item_pickup", "victory_fanfare", "game_over")) {
+            val song = OGSynths.song(name)!!
+            val lowest = song.tracks.flatMap { it.notes }.map { it.resolvedFrequency() }.filter { it > 0f }.min()
+            assertTrue(lowest < 120f, "$name should have a bass voice (lowest $lowest Hz)")
+            val pcm = song.render()
+            assertTrue(pcm.count { abs(it) >= 1f } < pcm.size / 100, "$name should not clip heavily")
         }
     }
 }

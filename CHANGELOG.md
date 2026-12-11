@@ -4,6 +4,19 @@ All notable changes to **KMPMedia** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [1.62.0] — 2026-12-12
+
+> **Synth quality + low end.** No API changes — a version bump is all a consumer needs.
+
+### Changed
+- **Band-limited SQUARE and SAW** (`OGSynth`): PolyBLEP edge correction removes most of the
+  aliasing the naive oscillators produced at high pitches and through sweeps.
+- **Bass / sub-bass in presets** (same names):
+  - `thunder` — sine sub sagging 70 → 38 Hz plus a ~110 Hz saw growl (audible on phone speakers).
+  - `powerup_full` — 55 → 110 Hz sine riser under the sweep; layer levels rebalanced to avoid clipping.
+  - `victory_fanfare` — C2 sub track; `game_over` — G2–E2–C2–A1 sine bass line;
+    `item_pickup` — short A2 body thump under the chime.
+
 ## [1.61.0] — 2026-12-11
 
 > **Synth audio.** A new `audio/synth` package: parametric, asset-free sound effects and music,

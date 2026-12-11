@@ -166,6 +166,13 @@ object OGSynths {
                 // crack — pitch sweep down
                 OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 800f, frequencyEnd = 60f,
                     amplitude = 0.9f, attackMs = 1f, decayMs = 120f, sustain = 0f, releaseMs = 200f, durationMs = 450f),
+                // sub-bass body — sine sagging 70 → 38 Hz under the rumble (felt on headphones / big speakers)
+                OGSynthSpec(waveform = OGWaveform.SINE, frequency = 70f, frequencyEnd = 38f,
+                    amplitude = 0.5f, attackMs = 8f, decayMs = 500f, sustain = 0.35f, releaseMs = 900f, durationMs = 1800f),
+                // low growl harmonics at ~110 Hz so the weight still reads on phone speakers (they roll off < ~150 Hz)
+                OGSynthSpec(waveform = OGWaveform.SAW, frequency = 110f, frequencyEnd = 76f,
+                    amplitude = 0.12f, attackMs = 20f, decayMs = 400f, sustain = 0.3f, releaseMs = 700f, durationMs = 1500f,
+                    tremoloRate = 7f, tremoloDepth = 0.5f),
             ),
         ),
         "fire" to OGSynthScene(
@@ -220,9 +227,12 @@ object OGSynths {
             name = "powerup_full",
             layers = listOf(
                 OGSynthSpec(waveform = OGWaveform.SINE, frequency = 220f, frequencyEnd = 1760f,
-                    amplitude = 0.6f, attackMs = 20f, decayMs = 0f, sustain = 1f, releaseMs = 100f, durationMs = 800f),
-                OGSynthSpec(waveform = OGWaveform.SINE, frequency = 1760f, amplitude = 0.3f,
+                    amplitude = 0.45f, attackMs = 20f, decayMs = 0f, sustain = 1f, releaseMs = 100f, durationMs = 800f),
+                OGSynthSpec(waveform = OGWaveform.SINE, frequency = 1760f, amplitude = 0.25f,
                     attackMs = 650f, decayMs = 30f, sustain = 0.8f, releaseMs = 300f, durationMs = 1100f),
+                // sub-bass riser under the sweep (55 → 110 Hz) — the "weight" of a big play
+                OGSynthSpec(waveform = OGWaveform.SINE, frequency = 55f, frequencyEnd = 110f, amplitude = 0.35f,
+                    attackMs = 40f, decayMs = 0f, sustain = 1f, releaseMs = 300f, durationMs = 1100f),
             ),
         ),
         "glass_shatter" to OGSynthScene(
@@ -289,6 +299,16 @@ object OGSynths {
                         OGSynthNote(OGSynthNotes.G3, 500f),
                     ),
                 ),
+                OGSynthTrack(
+                    name = "sub",
+                    waveform = OGWaveform.SINE,
+                    amplitude = 0.35f,
+                    attackMs = 5f, decayMs = 80f, sustain = 0.7f, releaseMs = 120f,
+                    notes = listOf(
+                        OGSynthNote(note = "C2", durationMs = 450f),
+                        OGSynthNote(note = "C2", durationMs = 500f),   // re-hit on the final chord
+                    ),
+                ),
             ),
         ),
         "game_over" to OGSynthSong(
@@ -306,6 +326,18 @@ object OGSynths {
                         OGSynthNote(OGSynthNotes.A3, 700f),
                     ),
                 ),
+                OGSynthTrack(
+                    name = "bass",
+                    waveform = OGWaveform.SINE,
+                    amplitude = 0.4f,
+                    attackMs = 15f, decayMs = 120f, sustain = 0.6f, releaseMs = 300f,
+                    notes = listOf(
+                        OGSynthNote(note = "G2", durationMs = 300f),
+                        OGSynthNote(note = "E2", durationMs = 300f),
+                        OGSynthNote(note = "C2", durationMs = 300f),
+                        OGSynthNote(note = "A1", durationMs = 700f),   // 55 Hz floor on the last, sinking note
+                    ),
+                ),
             ),
         ),
         "item_pickup" to OGSynthSong(
@@ -320,6 +352,13 @@ object OGSynths {
                         OGSynthNote(OGSynthNotes.A4, 80f),
                         OGSynthNote(OGSynthNotes.C5, 120f),
                     ),
+                ),
+                OGSynthTrack(
+                    name = "body",
+                    waveform = OGWaveform.SINE,
+                    amplitude = 0.3f,
+                    attackMs = 2f, decayMs = 90f, sustain = 0f, releaseMs = 60f,
+                    notes = listOf(OGSynthNote(note = "A2", durationMs = 200f)),   // short low thump under the chime
                 ),
             ),
         ),
