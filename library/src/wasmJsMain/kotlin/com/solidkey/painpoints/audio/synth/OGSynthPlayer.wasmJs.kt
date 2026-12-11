@@ -9,10 +9,8 @@ actual class OGSynthPlayer {
         actual fun create(): OGSynthPlayer = remember { OGSynthPlayer() }
     }
 
-    actual fun play(spec: OGSynthSpec) {
-        // Web Audio API synthesis — not yet implemented for web target.
-    }
-
+    actual fun play(spec: OGSynthSpec) {}
+    actual fun playScene(scene: OGSynthScene) {}
     actual fun stop() {}
     actual fun release() {}
 }

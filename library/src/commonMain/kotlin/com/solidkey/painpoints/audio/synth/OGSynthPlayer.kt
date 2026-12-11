@@ -30,6 +30,13 @@ expect class OGSynthPlayer {
      */
     fun play(spec: OGSynthSpec)
 
+    /**
+     * Mix and render all layers of [scene] to PCM samples and play through the platform audio
+     * output. Any currently playing sound is stopped first. Scenes where every layer is infinite
+     * are a no-op.
+     */
+    fun playScene(scene: OGSynthScene)
+
     /** Stop the currently playing sound immediately. */
     fun stop()
 

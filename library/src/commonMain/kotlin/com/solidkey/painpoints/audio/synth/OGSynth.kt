@@ -36,7 +36,7 @@ class OGSynth(val spec: OGSynthSpec) : OGAudioSource {
     val isDone: Boolean get() = samplePos >= totalSamples
 
     /** Reset the playhead to the beginning. */
-    fun reset() { samplePos = 0L }
+    fun reset() { samplePos = 0L; phase = 0.0 }
 
     /**
      * Render the entire sound to a new `FloatArray`. Stateless — does not advance this instance's
@@ -98,7 +98,7 @@ class OGSynth(val spec: OGSynthSpec) : OGAudioSource {
         for (i in out.indices) {
             if (samplePos >= totalSamples) break
             val t = samplePos.toDouble() / spec.sampleRate
-            out[i] = (oscillator(samplePos, t) * envelope(samplePos) * spec.amplitude)
+            out[i] = (oscillator(samplePos, t) * envelope(samplePos) * tremolo(samplePos) * spec.amplitude)
                 .toFloat().coerceIn(-1f, 1f)
             samplePos++
             written++
@@ -108,11 +108,33 @@ class OGSynth(val spec: OGSynthSpec) : OGAudioSource {
 
     // ── DSP ───────────────────────────────────────────────────────────────────
 
-    private fun oscillator(sample: Long, t: Double): Float = when (spec.waveform) {
-        OGWaveform.SINE   -> sin(2.0 * PI * spec.frequency * t).toFloat()
-        OGWaveform.SQUARE -> if ((spec.frequency * t) % 1.0 < 0.5) 1f else -1f
-        OGWaveform.SAW    -> (2.0 * ((spec.frequency * t) % 1.0) - 1.0).toFloat()
-        OGWaveform.NOISE  -> noise(sample)
+    // Phase accumulator for band-limited frequency sweep — avoids clicks on frequency changes.
+    private var phase = 0.0
+
+    private fun oscillator(sample: Long, t: Double): Float {
+        val freq = currentFrequency(sample).toDouble()
+        phase += 2.0 * PI * freq / spec.sampleRate
+        return when (spec.waveform) {
+            OGWaveform.SINE   -> sin(phase).toFloat()
+            OGWaveform.SQUARE -> if (phase % (2.0 * PI) < PI) 1f else -1f
+            OGWaveform.SAW    -> ((phase % (2.0 * PI)) / PI - 1.0).toFloat()
+            OGWaveform.NOISE  -> noise(sample)
+        }
+    }
+
+    /** Linear pitch sweep from [OGSynthSpec.frequency] → [OGSynthSpec.frequencyEnd] over duration. */
+    private fun currentFrequency(sample: Long): Float {
+        if (spec.frequencyEnd <= 0f || totalSamples <= 1L) return spec.frequency
+        val t = (sample.toFloat() / (totalSamples - 1).coerceAtLeast(1L)).coerceIn(0f, 1f)
+        return spec.frequency + (spec.frequencyEnd - spec.frequency) * t
+    }
+
+    /** Tremolo: cyclic amplitude modulation at [OGSynthSpec.tremoloRate] Hz. */
+    private fun tremolo(sample: Long): Float {
+        if (spec.tremoloRate <= 0f || spec.tremoloDepth <= 0f) return 1f
+        val t = sample.toDouble() / spec.sampleRate
+        val mod = ((1.0 + sin(2.0 * PI * spec.tremoloRate * t)) / 2.0).toFloat()  // 0..1
+        return 1f - spec.tremoloDepth * (1f - mod)
     }
 
     private fun envelope(sample: Long): Float = when {

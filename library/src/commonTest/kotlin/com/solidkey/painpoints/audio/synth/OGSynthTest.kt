@@ -173,4 +173,126 @@ class OGSynthTest {
         assertTrue(p.contains("waveform") && p.contains("attackMs") && p.contains("releaseMs"))
         assertTrue(p.contains("a soft click"))
     }
+
+    // ── Frequency sweep ───────────────────────────────────────────────────────
+
+    @Test
+    fun frequency_sweep_produces_different_pitch_at_start_and_end() {
+        // With a dramatic sweep 220→1760Hz we expect the dominant frequency content to shift.
+        // Check via zero-crossing rate — higher pitch = more zero crossings per unit time.
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 220f, frequencyEnd = 1760f,
+            amplitude = 1f, attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f, durationMs = 1000f)
+        val samples = OGSynth(spec).render()
+        fun zeroCrossings(slice: FloatArray): Int {
+            var count = 0
+            for (i in 1 until slice.size) if (slice[i - 1] < 0f && slice[i] >= 0f) count++
+            return count
+        }
+        val window = 1024
+        val early = zeroCrossings(samples.sliceArray(0 until window))
+        val late = zeroCrossings(samples.sliceArray(samples.size - window until samples.size))
+        assertTrue(late > early * 2, "late pitch ($late zc) should be much higher than early ($early zc) for 220→1760Hz sweep")
+    }
+
+    @Test
+    fun no_sweep_when_frequencyEnd_negative() {
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 440f, frequencyEnd = -1f,
+            amplitude = 1f, durationMs = 500f)
+        val samples = OGSynth(spec).render()
+        val window = 512
+        fun zeroCrossings(slice: FloatArray): Int {
+            var c = 0; for (i in 1 until slice.size) if (slice[i-1] < 0f && slice[i] >= 0f) c++; return c
+        }
+        val early = zeroCrossings(samples.sliceArray(100 until 100 + window))
+        val late = zeroCrossings(samples.sliceArray(samples.size - window until samples.size))
+        // Within ±20% — no significant pitch change
+        assertTrue(abs(late - early).toFloat() / early < 0.2f,
+            "without sweep, zero-crossing rate should be stable (early=$early late=$late)")
+    }
+
+    // ── Tremolo ───────────────────────────────────────────────────────────────
+
+    @Test
+    fun tremolo_modulates_amplitude() {
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 440f, amplitude = 1f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f, durationMs = 500f,
+            tremoloRate = 10f, tremoloDepth = 1f)   // deep 10Hz tremolo
+        val samples = OGSynth(spec).render()
+        // Peak amplitude should vary — min abs significantly lower than max abs
+        val mid = samples.sliceArray(1000..samples.size - 1000)
+        val maxAbs = mid.maxOf { abs(it) }
+        val minAbs = mid.minOf { abs(it) }
+        assertTrue(maxAbs > 0.5f, "peak amplitude should reach above 0.5 (got $maxAbs)")
+        assertTrue(minAbs < 0.05f, "tremolo depth=1 should silence the signal at trough (got $minAbs)")
+    }
+
+    @Test
+    fun no_tremolo_when_rate_is_zero() {
+        val specWith = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 440f, amplitude = 0.8f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f, durationMs = 200f,
+            tremoloRate = 0f, tremoloDepth = 0.9f)
+        val specWithout = specWith.copy(tremoloDepth = 0f)
+        val withTremolo = OGSynth(specWith).render()
+        val withoutTremolo = OGSynth(specWithout).render()
+        // With rate=0 tremolo should have no effect regardless of depth
+        assertTrue(withTremolo.contentEquals(withoutTremolo), "tremoloRate=0 should produce identical output to no tremolo")
+    }
+
+    // ── OGSynthScene ──────────────────────────────────────────────────────────
+
+    @Test
+    fun scene_mixes_layers() {
+        val spec1 = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 440f, amplitude = 0.5f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f, durationMs = 100f)
+        val spec2 = OGSynthSpec(waveform = OGWaveform.SINE, frequency = 880f, amplitude = 0.5f,
+            attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 1f, durationMs = 100f)
+        val scene = OGSynthScene(layers = listOf(spec1, spec2))
+        val player = OGSynthScene.Player(scene)
+        val buf = FloatArray(4096)
+        val n = player.read(buf)
+        assertTrue(n > 0, "scene player should produce samples")
+        assertTrue(buf.take(n).any { abs(it) > 0.01f }, "mixed output should have energy")
+    }
+
+    @Test
+    fun scene_isDone_when_all_finite_layers_done() {
+        val spec = OGSynthSpec(durationMs = 10f, sampleRate = 44100)
+        val scene = OGSynthScene(layers = listOf(spec))
+        val player = OGSynthScene.Player(scene)
+        val buf = FloatArray(10000)
+        player.read(buf)
+        assertTrue(player.isDone, "scene player should be done after all finite layers exhausted")
+    }
+
+    @Test
+    fun all_scene_presets_exist_and_render() {
+        val names = listOf("rain", "thunder", "fire", "hurricane", "explosion", "magic", "powerup_full", "glass_shatter")
+        for (name in names) {
+            val scene = OGSynths.scene(name)
+            assertNotNull(scene, "scene preset '$name' should exist")
+            assertTrue(scene.layers.isNotEmpty(), "scene '$name' should have at least one layer")
+        }
+    }
+
+    @Test
+    fun new_spec_presets_exist() {
+        val names = listOf("thunder_crack", "powerup", "sword_swing", "wind_gust", "rain_drip", "horror_drone")
+        for (name in names) {
+            assertNotNull(OGSynths.preset(name), "preset '$name' should exist")
+        }
+    }
+
+    @Test
+    fun scene_codec_round_trips() {
+        val scene = OGSynths.scene("magic")!!
+        val back = OGSynths.decodeScene(OGSynths.encode(scene))
+        assertEquals(scene, back)
+    }
+
+    @Test
+    fun scene_prompt_contains_schema() {
+        val p = OGSynths.scenePrompt("a haunted house atmosphere")
+        assertTrue(p.contains("layers") && p.contains("tremoloRate") && p.contains("frequencyEnd"))
+        assertTrue(p.contains("haunted house"))
+    }
 }
