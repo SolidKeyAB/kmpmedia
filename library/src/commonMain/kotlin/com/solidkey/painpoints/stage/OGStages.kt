@@ -368,6 +368,8 @@ object OGStages {
           "width": <px, e.g. 1080>, "height": <px>, "durationMs": <total length ms>,
           "fps": <e.g. 60>, "background": "#RRGGBB" (optional base coat),
           "layers": [ <layer>, ... ]   // drawn back-to-front: layers[0] is BEHIND
+          "cues": [ {"atMs":<ms>, "sound":"thunder"|"quake"|"flood"|"explosion"|"magic"|"ding"|"whoosh"|...,
+                     "volume":1, "pan":0, "reverb":0.3, "haptic":true}, ... ]   // optional sound/haptic hits
         }
 
         Each layer:

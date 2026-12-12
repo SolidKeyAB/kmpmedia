@@ -126,6 +126,15 @@ class OGSynthPlayer(val sampleRate: Int = ogDefaultOutputSampleRate()) {
         bus: OGSynthBus = OGSynthBus.MUSIC,
     ): OGSynthVoice = playAt(OGSynthSong.Player(song.atSampleRate(sampleRate)), volume, pan, reverb, bus)
 
+    /**
+     * Play a built-in sound by [name] — an [OGSynths] scene, else a preset, else a song (case-insensitive).
+     * Returns `null` when no built-in sound has that name.
+     */
+    fun playNamed(name: String, volume: Float = 1f, pan: Float = 0f, reverb: Float = 0f): OGSynthVoice? =
+        OGSynths.scene(name)?.let { playScene(it, volume = volume, pan = pan, reverb = reverb) }
+            ?: OGSynths.preset(name)?.let { play(it, volume = volume, pan = pan, reverb = reverb) }
+            ?: OGSynths.song(name)?.let { playSong(it, volume = volume, pan = pan, reverb = reverb) }
+
     /** Stop every sound (short de-click fade). */
     fun stop() = engine.stopAll()
 
