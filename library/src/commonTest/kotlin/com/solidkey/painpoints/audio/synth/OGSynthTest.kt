@@ -36,15 +36,16 @@ class OGSynthTest {
     @Test
     fun square_has_no_intermediate_values_in_sustain() {
         // Long attack+decay so samples in the middle are in the sustain plateau at full level.
-        val spec = OGSynthSpec(waveform = OGWaveform.SQUARE, frequency = 220f, amplitude = 1f,
+        // amplitude 0.8 = the soft limiter's knee, so the plateau is untouched by limiting.
+        val spec = OGSynthSpec(waveform = OGWaveform.SQUARE, frequency = 220f, amplitude = 0.8f,
             attackMs = 10f, decayMs = 0f, sustain = 1f, releaseMs = 10f, durationMs = 500f, sampleRate = 44100)
         val samples = OGSynth(spec).render()
         // In the sustain plateau a square sits at ±1 except the 2 PolyBLEP-smoothed samples per edge.
         val mid = samples.slice(1000..8000)
-        val edges = mid.count { abs(it) < 0.9f }
+        val edges = mid.count { abs(it) < 0.72f }
         val cycles = 7001 * 220 / 44100   // ≈ 35 cycles → 2 edges each
         assertTrue(edges <= cycles * 2 * 2 + 4, "only edge samples may be intermediate (got $edges)")
-        assertTrue(mid.count { abs(it) > 0.99f } > mid.size * 0.9, "square should mostly sit at ±1")
+        assertTrue(mid.count { abs(it) > 0.79f } > mid.size * 0.9, "square should mostly sit at ±amplitude")
     }
 
     @Test
@@ -679,7 +680,8 @@ class OGSynthTest {
         fun mix(vararg v: Float) = FloatArray(4).also { OGSynthMixer(v.map { Constant(it) }).read(it) }[0]
         assertEquals(0.8f, mix(0.8f, 0.8f, -0.8f), 1e-5f)
         assertEquals(0.8f, mix(-0.8f, 0.8f, 0.8f), 1e-5f)
-        assertEquals(1f, mix(0.8f, 0.8f), 1e-5f)
+        val loud = mix(0.8f, 0.8f)
+        assertTrue(loud > 0.99f && loud < 1f, "1.6 should be soft-limited just under 1, got $loud")
     }
 
     @Test
@@ -916,5 +918,141 @@ class OGSynthTest {
             val pcm = song.render()
             assertTrue(pcm.count { abs(it) >= 1f } < pcm.size / 100, "$name should not clip heavily")
         }
+    }
+
+    // ── 1.63.0 sound-quality batch ────────────────────────────────────────────
+
+    private fun hf(buf: FloatArray): Float = rms(FloatArray(buf.size - 1) { buf[it + 1] - buf[it] })
+
+    private fun tone(spec: OGSynthSpec = OGSynthSpec()) = OGSynth(spec.copy(attackMs = 1f, decayMs = 0f, sustain = 1f,
+        durationMs = 500f, amplitude = 0.7f)).render()
+
+    @Test
+    fun soft_clip_is_identity_below_knee_and_never_reaches_one() {
+        for (x in listOf(0f, 0.3f, -0.5f, 0.8f, -0.8f)) assertEquals(x, ogSoftClip(x))
+        for (x in listOf(0.81f, 1f, 2f, 50f)) {
+            val y = ogSoftClip(x)
+            assertTrue(y > 0.8f && y <= 1f, "softClip($x)=$y")
+            assertEquals(-y, ogSoftClip(-x))
+        }
+        assertTrue(ogSoftClip(1.2f) > ogSoftClip(1.0f), "monotonic")
+    }
+
+    @Test
+    fun delay_inserts_silence_and_extends_the_scene() {
+        val spec = OGSynthSpec(waveform = OGWaveform.SINE, delayMs = 100f, durationMs = 200f, attackMs = 1f)
+        val pcm = OGSynth(spec).render()
+        assertEquals(13230, pcm.size)
+        assertTrue((0 until 4410).all { pcm[it] == 0f }, "first 100 ms silent")
+        assertTrue(rms(pcm.copyOfRange(4410, pcm.size)) > 0.1f)
+        val scene = OGSynthScene(layers = listOf(OGSynthSpec(durationMs = 300f), spec.copy(delayMs = 250f)))
+        assertEquals(450f, scene.finiteDurationMs)
+        assertEquals(19845, scene.render().size)
+    }
+
+    @Test
+    fun note_off_during_delay_ends_silently() {
+        val synth = OGSynth(OGSynthSpec(delayMs = 1000f, durationMs = 0f))
+        synth.read(FloatArray(100))
+        synth.noteOff()
+        assertTrue(synth.isDone)
+        assertEquals(0, synth.read(FloatArray(100)))
+    }
+
+    @Test
+    fun scene_noise_layers_are_decorrelated() {
+        val layer = OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 8000f, amplitude = 0.4f, durationMs = 300f)
+        val a = OGSynth(layer, seedSalt = 0).render()
+        val b = OGSynth(layer, seedSalt = 1).render()
+        val corr = a.indices.sumOf { (a[it] * b[it]).toDouble() } / (a.size * rms(a) * rms(b))
+        assertTrue(abs(corr) < 0.05, "independent noise expected, correlation $corr")
+        val same = OGSynth(layer).render()
+        assertTrue(a.contentEquals(same), "seed 0 keeps the original sequence")
+        val seeded = OGSynth(layer.copy(noiseSeed = 7)).render()
+        assertFalse(a.contentEquals(seeded))
+    }
+
+    @Test
+    fun lowpass_darkens_a_saw_and_highpass_brightens_noise() {
+        val saw = OGSynthSpec(waveform = OGWaveform.SAW, frequency = 220f)
+        val open = tone(saw)
+        val closed = tone(saw.copy(filter = OGSynthFilter.LOWPASS, cutoff = 300f))
+        assertTrue(hf(closed) < hf(open) * 0.5f, "lowpass hf=${hf(closed)} open=${hf(open)}")
+        val noise = OGSynthSpec(waveform = OGWaveform.NOISE)
+        val low = tone(noise.copy(filter = OGSynthFilter.LOWPASS, cutoff = 300f))
+        val high = tone(noise.copy(filter = OGSynthFilter.HIGHPASS, cutoff = 5000f))
+        val band = tone(noise.copy(filter = OGSynthFilter.BANDPASS, cutoff = 1000f, resonance = 0.8f))
+        assertTrue(hf(high) > hf(low) * 4f, "highpass should be much brighter")
+        for ((name, pcm) in listOf("low" to low, "high" to high, "band" to band)) {
+            val r = rms(pcm)
+            assertTrue(r > 0.1f && r < 0.5f, "filtered noise $name should stay level-normalised, rms=$r")
+        }
+    }
+
+    @Test
+    fun resonant_filter_sweep_and_lfo_stay_finite() {
+        val pcm = OGSynth(OGSynthSpec(waveform = OGWaveform.SAW, frequency = 110f, filter = OGSynthFilter.LOWPASS,
+            cutoff = 200f, cutoffEnd = 8000f, resonance = 1f, filterLfoRate = 3f, filterLfoDepth = 1f,
+            sweepCurve = OGSynthCurve.EXP, durationMs = 1000f)).render()
+        assertTrue(pcm.all { it.isFinite() && abs(it) <= 1f })
+        assertTrue(rms(pcm) > 0.05f)
+    }
+
+    @Test
+    fun exp_sweep_with_sweep_ms_reaches_and_holds_the_target() {
+        val pcm = OGSynth(OGSynthSpec(waveform = OGWaveform.SINE, frequency = 1000f, frequencyEnd = 100f,
+            sweepCurve = OGSynthCurve.EXP, sweepMs = 50f, attackMs = 1f, decayMs = 0f, sustain = 1f,
+            durationMs = 1000f)).render()
+        // 200..700 ms held at 100 Hz → about 100 crossings (2 per cycle × 0.5 s × 100 Hz)
+        val crossings = zeroCrossingsOf(pcm.copyOfRange(8820, 30870))
+        assertTrue(crossings in 90..110, "crossings $crossings")
+    }
+
+    @Test
+    fun exp_envelope_decays_faster_than_linear() {
+        fun level(curve: OGSynthCurve): Float {
+            val pcm = OGSynth(OGSynthSpec(waveform = OGWaveform.SINE, frequency = 1000f, attackMs = 1f,
+                decayMs = 400f, sustain = 0f, releaseMs = 10f, durationMs = 500f, envCurve = curve)).render()
+            return rms(pcm.copyOfRange(8820, 9261))   // around 200 ms, half-way through the decay
+        }
+        val lin = level(OGSynthCurve.LINEAR)
+        val exp = level(OGSynthCurve.EXP)
+        assertTrue(exp < lin * 0.4f, "exp=$exp lin=$lin")
+    }
+
+    @Test
+    fun fm_and_drive_add_overtones() {
+        val pure = tone(OGSynthSpec(waveform = OGWaveform.SINE, frequency = 200f))
+        val fm = tone(OGSynthSpec(waveform = OGWaveform.SINE, frequency = 200f, fmRatio = 3.5f, fmIndex = 4f))
+        val driven = tone(OGSynthSpec(waveform = OGWaveform.SINE, frequency = 200f, drive = 0.8f))
+        assertTrue(hf(fm) > hf(pure) * 2f, "fm hf=${hf(fm)} pure=${hf(pure)}")
+        assertTrue(hf(driven) > hf(pure) * 1.1f, "drive hf=${hf(driven)} pure=${hf(pure)}")
+        assertTrue(rms(driven) > rms(pure), "drive should raise loudness")
+    }
+
+    @Test
+    fun track_instrument_replaces_the_plain_voice() {
+        val notes = listOf(OGSynthNote(note = "A4", beats = 1f), OGSynthNote(note = "rest", beats = 1f))
+        val plain = OGSynthSong(bpm = 120f, tracks = listOf(OGSynthTrack(notes = notes))).render()
+        val bell = OGSynthSong(bpm = 120f, tracks = listOf(OGSynthTrack(notes = notes,
+            instrument = OGSynthSpec(waveform = OGWaveform.SINE, fmRatio = 3.5f, fmIndex = 4f, amplitude = 0.5f)))).render()
+        assertEquals(plain.size, bell.size)
+        assertTrue(hf(bell) > hf(plain) * 1.5f)
+        assertTrue(rms(bell.copyOfRange(bell.size / 2 + 100, bell.size)) == 0f, "rest stays silent")
+    }
+
+    @Test
+    fun new_fields_decode_case_insensitively_and_default_off() {
+        val spec = OGSynths.decodeSpec("""{"waveform":"noise","filter":"bandpass","cutoff":900,"resonance":0.7,
+            "sweepCurve":"exp","envCurve":"exp","delayMs":120,"fmRatio":2,"drive":0.4,"noiseSeed":3}""")
+        assertEquals(OGSynthFilter.BANDPASS, spec.filter)
+        assertEquals(OGSynthCurve.EXP, spec.sweepCurve)
+        assertEquals(120f, spec.delayMs)
+        val old = OGSynths.decodeSpec("""{"waveform":"SINE","frequency":440}""")
+        assertEquals(OGSynthFilter.NONE, old.filter)
+        assertEquals(0f, old.drive)
+        val song = OGSynths.decodeSong("""{"bpm":120,"tracks":[{"instrument":{"waveform":"saw","filter":"lowpass"},
+            "notes":[{"note":"C3","beats":1}]}]}""")
+        assertEquals(OGSynthFilter.LOWPASS, song.tracks[0].instrument?.filter)
     }
 }

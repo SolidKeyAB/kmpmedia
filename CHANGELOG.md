@@ -4,6 +4,31 @@ All notable changes to **KMPMedia** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [1.63.0] — 2026-12-12
+
+> **Synth sound design.** Every new field is optional and defaults to the old sound; existing JSON
+> keeps working. Sounds that used to hard-clip now soft-limit instead (cleaner, very slightly quieter).
+
+### Added (`OGSynthSpec`, all optional)
+- **Resonant filter** — `filter` (`NONE`/`LOWPASS`/`HIGHPASS`/`BANDPASS`), `cutoff`, `cutoffEnd` (sweep),
+  `resonance` 0..1, `filterLfoRate` / `filterLfoDepth` (cutoff wobble). TPT state-variable filter on any
+  waveform; on NOISE it replaces the colour filter and stays level-normalised.
+- **Layer timing** — `delayMs`: a layer starts later, so scenes can tell a story (rumble → crack → rubble).
+  `OGSynthScene.finiteDurationMs` / `render()` include the delay.
+- **Curves** — `sweepCurve` (`LINEAR`/`EXP`) and `sweepMs` (sweep then hold) for pitch and cutoff;
+  `envCurve` (`LINEAR`/`EXP`) for natural decay and release.
+- **FM** — `fmRatio`, `fmIndex`, `fmIndexEnd` on SINE: bells, chimes, metal.
+- **Drive** — `drive` 0..1 soft saturation; adds overtones so bass is audible on phone speakers.
+- **Noise seeds** — `noiseSeed`; NOISE layers of one scene are now independent (layer index salts the seed).
+- **Song instruments** — `OGSynthTrack.instrument`: a full `OGSynthSpec` played per note.
+- Prompts (`synthPrompt` / `scenePrompt` / `songPrompt`) document every new field with recipes.
+
+### Changed
+- **Soft limiter** replaces every hard clamp (voice, mixer, scene render, engine master): identity
+  below ±0.8, smooth tanh knee above, never past ±1.
+- NOISE colour filter coefficients are cached (no per-sample `exp`/`sqrt` when the cutoff is constant).
+- Presets: thunder crack less hiss and more body, powerup_full top tone softened, victory_fanfare on SINE.
+
 ## [1.62.0] — 2026-12-12
 
 > **Synth quality + low end.** No API changes — a version bump is all a consumer needs.

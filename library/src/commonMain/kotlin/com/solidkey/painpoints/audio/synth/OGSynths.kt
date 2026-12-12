@@ -163,15 +163,15 @@ object OGSynths {
                 OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 80f, amplitude = 0.6f,
                     attackMs = 50f, decayMs = 400f, sustain = 0.3f, releaseMs = 800f, durationMs = 1800f,
                     tremoloRate = 2f, tremoloDepth = 0.3f),
-                // crack — pitch sweep down
-                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 800f, frequencyEnd = 60f,
-                    amplitude = 0.9f, attackMs = 1f, decayMs = 120f, sustain = 0f, releaseMs = 200f, durationMs = 450f),
-                // sub-bass body — sine sagging 70 → 38 Hz under the rumble (felt on headphones / big speakers)
+                // crack — pitch sweep down (tamed: lower start cutoff 800→450 Hz + level 0.9→0.5 = far less "fsss" hiss)
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 450f, frequencyEnd = 60f,
+                    amplitude = 0.5f, attackMs = 1f, decayMs = 120f, sustain = 0f, releaseMs = 200f, durationMs = 450f),
+                // sub-bass body — sine sagging 70 → 38 Hz under the rumble (0.5→0.72 = more solid low end)
                 OGSynthSpec(waveform = OGWaveform.SINE, frequency = 70f, frequencyEnd = 38f,
-                    amplitude = 0.5f, attackMs = 8f, decayMs = 500f, sustain = 0.35f, releaseMs = 900f, durationMs = 1800f),
-                // low growl harmonics at ~110 Hz so the weight still reads on phone speakers (they roll off < ~150 Hz)
+                    amplitude = 0.72f, attackMs = 8f, decayMs = 500f, sustain = 0.35f, releaseMs = 900f, durationMs = 1800f),
+                // low growl harmonics at ~110 Hz so the weight still reads on phone speakers (0.12→0.2 = fuller body)
                 OGSynthSpec(waveform = OGWaveform.SAW, frequency = 110f, frequencyEnd = 76f,
-                    amplitude = 0.12f, attackMs = 20f, decayMs = 400f, sustain = 0.3f, releaseMs = 700f, durationMs = 1500f,
+                    amplitude = 0.2f, attackMs = 20f, decayMs = 400f, sustain = 0.3f, releaseMs = 700f, durationMs = 1500f,
                     tremoloRate = 7f, tremoloDepth = 0.5f),
             ),
         ),
@@ -228,7 +228,8 @@ object OGSynths {
             layers = listOf(
                 OGSynthSpec(waveform = OGWaveform.SINE, frequency = 220f, frequencyEnd = 1760f,
                     amplitude = 0.45f, attackMs = 20f, decayMs = 0f, sustain = 1f, releaseMs = 100f, durationMs = 800f),
-                OGSynthSpec(waveform = OGWaveform.SINE, frequency = 1760f, amplitude = 0.25f,
+                // bright top, de-shrilled: A6 1760→E6 1319 Hz + level 0.25→0.15 so the lingering tone is cheerful, not piercing
+                OGSynthSpec(waveform = OGWaveform.SINE, frequency = 1319f, amplitude = 0.15f,
                     attackMs = 650f, decayMs = 30f, sustain = 0.8f, releaseMs = 300f, durationMs = 1100f),
                 // sub-bass riser under the sweep (55 → 110 Hz) — the "weight" of a big play
                 OGSynthSpec(waveform = OGWaveform.SINE, frequency = 55f, frequencyEnd = 110f, amplitude = 0.35f,
@@ -242,6 +243,71 @@ object OGSynths {
                     amplitude = 0.7f, attackMs = 1f, decayMs = 40f, sustain = 0f, releaseMs = 100f, durationMs = 200f),
                 OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 3000f, amplitude = 0.5f,
                     attackMs = 5f, decayMs = 60f, sustain = 0.1f, releaseMs = 180f, durationMs = 300f),
+            ),
+        ),
+        // ── WordStorm nature events (synth, replacing the old MP3 clips) ───────
+        // Pure-nature V2: no buzzy SAW; swirl/shear motion comes from non-harmonic tremolo rates.
+        "tornado" to OGSynthScene(
+            name = "tornado",
+            layers = listOf(
+                // mid swirl gust, rising cutoff 280→1150 Hz
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 280f, frequencyEnd = 1150f,
+                    amplitude = 0.42f, attackMs = 380f, decayMs = 420f, sustain = 0.72f, releaseMs = 600f, durationMs = 2800f,
+                    tremoloRate = 3.1f, tremoloDepth = 0.55f),
+                // low body rumble
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 75f, frequencyEnd = 145f,
+                    amplitude = 0.42f, attackMs = 500f, decayMs = 350f, sustain = 0.78f, releaseMs = 700f, durationMs = 2800f,
+                    tremoloRate = 0.9f, tremoloDepth = 0.42f),
+                // high airy hiss sweeping down
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 2600f, frequencyEnd = 950f,
+                    amplitude = 0.22f, attackMs = 320f, decayMs = 700f, sustain = 0.45f, releaseMs = 550f, durationMs = 2800f,
+                    tremoloRate = 2.1f, tremoloDepth = 0.45f),
+                // hollow SINE whistle (replaces the buzzy SAW) — very quiet, just a swirl tone
+                OGSynthSpec(waveform = OGWaveform.SINE, frequency = 210f, frequencyEnd = 410f,
+                    amplitude = 0.08f, attackMs = 600f, decayMs = 400f, sustain = 0.5f, releaseMs = 650f, durationMs = 2800f,
+                    tremoloRate = 3.1f, tremoloDepth = 0.6f),
+            ),
+        ),
+        "flood" to OGSynthScene(
+            name = "flood",
+            layers = listOf(
+                // low water body
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 110f, frequencyEnd = 220f,
+                    amplitude = 0.42f, attackMs = 550f, decayMs = 700f, sustain = 0.72f, releaseMs = 950f, durationMs = 5200f,
+                    tremoloRate = 0.75f, tremoloDepth = 0.38f),
+                // mid rush
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 700f, frequencyEnd = 1450f,
+                    amplitude = 0.34f, attackMs = 400f, decayMs = 900f, sustain = 0.65f, releaseMs = 850f, durationMs = 5200f,
+                    tremoloRate = 1.85f, tremoloDepth = 0.44f),
+                // high spray sweeping down
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 4500f, frequencyEnd = 2200f,
+                    amplitude = 0.26f, attackMs = 500f, decayMs = 1300f, sustain = 0.42f, releaseMs = 750f, durationMs = 4900f,
+                    tremoloRate = 4.3f, tremoloDepth = 0.42f),
+                // crest-hit swell (shorter, peaks ~650 ms then recedes)
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 1900f, frequencyEnd = 480f,
+                    amplitude = 0.24f, attackMs = 650f, decayMs = 700f, sustain = 0.18f, releaseMs = 900f, durationMs = 3200f,
+                    tremoloRate = 3.2f, tremoloDepth = 0.3f),
+            ),
+        ),
+        "quake" to OGSynthScene(
+            name = "quake",
+            layers = listOf(
+                // deep ground rumble
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 50f, frequencyEnd = 92f,
+                    amplitude = 0.46f, attackMs = 240f, decayMs = 1000f, sustain = 0.68f, releaseMs = 1100f, durationMs = 4800f,
+                    tremoloRate = 7.2f, tremoloDepth = 0.45f),
+                // fast earth-shear shudder 155→75 Hz (replaces the SAW)
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 155f, frequencyEnd = 75f,
+                    amplitude = 0.34f, attackMs = 350f, decayMs = 900f, sustain = 0.55f, releaseMs = 1000f, durationMs = 4600f,
+                    tremoloRate = 10.5f, tremoloDepth = 0.52f),
+                // sub-bass floor sinking 64→34 Hz
+                OGSynthSpec(waveform = OGWaveform.SINE, frequency = 64f, frequencyEnd = 34f,
+                    amplitude = 0.38f, attackMs = 60f, decayMs = 1200f, sustain = 0.42f, releaseMs = 1100f, durationMs = 4800f,
+                    tremoloRate = 5.5f, tremoloDepth = 0.3f),
+                // rock-crack that ruptures mid-quake (slow attack 850 ms, not at t=0)
+                OGSynthSpec(waveform = OGWaveform.NOISE, frequency = 1100f, frequencyEnd = 160f,
+                    amplitude = 0.34f, attackMs = 850f, decayMs = 550f, sustain = 0.15f, releaseMs = 800f, durationMs = 3400f,
+                    tremoloRate = 4.8f, tremoloDepth = 0.48f),
             ),
         ),
     )
@@ -278,8 +344,8 @@ object OGSynths {
             tracks = listOf(
                 OGSynthTrack(
                     name = "melody",
-                    waveform = OGWaveform.SQUARE,
-                    amplitude = 0.4f,
+                    waveform = OGWaveform.SINE,   // SQUARE→SINE: warm & cheerful instead of the buzzy retro beep
+                    amplitude = 0.5f,
                     attackMs = 5f, decayMs = 20f, sustain = 0.8f, releaseMs = 40f,
                     notes = listOf(
                         OGSynthNote(OGSynthNotes.C4, 150f),
@@ -290,8 +356,8 @@ object OGSynths {
                 ),
                 OGSynthTrack(
                     name = "bass",
-                    waveform = OGWaveform.SQUARE,
-                    amplitude = 0.25f,
+                    waveform = OGWaveform.SINE,   // SQUARE→SINE: rounded low end under the fanfare, no buzz
+                    amplitude = 0.3f,
                     attackMs = 5f, decayMs = 30f, sustain = 0.6f, releaseMs = 60f,
                     notes = listOf(
                         OGSynthNote(OGSynthNotes.C3, 300f),
@@ -445,7 +511,22 @@ object OGSynths {
           "releaseMs":     <ms (150): tail fade>,
           "durationMs":    <ms (300); 0 = infinite loop>,
           "tremoloRate":   <Hz (0): LFO amplitude modulation rate; 0 = off>,
-          "tremoloDepth":  <0..1 (0): LFO depth; 1 = silences on trough>
+          "tremoloDepth":  <0..1 (0): LFO depth; 1 = silences on trough>,
+          "delayMs":       <ms (0): silence before the sound starts>,
+          "sweepCurve":    <"LINEAR"|"EXP" ("LINEAR"): EXP = natural pitch/cutoff sweep>,
+          "sweepMs":       <ms (-1): sweep length, then hold the target; -1 = whole duration>,
+          "envCurve":      <"LINEAR"|"EXP" ("LINEAR"): EXP = punchy decay, natural fade-out>,
+          "filter":        <"NONE"|"LOWPASS"|"HIGHPASS"|"BANDPASS" ("NONE")>,
+          "cutoff":        <Hz (1000): filter cutoff / centre>,
+          "cutoffEnd":     <Hz (-1): filter sweep target; -1 = none>,
+          "resonance":     <0..1 (0): 1 = sharp whistling peak at the cutoff>,
+          "filterLfoRate": <Hz (0): cutoff wobble rate (wind howl, wah)>,
+          "filterLfoDepth":<0..1 (0): wobble depth; 1 = ±2 octaves>,
+          "fmRatio":       <(0): SINE only — modulator = pitch × ratio; 0 = off; 1/2/3 harmonic, 1.4/3.5 bell/metal>,
+          "fmIndex":       <(0): FM brightness; 1-5 rich, >8 harsh>,
+          "fmIndexEnd":    <(-1): FM brightness at the end (falling = ringing bell); -1 = constant>,
+          "drive":         <0..1 (0): soft saturation; adds overtones so bass is heard on phone speakers>,
+          "noiseSeed":     <int (0): different NOISE texture>
         }
 
         Guidelines:
@@ -455,6 +536,13 @@ object OGSynths {
         - NOISE colour: frequency is a low-pass cutoff — low = dark rumble, high = bright hiss
         - Blips/UI: SINE, mid-high freq, total ≤150ms
         - Ambience: durationMs=0 (loop), slow attack
+        - Kick / laser / drop: sweepCurve=EXP with a short sweepMs (e.g. 150→45 Hz over 60 ms, then hold)
+        - Plucks, hits and tails sound natural with envCurve=EXP
+        - Warm / muffled synth: SAW + LOWPASS (cutoff 600-1500); zap / wah: sweep cutoff→cutoffEnd with resonance 0.5-0.8
+        - Whistling wind: NOISE + BANDPASS, resonance 0.6-0.9, filterLfoRate 0.2-1, filterLfoDepth 0.3-0.6
+        - With a filter, NOISE colour comes from cutoff (not frequency); HIGHPASS NOISE = spray, hiss, hi-hat
+        - Bells / chimes / crystals: SINE + fmRatio 1.4-3.5, fmIndex 3-6 → fmIndexEnd 0, envCurve=EXP
+        - Bass that must be heard on phones: drive 0.3-0.6 on the low SINE/SAW layer
 
         Output JSON only, no prose, no fences.
 
@@ -478,10 +566,18 @@ object OGSynths {
               "frequency": <Hz>, "frequencyEnd": <Hz or -1>,
               "amplitude": <0..1>, "attackMs": <ms>, "decayMs": <ms>,
               "sustain": <0..1>, "releaseMs": <ms>, "durationMs": <ms; 0=loop>,
-              "tremoloRate": <Hz>, "tremoloDepth": <0..1>
+              "tremoloRate": <Hz>, "tremoloDepth": <0..1>,
+              "delayMs": <ms; when this layer starts>,
+              "sweepCurve": "LINEAR"|"EXP", "sweepMs": <ms or -1>, "envCurve": "LINEAR"|"EXP",
+              "filter": "NONE"|"LOWPASS"|"HIGHPASS"|"BANDPASS", "cutoff": <Hz>, "cutoffEnd": <Hz or -1>,
+              "resonance": <0..1>, "filterLfoRate": <Hz>, "filterLfoDepth": <0..1>,
+              "fmRatio": <0=off>, "fmIndex": <0..10>, "fmIndexEnd": <or -1>, "drive": <0..1>
             }
           ]
         }
+        Every field is optional; omit what you do not need. The per-field meaning is the same as a single sound:
+        EXP curves = natural sweeps and fades; filter + resonance + cutoff sweep/wobble = wind, wah, zaps;
+        fmRatio/fmIndex on SINE = bells and metal; drive = audible bass on phone speakers.
 
         For NOISE layers "frequency" is a low-pass cutoff: low values = dark rumble, high = bright hiss.
         A NOISE sweep (frequency → frequencyEnd) darkens or brightens the noise over time.
@@ -492,6 +588,11 @@ object OGSynths {
         - Sub-bass (50-120Hz NOISE) + mid crack (500-2000Hz) is a classic explosion combo
         - Harmonic sines (440+660+880Hz) make magic/mystical chords
         - Multiple NOISE layers at different frequencies (100Hz+1000Hz+5000Hz) = full rain spectrum
+          (each layer gets its own independent noise)
+        - Tell a story with delayMs: e.g. quake = low rumble at 0 → cracking HIGHPASS noise at 400 →
+          rubble bursts at 900; wave = swell at 0 → crash at 600 → hiss drain at 1100
+        - Make events distinct by filter: BANDPASS + filterLfo = howling wind / tornado,
+          LOWPASS sweep down = flood roar, HIGHPASS = spray / debris, low SINE + drive = ground shake
 
         Output JSON only, no prose, no fences.
 
@@ -527,7 +628,10 @@ object OGSynths {
               "decayMs": <ms (30)>,
               "sustain": <0..1 (0.7)>,
               "releaseMs": <ms (80)>,
-              "notes": [ {"note": "<name or rest>", "beats": <number>, "velocity": <0..1 (1.0)>} ]
+              "notes": [ {"note": "<name or rest>", "beats": <number>, "velocity": <0..1 (1.0)>} ],
+              "instrument": <optional: a full sound object (same fields as a single sound: waveform,
+                             filter, cutoff, resonance, fmRatio, fmIndex, drive, envCurve, attackMs…);
+                             when set it replaces the track's waveform/envelope and each note plays it>
             }
           ]
         }
@@ -547,6 +651,9 @@ object OGSynths {
         - Bass track: one or two octaves below the melody (octave 2-3)
         - Percussion: NOISE; the note sets the noise brightness ("C2" = kick thump, "C7" = hi-hat hiss),
           sustain=0, short decay
+        - Richer voices via "instrument": bell lead {"waveform":"SINE","fmRatio":3.5,"fmIndex":4,
+          "fmIndexEnd":0,"envCurve":"EXP","decayMs":400,"sustain":0}; warm bass {"waveform":"SAW",
+          "filter":"LOWPASS","cutoff":500,"drive":0.3}
 
         Output JSON only, no prose, no fences.
 
