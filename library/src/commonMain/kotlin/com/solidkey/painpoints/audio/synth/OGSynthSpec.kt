@@ -90,3 +90,17 @@ data class OGSynthSpec(
     val drive: Float = 0f,
     val noiseSeed: Int = 0,
 )
+
+/** This spec re-targeted to [rate] Hz (it is procedural, so nothing is resampled). */
+internal fun OGSynthSpec.atSampleRate(rate: Int): OGSynthSpec = if (sampleRate == rate) this else copy(sampleRate = rate)
+
+/**
+ * This spec transposed by [ratio]: pitch, pitch-sweep target and filter cutoffs all scale together,
+ * so the timbre moves with the note (FM ratios are already relative). `1` returns it unchanged.
+ */
+internal fun OGSynthSpec.pitched(ratio: Float): OGSynthSpec = if (ratio == 1f) this else copy(
+    frequency = frequency * ratio,
+    frequencyEnd = if (frequencyEnd > 0f) frequencyEnd * ratio else frequencyEnd,
+    cutoff = cutoff * ratio,
+    cutoffEnd = if (cutoffEnd > 0f) cutoffEnd * ratio else cutoffEnd,
+)

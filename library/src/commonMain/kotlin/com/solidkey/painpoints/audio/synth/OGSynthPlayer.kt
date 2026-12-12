@@ -4,28 +4,39 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import com.solidkey.painpoints.audio.reactive.OGAudioSource
+import kotlin.math.pow
+import kotlin.random.Random
 
 /**
- * Polyphonic synth playback. Every `play*` call adds a voice to a streaming [OGSynthEngine] and
- * returns immediately with an [OGSynthVoice] handle — sounds overlap (a second coin does not cut the
- * first), the DSP runs block by block on the platform audio thread (never on the caller's), and
- * infinite sounds (`durationMs = 0`) play until you [OGSynthVoice.release] them.
+ * Polyphonic **stereo** synth playback. Every `play*` call adds a voice to a streaming
+ * [OGSynthEngine] and returns immediately with an [OGSynthVoice] handle — sounds overlap (a second
+ * coin does not cut the first), the DSP runs block by block on the platform audio thread (never on
+ * the caller's), and infinite sounds (`durationMs = 0`) play until you [OGSynthVoice.release] them.
  *
- * Output: Android `AudioTrack` (streaming, float, mono) on a background thread that sleeps while
- * nothing plays; iOS `AVAudioEngine` with an `AVAudioSourceNode`; wasmJs has no output yet. When no
- * output can run, `play*` returns an already-finished voice. All sounds must be authored at [sampleRate].
+ * Each play takes a `volume` and a stereo `pan` (both adjustable later on the voice), and specs and
+ * scenes also a `pitch` ratio plus random `pitchVariation` (± semitones) / `volumeVariation`
+ * (`0..1`) so a repeated sound (a tile click, a footstep) never plays twice exactly alike.
+ *
+ * Specs, scenes and songs are procedural, so the player re-targets them to its own [sampleRate]
+ * (the device's native output rate by default — the rate the platform's fast path runs at). A raw
+ * [OGAudioSource] must already be generated at [sampleRate].
+ *
+ * Output: Android `AudioTrack` (streaming, float, stereo) on a background thread that sleeps while
+ * nothing plays; iOS `AVAudioEngine` with a stereo `AVAudioSourceNode`; wasmJs has no output yet.
+ * When no output can run, `play*` returns an already-finished voice.
  *
  * ```kotlin
  * val synth = OGSynthPlayer.create()
- * synth.play(OGSynths.preset("ding")!!)              // fire and forget
- * val wind = synth.play(OGSynths.preset("wind_gust")!!) // looping
- * wind.release()                                     // fade it out later
+ * synth.play(OGSynths.preset("ding")!!, pan = -0.6f, pitchVariation = 0.5f)  // left, slightly varied
+ * val wind = synth.play(OGSynths.preset("wind_gust")!!)  // looping
+ * wind.pan = 0.8f                                        // move it right while it plays
+ * wind.release()                                         // fade it out later
  * ```
  *
  * For audio-reactive visuals driven by synthesized audio, feed [OGSynth] / [OGSynthScene.Player] /
  * [OGSynthSong.Player] to `rememberOGAudioReactive` directly — no hardware required.
  */
-class OGSynthPlayer(val sampleRate: Int = 44100) {
+class OGSynthPlayer(val sampleRate: Int = ogDefaultOutputSampleRate()) {
 
     private val engine = OGSynthEngine(sampleRate)
     private val output = OGSynthOutput(engine)
@@ -44,16 +55,43 @@ class OGSynthPlayer(val sampleRate: Int = 44100) {
     val activeVoices: Int get() = engine.activeVoices
 
     /** Play any [source] generated at [sampleRate]. Finite sources end on their own. */
-    fun play(source: OGAudioSource): OGSynthVoice = playAt(source, sampleRate)
+    fun play(source: OGAudioSource, volume: Float = 1f, pan: Float = 0f): OGSynthVoice =
+        playAt(source, sampleRate, volume, pan)
 
-    /** Play one [spec]. Infinite specs loop until [OGSynthVoice.release] / [OGSynthVoice.stop]. */
-    fun play(spec: OGSynthSpec): OGSynthVoice = playAt(OGSynth(spec), spec.sampleRate)
+    /**
+     * Play one [spec] at [pitch] × its frequencies (± a random [pitchVariation] in semitones) and
+     * [volume] (minus a random fraction up to [volumeVariation]). Infinite specs loop until
+     * [OGSynthVoice.release] / [OGSynthVoice.stop].
+     */
+    fun play(
+        spec: OGSynthSpec,
+        volume: Float = 1f,
+        pan: Float = 0f,
+        pitch: Float = 1f,
+        pitchVariation: Float = 0f,
+        volumeVariation: Float = 0f,
+    ): OGSynthVoice {
+        val ratio = ogVariedPitch(pitch, pitchVariation)
+        return playAt(OGSynth(spec.atSampleRate(sampleRate).pitched(ratio)), sampleRate, ogVariedVolume(volume, volumeVariation), pan)
+    }
 
-    /** Play every layer of [scene] together; looping layers run until the voice is released. */
-    fun playScene(scene: OGSynthScene): OGSynthVoice = playAt(OGSynthScene.Player(scene), scene.sampleRate)
+    /** Play every layer of [scene] together (same pitch/variation knobs as [play]); looping layers run until released. */
+    fun playScene(
+        scene: OGSynthScene,
+        volume: Float = 1f,
+        pan: Float = 0f,
+        pitch: Float = 1f,
+        pitchVariation: Float = 0f,
+        volumeVariation: Float = 0f,
+    ): OGSynthVoice {
+        val ratio = ogVariedPitch(pitch, pitchVariation)
+        val retuned = scene.copy(layers = scene.layers.map { it.atSampleRate(sampleRate).pitched(ratio) })
+        return playAt(OGSynthScene.Player(retuned), sampleRate, ogVariedVolume(volume, volumeVariation), pan)
+    }
 
     /** Play [song]; [OGSynthVoice.release] lets the current notes ring out and stops the rest. */
-    fun playSong(song: OGSynthSong): OGSynthVoice = playAt(OGSynthSong.Player(song), song.sampleRate)
+    fun playSong(song: OGSynthSong, volume: Float = 1f, pan: Float = 0f): OGSynthVoice =
+        playAt(OGSynthSong.Player(song.atSampleRate(sampleRate)), sampleRate, volume, pan)
 
     /** Stop every sound (short de-click fade). */
     fun stop() = engine.stopAll()
@@ -64,14 +102,31 @@ class OGSynthPlayer(val sampleRate: Int = 44100) {
         engine.clear()
     }
 
-    private fun playAt(source: OGAudioSource, rate: Int): OGSynthVoice {
-        val voice = engine.start(source, rate)   // validates the rate on every platform
+    private fun playAt(source: OGAudioSource, rate: Int, volume: Float, pan: Float): OGSynthVoice {
+        val voice = engine.start(source, rate, volume, pan)   // validates the rate on every platform
         // Without a running output nothing would ever consume the voice, so end it rather than
         // leave a handle that claims to be playing.
         if (!output.wake()) engine.clear()
         return voice
     }
 }
+
+/** [pitch] multiplied by a uniformly random ± [semitones] detune (`0` = exactly [pitch]). */
+internal fun ogVariedPitch(pitch: Float, semitones: Float, random: Random = Random.Default): Float {
+    val base = pitch.coerceIn(0.05f, 20f)
+    if (semitones <= 0f) return base
+    return base * 2f.pow(semitones * (random.nextFloat() * 2f - 1f) / 12f)
+}
+
+/** [volume] reduced by a uniformly random fraction up to [variation] (`0..1`; `0` = exactly [volume]). */
+internal fun ogVariedVolume(volume: Float, variation: Float, random: Random = Random.Default): Float {
+    val v = variation.coerceIn(0f, 1f)
+    if (v == 0f) return volume
+    return volume * (1f - v * random.nextFloat())
+}
+
+/** The rate a player runs at by default: the platform output's native rate where it can be read. */
+internal expect fun ogDefaultOutputSampleRate(): Int
 
 /**
  * Platform audio output that pulls mixed blocks from an [OGSynthEngine] via [OGSynthEngine.render]

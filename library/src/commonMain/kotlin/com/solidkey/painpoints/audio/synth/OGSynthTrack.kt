@@ -63,6 +63,12 @@ data class OGSynthTrack(
         /** Total length in samples. */
         val totalSamples: Long = ends.lastOrNull() ?: 0L
 
+        /**
+         * One engine per note, built up front on the caller's thread (`null` = rest), so starting a
+         * note on the audio thread is a [OGSynth.reset] — no allocation while playing.
+         */
+        private val synths: Array<OGSynth?> = Array(track.notes.size) { buildNote(it) }
+
         private var pos = 0L
         private var index = 0
         private var engine: OGSynth? = null
@@ -85,7 +91,7 @@ data class OGSynthTrack(
             while (written < out.size && pos < totalSamples) {
                 while (pos >= ends[index]) { index++; engine = null }
                 val chunk = minOf((out.size - written).toLong(), ends[index] - pos).toInt()
-                val voice = engine ?: startNote(index)?.also { engine = it }
+                val voice = engine ?: synths[index]?.also { it.reset(); engine = it }
                 out.fill(0f, written, written + chunk)
                 voice?.read(out, written, chunk)
                 written += chunk
@@ -94,8 +100,8 @@ data class OGSynthTrack(
             return written
         }
 
-        /** A fresh engine for note [i], or `null` for a rest. */
-        private fun startNote(i: Int): OGSynth? {
+        /** The engine for note [i], or `null` for a rest. */
+        private fun buildNote(i: Int): OGSynth? {
             val frequency = frequencies[i]
             if (frequency <= 0f) return null
             val start = if (i == 0) 0L else ends[i - 1]
