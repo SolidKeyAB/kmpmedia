@@ -1179,4 +1179,60 @@ class OGSynthTest {
             "notes":[{"note":"C3","beats":1}]}]}""")
         assertEquals(OGSynthFilter.LOWPASS, song.tracks[0].instrument?.filter)
     }
+
+    // ── Music engine: loop, ring-out tails, intensity stems ─────────────────────────────────────
+
+    private fun twoNotes(ringOut: Boolean, intensity: Float = 0f) = OGSynthTrack(
+        amplitude = 0.5f, attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 200f,
+        notes = listOf(OGSynthNote(frequency = 440f, durationMs = 300f), OGSynthNote(frequency = 0f, durationMs = 300f)),
+        ringOut = ringOut, intensity = intensity,
+    )
+
+    @Test
+    fun ringOut_note_keeps_sounding_past_its_boundary() {
+        fun afterBoundary(ringOut: Boolean): Float {
+            val out = OGSynthSong(tracks = listOf(twoNotes(ringOut))).render()
+            val b = 44100 * 300 / 1000
+            return rms(out.copyOfRange(b + 441, b + 4410))   // 10..100 ms into the rest
+        }
+        assertEquals(0f, afterBoundary(false), 1e-6f)
+        assertTrue(afterBoundary(true) > 0.05f, "tail rings into the rest")
+    }
+
+    @Test
+    fun looping_song_keeps_playing_past_its_length_until_released() {
+        val song = OGSynthSong(tracks = listOf(twoNotes(false)), loop = true)
+        val player = OGSynthSong.Player(song)
+        val buf = FloatArray(4410)
+        repeat(30) { player.read(buf) }                      // 3 s = five passes of 600 ms
+        assertFalse(player.isDone)
+        // At 3.0 s we are 0 ms into a pass → the 440 Hz note is sounding again.
+        assertTrue(rms(FloatArray(4410).also { player.read(it) }) > 0.1f, "second+ pass plays the note")
+        player.noteOff()
+        repeat(10) { player.read(buf) }
+        assertTrue(player.isDone)
+    }
+
+    @Test
+    fun intensity_stems_fade_in_and_out() {
+        val song = OGSynthSong(tracks = listOf(twoNotes(false).copy(notes = listOf(OGSynthNote(frequency = 440f, durationMs = 10_000f))).copy(intensity = 0.5f)))
+        val player = OGSynthSong.Player(song)
+        val buf = FloatArray(4410)
+        player.read(buf)
+        assertEquals(0f, rms(buf), 1e-6f, "stem above the current intensity is silent")
+        player.intensity = 0.7f
+        repeat(8) { player.read(buf) }                       // > 0.6 s fade
+        assertTrue(rms(buf) > 0.3f, "stem faded in, ${rms(buf)}")
+        player.intensity = 0f
+        repeat(8) { player.read(buf) }
+        assertEquals(0f, rms(buf), 1e-6f, "stem faded back out")
+    }
+
+    @Test
+    fun ringOut_tail_of_the_last_note_is_rendered_past_the_song_end() {
+        val track = twoNotes(true).copy(notes = listOf(OGSynthNote(frequency = 440f, durationMs = 300f)))
+        val out = OGSynthSong(tracks = listOf(track)).render()
+        assertEquals(44100 * 500 / 1000, out.size, "300 ms note + 200 ms tail")
+        assertTrue(rms(out.copyOfRange(44100 * 320 / 1000, 44100 * 400 / 1000)) > 0.05f)
+    }
 }
