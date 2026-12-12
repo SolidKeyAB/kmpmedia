@@ -128,6 +128,26 @@ class OGSynthPlayer(val sampleRate: Int = ogDefaultOutputSampleRate()) {
     ): OGSynthVoice = playAt(OGSynthSong.Player(song.atSampleRate(sampleRate)), volume, pan, reverb, bus)
 
     /**
+     * Play a decoded clip ([OGAudioDecoder.decode]) through the mixer with the same knobs as [play]:
+     * [pitch] (resampled; also changes length), random variation, [pan], [reverb], [bus]. A [loop]
+     * clip plays until [OGSynthVoice.release] lets the current pass finish (or [OGSynthVoice.stop]).
+     */
+    fun playPcm(
+        pcm: OGPcm,
+        volume: Float = 1f,
+        pan: Float = 0f,
+        pitch: Float = 1f,
+        pitchVariation: Float = 0f,
+        volumeVariation: Float = 0f,
+        reverb: Float = 0f,
+        bus: OGSynthBus = OGSynthBus.SFX,
+        loop: Boolean = false,
+    ): OGSynthVoice {
+        val source = OGPcmSource(pcm, sampleRate, ogVariedPitch(pitch, pitchVariation), loop)
+        return playAt(source, ogVariedVolume(volume, volumeVariation), pan, reverb, bus)
+    }
+
+    /**
      * Play a built-in sound by [name] — an [OGSynths] scene, else a preset, else a song (case-insensitive).
      * Returns `null` when no built-in sound has that name.
      */
