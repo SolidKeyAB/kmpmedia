@@ -1,11 +1,13 @@
 package com.solidkey.painpoints.particle
 
 import com.solidkey.painpoints.ai.OGAiVector
+import com.solidkey.painpoints.look.OGBlendMode
 
 /**
  * The **codec + preset library** for [OGParticleSpec] — decode a JSON particle pack (designer- or
  * model-authored) into a live [OGParticleSystem], encode one back, build a model prompt, and reach
- * for a ready-made effect ([CONFETTI], [SPARKS], [SNOW], [BOKEH], [RAIN], [FIREWORKS]). Mirrors
+ * for a ready-made effect ([CONFETTI], [SPARKS], [SNOW], [BOKEH], [RAIN], [FIREWORKS], [FIRE],
+ * [SPARK_STREAKS], [MAGIC_DUST], …). Mirrors
  * [com.solidkey.painpoints.style.OGStyles] and [OGAiVector]: reuses the same lenient JSON config and
  * tolerant extraction (code fences / stray prose survive), with no network and no AI SDK.
  */
@@ -50,12 +52,16 @@ object OGParticles {
           windFrequency (how fast gusts wander), windSeed,
           turbulenceStrength (0..1 curl-noise eddying — swirling smoke/leaf motion; 0 = off),
           startSize, endSize, sizeJitter, startColor, endColor, startAlpha, endAlpha,
-          spinDeg, spinJitter, shape ("circle"|"square"|"triangle"|"star"|"petal"|"teardrop"), seed.
+          spinDeg, spinJitter, shape ("circle"|"square"|"triangle"|"star"|"petal"|"teardrop"|"sparkle"), seed,
+          colorRamp (list of 2+ colours evenly over life, replaces start/endColor — e.g. fire white→yellow→orange→smoke),
+          blend ("normal"|"plus"|"screen"|...; "plus" = additive glow, overlaps brighten toward white),
+          glow (0..1 soft radial falloff on circles; 1 = fully soft), stretch (seconds of velocity streak on circles; 0.03..0.08 for sparks).
 
         Schema: {"name":"<short name>", ...fields...}
         Examples:
         {"name":"confetti","shape":"square","burst":150,"emissionRate":0,"angleDeg":270,"spreadDeg":160,"speed":0.55,"gravityY":0.55,"spinDeg":220,"startColor":"#FF5252","endAlpha":0}
         {"name":"embers","emissionRate":40,"angleDeg":270,"spreadDeg":40,"speed":0.2,"gravityY":-0.05,"startColor":"#FFE082","endColor":"#FF6D00","endAlpha":0,"startSize":0.01,"endSize":0.003}
+        {"name":"fire","emissionRate":90,"y":0.8,"spawnRadius":0.08,"angleDeg":270,"spreadDeg":30,"speed":0.25,"gravityY":-0.15,"turbulenceStrength":0.3,"startSize":0.05,"endSize":0.015,"colorRamp":["#FFFFFF","#FFEB3B","#FF6D00","#B71C1C"],"blend":"plus","glow":1,"endAlpha":0}
         {"name":"blizzard","shape":"circle","emissionRate":90,"y":-0.1,"spawnRadius":0.6,"angleDeg":90,"spreadDeg":30,"speed":0.14,"gravityY":0.05,"wind":0.25,"windAmplitude":0.4,"windFrequency":0.8,"startColor":"#FFFFFF","endAlpha":0}
 
         Output the JSON only, with no prose and no markdown fences.
@@ -191,9 +197,42 @@ object OGParticles {
         spinDeg = 480f, spinJitter = 1f, seed = 77,
     )
 
+    // ── Light-emitting presets (additive blend + glow sprites / velocity streaks) ──────────────────
+
+    /** A rising flame: soft additive blobs ramping white-hot → yellow → orange → deep red, swirling on curl noise. */
+    val FIRE = OGParticleSpec(
+        name = "fire", shape = "circle", maxParticles = 220, burst = 0, emissionRate = 80f,
+        lifetimeMs = 1100f, lifetimeJitter = 0.35f, x = 0.5f, y = 0.8f, spawnRadius = 0.1f,
+        angleDeg = 270f, spreadDeg = 28f, speed = 0.26f, speedJitter = 0.5f, gravityY = -0.18f,
+        drag = 0.4f, turbulenceStrength = 0.32f, startSize = 0.05f, endSize = 0.014f, sizeJitter = 0.4f,
+        colorRamp = listOf("#FFF3C4", "#FFC107", "#FF5722", "#8E1B10"), startAlpha = 0.45f, endAlpha = 0f,
+        blend = OGBlendMode.PLUS, glow = 1f, seed = 61,
+    )
+
+    /** An impact spray of hot sparks drawn as additive motion streaks that cool white → amber → red. */
+    val SPARK_STREAKS = OGParticleSpec(
+        name = "spark_streaks", shape = "circle", maxParticles = 160, burst = 70, emissionRate = 0f,
+        lifetimeMs = 650f, lifetimeJitter = 0.45f, x = 0.5f, y = 0.5f, spawnRadius = 0.01f,
+        angleDeg = 270f, spreadDeg = 360f, speed = 0.9f, speedJitter = 0.6f, gravityY = 0.6f,
+        drag = 1.4f, startSize = 0.005f, endSize = 0.002f, sizeJitter = 0.4f,
+        colorRamp = listOf("#FFFFFF", "#FFD54F", "#FF3D00"), endAlpha = 0f,
+        blend = OGBlendMode.PLUS, stretch = 0.05f, seed = 67,
+    )
+
+    /** Magic dust: soft glowing motes that float up and shift cyan → violet → pink, adding light where they overlap. */
+    val MAGIC_DUST = OGParticleSpec(
+        name = "magic_dust", shape = "circle", maxParticles = 140, burst = 0, emissionRate = 35f,
+        lifetimeMs = 2200f, lifetimeJitter = 0.4f, x = 0.5f, y = 0.6f, spawnRadius = 0.25f,
+        angleDeg = 270f, spreadDeg = 120f, speed = 0.06f, speedJitter = 0.7f, gravityY = -0.03f,
+        drag = 0.3f, turbulenceStrength = 0.4f, startSize = 0.02f, endSize = 0.008f, sizeJitter = 0.6f,
+        colorRamp = listOf("#80DEEA", "#B388FF", "#FF80AB"), startAlpha = 0.85f, endAlpha = 0f,
+        blend = OGBlendMode.PLUS, glow = 0.8f, seed = 71,
+    )
+
     /** All built-in presets, keyed by lowercase name. */
     val presets: Map<String, OGParticleSpec> = listOf(
         CONFETTI, SPARKS, SNOW, BLIZZARD, BOKEH, RAIN, FIREWORKS,
         PETALS, EMBERS, DROPLETS, BUBBLES, LEAVES, SPARKLES,
+        FIRE, SPARK_STREAKS, MAGIC_DUST,
     ).associateBy { it.name!! }
 }

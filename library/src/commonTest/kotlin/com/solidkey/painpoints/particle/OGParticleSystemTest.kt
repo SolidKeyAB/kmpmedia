@@ -137,7 +137,7 @@ class OGParticleSystemTest {
         assertNotNull(spec)
         assertEquals(OGParticles.BUBBLES, OGParticles.preset("BUBBLES")) // case-insensitive
         assertTrue(spec.gravityY < 0f, "bubbles are buoyant (negative gravity)")
-        assertEquals(13, OGParticles.presets.size)
+        assertEquals(16, OGParticles.presets.size)
     }
 
     @Test
@@ -146,5 +146,64 @@ class OGParticleSystemTest {
         sys.update(16f)
         assertEquals(150, sys.count)
         assertTrue(sys.shape == OGParticleShape.SQUARE)
+    }
+
+    // ── render knobs: colour ramp / blend / glow / stretch ───────────────────────────────────────
+
+    private fun one(f: OGParticleSpec.() -> OGParticleSpec = { this }) = OGParticleSpec(
+        burst = 1, emissionRate = 0f, maxParticles = 1, lifetimeMs = 1000f, lifetimeJitter = 0f,
+        startAlpha = 1f, endAlpha = 1f, seed = 1,
+    ).f()
+
+    @Test
+    fun twoColourFade_isUnchanged_byTheRampRewrite() {
+        // start #FF0000 → end #0000FF at half life = (128, 0, 128) — the old two-colour lerp.
+        val sys = one { copy(startColor = "#FF0000", endColor = "#0000FF") }.toSystem()
+        sys.update(0f)
+        sys.update(500f)
+        assertEquals(0xFF800080.toInt(), sys.argb[0])
+        assertEquals(0.5f, sys.life01[0], 1e-4f)
+    }
+
+    @Test
+    fun colorRamp_hitsEachStop_andOverridesStartEnd() {
+        val sys = one { copy(startColor = "#000000", colorRamp = listOf("#FF0000", "#00FF00", "#0000FF")) }.toSystem()
+        assertEquals(0xFFFF0000.toInt(), sys.rgbAt(0f))
+        assertEquals(0xFF00FF00.toInt(), sys.rgbAt(0.5f))
+        assertEquals(0xFF0000FF.toInt(), sys.rgbAt(1f))
+        sys.update(0f)
+        assertEquals(0xFFFF0000.toInt(), sys.argb[0]) // ramp wins over startColor
+    }
+
+    @Test
+    fun colorRamp_withASingleColour_fallsBackToStartEnd() {
+        val sys = one { copy(startColor = "#FF0000", endColor = "#0000FF", colorRamp = listOf("#00FF00")) }.toSystem()
+        assertEquals(0xFFFF0000.toInt(), sys.rgbAt(0f))
+        assertEquals(0xFF0000FF.toInt(), sys.rgbAt(1f))
+    }
+
+    @Test
+    fun renderKnobs_defaultOff_clampAndRoundTripThroughCodec() {
+        val plain = OGParticleSpec().toSystem()
+        assertEquals(com.solidkey.painpoints.look.OGBlendMode.NORMAL, plain.blend)
+        assertEquals(0f, plain.glow)
+        assertEquals(0f, plain.stretch)
+        val wild = OGParticleSpec(glow = 3f, stretch = -1f).toSystem()
+        assertEquals(1f, wild.glow)
+        assertEquals(0f, wild.stretch)
+        val decoded = OGParticles.decodeSpec("""{"blend":"plus","glow":0.7,"stretch":0.05,"colorRamp":["#FFF","#F00"]}""")
+        assertEquals(com.solidkey.painpoints.look.OGBlendMode.PLUS, decoded.blend)
+        assertEquals(decoded, OGParticles.decodeSpec(OGParticles.encode(decoded)))
+    }
+
+    @Test
+    fun velocity_isExposedForStreaks() {
+        val sys = OGParticleSpec(
+            burst = 1, emissionRate = 0f, maxParticles = 1, angleDeg = 0f, spreadDeg = 0f,
+            speed = 0.3f, speedJitter = 0f, lifetimeMs = 10_000f, seed = 2,
+        ).toSystem()
+        sys.update(16f)
+        assertEquals(0.3f, sys.vx[0], 1e-4f)
+        assertEquals(0f, sys.vy[0], 1e-4f)
     }
 }

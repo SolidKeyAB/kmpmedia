@@ -3,6 +3,7 @@ package com.solidkey.painpoints.particle
 import androidx.compose.ui.graphics.Color
 import com.solidkey.painpoints.ai.toSpecColor
 import com.solidkey.painpoints.fx.OGFxNoise
+import com.solidkey.painpoints.look.OGBlendMode
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -105,6 +106,32 @@ data class OGParticleSpec(
     val shape: String = "circle",
     /** Seed for the deterministic jitter — change it for a different-but-repeatable burst. */
     val seed: Int = 0,
+    /**
+     * **Multi-stop colour over life** — e.g. fire `["#FFFFFF","#FFEB3B","#FF6D00","#5D4037"]`
+     * (white-hot → yellow → orange → smoke). Stops are evenly spaced over the lifetime. When it has
+     * at least 2 valid colours it replaces [startColor]/[endColor]; opacity still comes from
+     * [startAlpha]/[endAlpha]. `null` (default) keeps the two-colour fade.
+     */
+    val colorRamp: List<String>? = null,
+    /**
+     * How each particle composites over what is already drawn. [OGBlendMode.PLUS] is **additive**:
+     * overlapping particles add up toward white — the glowing look for sparks, embers, magic and
+     * fire. [OGBlendMode.NORMAL] (default) is ordinary painting.
+     */
+    val blend: OGBlendMode = OGBlendMode.NORMAL,
+    /**
+     * **Soft glow sprite** (`0..1`, circles only): `0` (default) = a hard-edged disc; `1` = a fully
+     * soft radial falloff from the centre to a transparent edge; in between keeps a solid core of
+     * `1 − glow` of the radius. Pair with [blend] `PLUS` for light-emitting particles.
+     */
+    val glow: Float = 0f,
+    /**
+     * **Velocity streak** (seconds, circles only): when `> 0` each particle is drawn as a round-capped
+     * streak from where it was [stretch] seconds ago (along its current velocity) to where it is, so
+     * fast sparks read as motion-blurred lines instead of dots. `0` (default) = round dots. Try
+     * `0.03..0.08`.
+     */
+    val stretch: Float = 0f,
 ) {
     /** Build the live, reusable simulator for this spec. */
     fun toSystem(): OGParticleSystem = OGParticleSystem(this)
@@ -130,8 +157,9 @@ class OGParticleSystem(private val spec: OGParticleSpec) {
     // ── live state (struct-of-arrays, sized to the cap) ──────────────────────────────────────────
     val x = FloatArray(cap)
     val y = FloatArray(cap)
-    private val vx = FloatArray(cap)
-    private val vy = FloatArray(cap)
+    /** Velocity in normalized units/second (read-only by convention; used for [OGParticleSpec.stretch]). */
+    val vx = FloatArray(cap)
+    val vy = FloatArray(cap)
     private val age = FloatArray(cap)
     private val life = FloatArray(cap)
     private val sizeMul = FloatArray(cap)
@@ -141,6 +169,13 @@ class OGParticleSystem(private val spec: OGParticleSpec) {
     // ── per-frame render outputs (filled by update(); read 0 until count) ────────────────────────
     val size = FloatArray(cap)
     val argb = IntArray(cap)
+    /** Life fraction `0..1` (birth → death) for each live particle. */
+    val life01 = FloatArray(cap)
+
+    /** The spec's render knobs, resolved for the renderer. */
+    val blend: OGBlendMode = spec.blend
+    val glow: Float = spec.glow.coerceIn(0f, 1f)
+    val stretch: Float = spec.stretch.coerceAtLeast(0f)
 
     /** Number of currently live particles; the valid prefix of every public array. */
     var count = 0
@@ -156,15 +191,30 @@ class OGParticleSystem(private val spec: OGParticleSpec) {
         else -> OGParticleShape.CIRCLE
     }
 
-    // Start/end colour channels (0..1), with the per-end alpha already multiplied in.
-    private val cs: FloatArray
-    private val ce: FloatArray
+    // Colour stops over life as interleaved r,g,b (0..1): the [OGParticleSpec.colorRamp] when it has
+    // ≥2 valid colours, else start → end. Opacity is a separate start → end lerp.
+    private val ramp: FloatArray
+    private val stops: Int
+    private val alphaStart = spec.startAlpha.coerceIn(0f, 1f)
+    private val alphaEnd = spec.endAlpha.coerceIn(0f, 1f)
 
     init {
         val start = (spec.startColor.toSpecColor() ?: Color.White)
         val end = (spec.endColor?.toSpecColor() ?: start)
-        cs = floatArrayOf(spec.startAlpha.coerceIn(0f, 1f), start.red, start.green, start.blue)
-        ce = floatArrayOf(spec.endAlpha.coerceIn(0f, 1f), end.red, end.green, end.blue)
+        val colors = spec.colorRamp?.mapNotNull { it.toSpecColor() }?.takeIf { it.size >= 2 } ?: listOf(start, end)
+        stops = colors.size
+        ramp = FloatArray(stops * 3)
+        colors.forEachIndexed { k, c -> ramp[k * 3] = c.red; ramp[k * 3 + 1] = c.green; ramp[k * 3 + 2] = c.blue }
+    }
+
+    /** Opaque packed RGB (alpha = 255) of the colour at life fraction [f] `0..1`. Pure, allocation-free. */
+    fun rgbAt(f: Float): Int {
+        val pos = f.coerceIn(0f, 1f) * (stops - 1)
+        val k = pos.toInt().coerceAtMost(stops - 2)
+        val t = pos - k
+        val a = k * 3
+        val b = a + 3
+        return packArgb(1f, lerp(ramp[a], ramp[b], t), lerp(ramp[a + 1], ramp[b + 1], t), lerp(ramp[a + 2], ramp[b + 2], t))
     }
 
     // Deterministic xorshift32 — seeded, allocation-free, identical on every platform.
@@ -298,13 +348,10 @@ class OGParticleSystem(private val spec: OGParticleSpec) {
         // Refill render outputs for every live particle (size/colour over life).
         for (i in 0 until count) {
             val f = (age[i] / life[i]).coerceIn(0f, 1f)
+            life01[i] = f
             size[i] = lerp(spec.startSize, spec.endSize, f) * sizeMul[i]
-            argb[i] = packArgb(
-                lerp(cs[0], ce[0], f),
-                lerp(cs[1], ce[1], f),
-                lerp(cs[2], ce[2], f),
-                lerp(cs[3], ce[3], f),
-            )
+            val ai = (lerp(alphaStart, alphaEnd, f) * 255f + 0.5f).toInt()
+            argb[i] = (ai shl 24) or (rgbAt(f) and 0x00FFFFFF)
         }
     }
 
