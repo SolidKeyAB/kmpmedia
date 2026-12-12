@@ -511,7 +511,22 @@ object OGSynths {
           "releaseMs":     <ms (150): tail fade>,
           "durationMs":    <ms (300); 0 = infinite loop>,
           "tremoloRate":   <Hz (0): LFO amplitude modulation rate; 0 = off>,
-          "tremoloDepth":  <0..1 (0): LFO depth; 1 = silences on trough>
+          "tremoloDepth":  <0..1 (0): LFO depth; 1 = silences on trough>,
+          "delayMs":       <ms (0): silence before the sound starts>,
+          "sweepCurve":    <"LINEAR"|"EXP" ("LINEAR"): EXP = natural pitch/cutoff sweep>,
+          "sweepMs":       <ms (-1): sweep length, then hold the target; -1 = whole duration>,
+          "envCurve":      <"LINEAR"|"EXP" ("LINEAR"): EXP = punchy decay, natural fade-out>,
+          "filter":        <"NONE"|"LOWPASS"|"HIGHPASS"|"BANDPASS" ("NONE")>,
+          "cutoff":        <Hz (1000): filter cutoff / centre>,
+          "cutoffEnd":     <Hz (-1): filter sweep target; -1 = none>,
+          "resonance":     <0..1 (0): 1 = sharp whistling peak at the cutoff>,
+          "filterLfoRate": <Hz (0): cutoff wobble rate (wind howl, wah)>,
+          "filterLfoDepth":<0..1 (0): wobble depth; 1 = ±2 octaves>,
+          "fmRatio":       <(0): SINE only — modulator = pitch × ratio; 0 = off; 1/2/3 harmonic, 1.4/3.5 bell/metal>,
+          "fmIndex":       <(0): FM brightness; 1-5 rich, >8 harsh>,
+          "fmIndexEnd":    <(-1): FM brightness at the end (falling = ringing bell); -1 = constant>,
+          "drive":         <0..1 (0): soft saturation; adds overtones so bass is heard on phone speakers>,
+          "noiseSeed":     <int (0): different NOISE texture>
         }
 
         Guidelines:
@@ -521,6 +536,13 @@ object OGSynths {
         - NOISE colour: frequency is a low-pass cutoff — low = dark rumble, high = bright hiss
         - Blips/UI: SINE, mid-high freq, total ≤150ms
         - Ambience: durationMs=0 (loop), slow attack
+        - Kick / laser / drop: sweepCurve=EXP with a short sweepMs (e.g. 150→45 Hz over 60 ms, then hold)
+        - Plucks, hits and tails sound natural with envCurve=EXP
+        - Warm / muffled synth: SAW + LOWPASS (cutoff 600-1500); zap / wah: sweep cutoff→cutoffEnd with resonance 0.5-0.8
+        - Whistling wind: NOISE + BANDPASS, resonance 0.6-0.9, filterLfoRate 0.2-1, filterLfoDepth 0.3-0.6
+        - With a filter, NOISE colour comes from cutoff (not frequency); HIGHPASS NOISE = spray, hiss, hi-hat
+        - Bells / chimes / crystals: SINE + fmRatio 1.4-3.5, fmIndex 3-6 → fmIndexEnd 0, envCurve=EXP
+        - Bass that must be heard on phones: drive 0.3-0.6 on the low SINE/SAW layer
 
         Output JSON only, no prose, no fences.
 
@@ -544,10 +566,18 @@ object OGSynths {
               "frequency": <Hz>, "frequencyEnd": <Hz or -1>,
               "amplitude": <0..1>, "attackMs": <ms>, "decayMs": <ms>,
               "sustain": <0..1>, "releaseMs": <ms>, "durationMs": <ms; 0=loop>,
-              "tremoloRate": <Hz>, "tremoloDepth": <0..1>
+              "tremoloRate": <Hz>, "tremoloDepth": <0..1>,
+              "delayMs": <ms; when this layer starts>,
+              "sweepCurve": "LINEAR"|"EXP", "sweepMs": <ms or -1>, "envCurve": "LINEAR"|"EXP",
+              "filter": "NONE"|"LOWPASS"|"HIGHPASS"|"BANDPASS", "cutoff": <Hz>, "cutoffEnd": <Hz or -1>,
+              "resonance": <0..1>, "filterLfoRate": <Hz>, "filterLfoDepth": <0..1>,
+              "fmRatio": <0=off>, "fmIndex": <0..10>, "fmIndexEnd": <or -1>, "drive": <0..1>
             }
           ]
         }
+        Every field is optional; omit what you do not need. The per-field meaning is the same as a single sound:
+        EXP curves = natural sweeps and fades; filter + resonance + cutoff sweep/wobble = wind, wah, zaps;
+        fmRatio/fmIndex on SINE = bells and metal; drive = audible bass on phone speakers.
 
         For NOISE layers "frequency" is a low-pass cutoff: low values = dark rumble, high = bright hiss.
         A NOISE sweep (frequency → frequencyEnd) darkens or brightens the noise over time.
@@ -558,6 +588,11 @@ object OGSynths {
         - Sub-bass (50-120Hz NOISE) + mid crack (500-2000Hz) is a classic explosion combo
         - Harmonic sines (440+660+880Hz) make magic/mystical chords
         - Multiple NOISE layers at different frequencies (100Hz+1000Hz+5000Hz) = full rain spectrum
+          (each layer gets its own independent noise)
+        - Tell a story with delayMs: e.g. quake = low rumble at 0 → cracking HIGHPASS noise at 400 →
+          rubble bursts at 900; wave = swell at 0 → crash at 600 → hiss drain at 1100
+        - Make events distinct by filter: BANDPASS + filterLfo = howling wind / tornado,
+          LOWPASS sweep down = flood roar, HIGHPASS = spray / debris, low SINE + drive = ground shake
 
         Output JSON only, no prose, no fences.
 
@@ -593,7 +628,10 @@ object OGSynths {
               "decayMs": <ms (30)>,
               "sustain": <0..1 (0.7)>,
               "releaseMs": <ms (80)>,
-              "notes": [ {"note": "<name or rest>", "beats": <number>, "velocity": <0..1 (1.0)>} ]
+              "notes": [ {"note": "<name or rest>", "beats": <number>, "velocity": <0..1 (1.0)>} ],
+              "instrument": <optional: a full sound object (same fields as a single sound: waveform,
+                             filter, cutoff, resonance, fmRatio, fmIndex, drive, envCurve, attackMs…);
+                             when set it replaces the track's waveform/envelope and each note plays it>
             }
           ]
         }
@@ -613,6 +651,9 @@ object OGSynths {
         - Bass track: one or two octaves below the melody (octave 2-3)
         - Percussion: NOISE; the note sets the noise brightness ("C2" = kick thump, "C7" = hi-hat hiss),
           sustain=0, short decay
+        - Richer voices via "instrument": bell lead {"waveform":"SINE","fmRatio":3.5,"fmIndex":4,
+          "fmIndexEnd":0,"envCurve":"EXP","decayMs":400,"sustain":0}; warm bass {"waveform":"SAW",
+          "filter":"LOWPASS","cutoff":500,"drive":0.3}
 
         Output JSON only, no prose, no fences.
 

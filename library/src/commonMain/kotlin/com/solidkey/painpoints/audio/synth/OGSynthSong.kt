@@ -48,7 +48,7 @@ data class OGSynthSong(
         }
     }
 
-    /** Render and mix all tracks to one PCM array (clamped once to `[-1, 1]`). Empty when there are no tracks. */
+    /** Render and mix all tracks to one PCM array (soft-limited once). Empty when there are no tracks. */
     fun render(): FloatArray {
         val player = Player(this)
         return FloatArray(player.totalSamples.toInt()).also { player.read(it) }

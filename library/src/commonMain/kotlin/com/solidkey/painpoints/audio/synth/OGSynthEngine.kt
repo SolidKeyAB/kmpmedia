@@ -113,7 +113,7 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
 
     /**
      * Fill `out[0 until length]` with the next block of the mix (audio thread only). Voices that run
-     * out are dropped. The sum is clamped once to `[-1, 1]`.
+     * out are dropped. The sum is soft-limited once ([ogSoftClip]).
      */
     fun render(out: FloatArray, length: Int = out.size) {
         out.fill(0f, 0, length)
@@ -126,7 +126,7 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
                 (finished ?: mutableListOf<OGSynthVoice>().also { finished = it }).add(voice)
             }
         }
-        for (i in 0 until length) out[i] = out[i].coerceIn(-1f, 1f)
+        for (i in 0 until length) out[i] = ogSoftClip(out[i])
         finished?.let { done ->
             while (true) {
                 val now = voices.load()
