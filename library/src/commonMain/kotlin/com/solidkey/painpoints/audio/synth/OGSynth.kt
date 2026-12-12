@@ -20,8 +20,8 @@ import kotlin.math.sqrt
  * the start, or [noteOff] to begin the release phase now (the way to end an infinite spec cleanly).
  * For one-shot rendering prefer [render], which is stateless (creates its own engine).
  *
- * Oscillators are naive (not band-limited): SQUARE and SAW alias at high pitches, which is part of
- * their retro character. NOISE is white noise through a one-pole low-pass whose cutoff is the
+ * SQUARE and SAW are band-limited with PolyBLEP (the hard edges are smoothed over one sample), so
+ * they stay clean at high pitches and through sweeps instead of aliasing into harsh fizz. NOISE is white noise through a one-pole low-pass whose cutoff is the
  * current frequency, so `frequency` / `frequencyEnd` shape its colour (60 Hz = rumble, 5 kHz = hiss).
  */
 class OGSynth(val spec: OGSynthSpec) : OGAudioSource, OGReleasable {
@@ -108,12 +108,25 @@ class OGSynth(val spec: OGSynthSpec) : OGAudioSource, OGReleasable {
         val freq = currentFrequency(sample).toDouble()
         // Phase accumulator (wrapped) — continuous through pitch sweeps, no clicks, no precision drift.
         phase = (phase + TWO_PI * freq / sampleRate) % TWO_PI
+        val t = phase / TWO_PI                       // 0..1 position in the cycle
+        val dt = (freq / sampleRate).coerceIn(0.0, 0.5)
         return when (spec.waveform) {
             OGWaveform.SINE   -> sin(phase).toFloat()
-            OGWaveform.SQUARE -> if (phase < PI) 1f else -1f
-            OGWaveform.SAW    -> (phase / PI - 1.0).toFloat()
+            OGWaveform.SQUARE -> ((if (t < 0.5) 1.0 else -1.0) + polyBlep(t, dt) - polyBlep((t + 0.5) % 1.0, dt)).toFloat()
+            OGWaveform.SAW    -> (2.0 * t - 1.0 - polyBlep(t, dt)).toFloat()
             OGWaveform.NOISE  -> filteredNoise(sample, freq)
         }
+    }
+
+    /**
+     * PolyBLEP residual (Välimäki & Huovilainen 2007): a 2-sample polynomial correction applied at each
+     * discontinuity of a naive waveform, which removes most of the aliasing a hard edge would cause.
+     */
+    private fun polyBlep(t: Double, dt: Double): Double = when {
+        dt <= 0.0 -> 0.0
+        t < dt -> { val x = t / dt; x + x - x * x - 1.0 }
+        t > 1.0 - dt -> { val x = (t - 1.0) / dt; x * x + x + x + 1.0 }
+        else -> 0.0
     }
 
     /**
