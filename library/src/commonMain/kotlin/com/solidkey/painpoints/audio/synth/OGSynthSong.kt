@@ -51,7 +51,10 @@ data class OGSynthSong(
     /** Render and mix all tracks to one PCM array (soft-limited once). Empty when there are no tracks. */
     fun render(): FloatArray {
         val player = Player(this)
-        return FloatArray(player.totalSamples.toInt()).also { player.read(it) }
+        return FloatArray(player.totalSamples.toInt()).also { mix ->
+            player.read(mix)
+            for (i in mix.indices) mix[i] = ogSoftClip(mix[i])
+        }
     }
 
     /**

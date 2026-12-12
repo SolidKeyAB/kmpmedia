@@ -3,6 +3,7 @@
 package com.solidkey.painpoints.audio.synth
 
 import com.solidkey.painpoints.audio.reactive.OGAudioSource
+import kotlin.math.abs
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.Volatile
@@ -28,6 +29,9 @@ class OGSynthVoice internal constructor(
     internal val source: OGAudioSource,
     volume: Float = 1f,
     pan: Float = 0f,
+    /** The mix bus this voice plays on. */
+    val bus: OGSynthBus = OGSynthBus.SFX,
+    reverb: Float = 0f,
 ) {
 
     private val state = AtomicInt(PLAYING)
@@ -44,6 +48,11 @@ class OGSynthVoice internal constructor(
     @Volatile
     var pan: Float = pan.coerceIn(-1f, 1f)
         set(value) { field = value.coerceIn(-1f, 1f) }
+
+    /** How much of this voice is sent to the player's shared reverb, `0..1` (`0` = dry). */
+    @Volatile
+    var reverb: Float = reverb.coerceIn(0f, 1f)
+        set(value) { field = value.coerceIn(0f, 1f) }
 
     /** `true` until the sound has run out or been stopped. */
     val isPlaying: Boolean get() = state.load() != FINISHED
@@ -65,13 +74,14 @@ class OGSynthVoice internal constructor(
     private var fadeRemaining = -1   // < 0 = not fading
     private var gainL = leftGain(this.volume, this.pan)
     private var gainR = rightGain(this.volume, this.pan)
+    private var sendGain = this.volume * this.reverb
 
     /**
      * Add this voice's next `scratch.size` frames into the interleaved stereo [mix]
-     * (`2 * scratch.size` floats), ramping the channel gains to the current [volume]/[pan].
-     * Returns `false` once the voice is finished and should be dropped.
+     * (`2 * scratch.size` floats) and its reverb send into mono [send], ramping the gains to the
+     * current [volume]/[pan]/[reverb]. Returns `false` once the voice is finished and should be dropped.
      */
-    internal fun mixInto(mix: FloatArray, scratch: FloatArray): Boolean {
+    internal fun mixInto(mix: FloatArray, send: FloatArray, scratch: FloatArray): Boolean {
         when (state.load()) {
             FINISHED -> return false
             RELEASE_REQUESTED -> if (!releaseApplied) { (source as OGReleasable).noteOff(); releaseApplied = true }
@@ -86,8 +96,11 @@ class OGSynthVoice internal constructor(
         val targetR = rightGain(v, p)
         val stepL = (targetL - gainL) / frames
         val stepR = (targetR - gainR) / frames
+        val targetSend = v * reverb
+        val stepSend = (targetSend - sendGain) / frames
         var gl = gainL
         var gr = gainR
+        var gs = sendGain
         for (i in 0 until n) {
             var s = scratch[i]
             if (fadeRemaining >= 0) {
@@ -96,11 +109,14 @@ class OGSynthVoice internal constructor(
             }
             gl += stepL
             gr += stepR
+            gs += stepSend
             mix[2 * i] += s * gl
             mix[2 * i + 1] += s * gr
+            if (gs != 0f) send[i] += s * gs
         }
         gainL = targetL
         gainR = targetR
+        sendGain = targetSend
         val done = n < frames || fadeRemaining == 0
         if (done) state.store(FINISHED)
         return !done
@@ -126,6 +142,11 @@ class OGSynthVoice internal constructor(
  * block by block as it plays — nothing is pre-rendered, so infinite sounds work and
  * [OGSynthPlayer.play] returns at once.
  *
+ * Signal flow per block: voices → their [OGSynthBus] (SFX or MUSIC) + a shared reverb send;
+ * `SFX·sfxVolume + MUSIC·musicVolume·duck + reverb` → `masterVolume` → one look-ahead
+ * [OGSynthLimiter] (the only limiting stage, so a dense moment is turned down, not distorted).
+ * The MUSIC bus is ducked under loud SFX by [ducking]. Volume changes ramp over one block.
+ *
  * The audio thread allocates nothing: voices are synthesized in fixed [BLOCK_FRAMES] blocks into
  * preallocated buffers (a carry buffer serves whatever block size the platform asks for), and
  * finished voices are pruned on the caller's thread in [start] / [stopAll].
@@ -136,21 +157,57 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
 
     private val voices = AtomicReference<List<OGSynthVoice>>(emptyList())
     private val scratch = FloatArray(BLOCK_FRAMES)
+    private val sfx = FloatArray(BLOCK_FRAMES * 2)
+    private val music = FloatArray(BLOCK_FRAMES * 2)
+    private val send = FloatArray(BLOCK_FRAMES)
     private val block = FloatArray(BLOCK_FRAMES * 2)
     private var blockPos = BLOCK_FRAMES   // frames of [block] already handed out
+    private val reverbUnit = OGSynthReverb(sampleRate)
+    private val limiter = OGSynthLimiter(sampleRate)
+    private var reverbTail = 0L          // samples of reverb tail left to run after the last send
+    private val reverbTailSamples = 6L * sampleRate
+
+    /** Overall output gain `0..2`. */
+    @Volatile var masterVolume: Float = 1f
+    /** SFX bus gain `0..2`. */
+    @Volatile var sfxVolume: Float = 1f
+    /** MUSIC bus gain `0..2`. */
+    @Volatile var musicVolume: Float = 1f
+    /** How far loud SFX push the MUSIC bus down, `0` (off) .. `1` (to silence). */
+    @Volatile var ducking: Float = 0f
+    /** Shared reverb room size `0..1` (tail length). */
+    @Volatile var reverbSize: Float = 0.6f
+    /** Shared reverb high-frequency damping `0..1`. */
+    @Volatile var reverbDamping: Float = 0.4f
+
+    private var gMaster = 1f
+    private var gSfx = 1f
+    private var gMusic = 1f
+    private var sfxEnv = 0f
+    private val envRelease = kotlin.math.exp(-BLOCK_FRAMES / (0.25f * sampleRate))
+
+    /** Samples the master limiter delays the output by (its look-ahead). */
+    val latencyFrames: Int get() = limiter.lookahead - 1
 
     /** Number of voices currently sounding (including ones fading out). */
     val activeVoices: Int get() = voices.load().count { it.isPlaying }
 
     /**
-     * Add [source] (generated at [sourceRate] Hz) as a new voice at [volume] and [pan] and return its
-     * handle. Also prunes voices that have finished.
+     * Add [source] (generated at [sourceRate] Hz) as a new voice on [bus] at [volume], [pan] and
+     * [reverb] send, and return its handle. Also prunes voices that have finished.
      */
-    fun start(source: OGAudioSource, sourceRate: Int, volume: Float = 1f, pan: Float = 0f): OGSynthVoice {
+    fun start(
+        source: OGAudioSource,
+        sourceRate: Int,
+        volume: Float = 1f,
+        pan: Float = 0f,
+        bus: OGSynthBus = OGSynthBus.SFX,
+        reverb: Float = 0f,
+    ): OGSynthVoice {
         require(sourceRate == sampleRate) {
             "sound is at $sourceRate Hz but this player runs at $sampleRate Hz — author it at $sampleRate Hz"
         }
-        val voice = OGSynthVoice(source, volume, pan)
+        val voice = OGSynthVoice(source, volume, pan, bus, reverb)
         while (true) {
             val current = voices.load()
             val playing = current.filter { it.isPlaying }
@@ -167,7 +224,7 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
 
     /**
      * Fill `out[0 until 2 * frames]` with the next [frames] of the mix as **interleaved stereo**
-     * (`L, R, L, R, …`), audio thread only. Each channel is soft-limited once ([ogSoftClip]).
+     * (`L, R, L, R, …`), audio thread only.
      */
     fun render(out: FloatArray, frames: Int = out.size / 2) {
         var f = 0
@@ -181,9 +238,46 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
     }
 
     private fun renderBlock() {
+        sfx.fill(0f); music.fill(0f); send.fill(0f)
+        for (voice in voices.load()) {
+            voice.mixInto(if (voice.bus == OGSynthBus.MUSIC) music else sfx, send, scratch)
+        }
+
+        // Duck: a peak follower on the SFX bus (instant attack, ~250 ms release) pulls MUSIC down.
+        var peak = 0f
+        for (x in sfx) { val a = abs(x); if (a > peak) peak = a }
+        sfxEnv = if (peak > sfxEnv) peak else sfxEnv * envRelease
+        val duck = 1f - ducking.coerceIn(0f, 1f) * (sfxEnv / DUCK_FULL_AT).coerceAtMost(1f)
+
+        val tMaster = masterVolume.coerceIn(0f, 2f)
+        val tSfx = sfxVolume.coerceIn(0f, 2f)
+        val tMusic = musicVolume.coerceIn(0f, 2f) * duck
+        val n = BLOCK_FRAMES.toFloat()
+        val dMaster = (tMaster - gMaster) / n
+        val dSfx = (tSfx - gSfx) / n
+        val dMusic = (tMusic - gMusic) / n
+
+        var sendEnergy = false
+        for (x in send) if (x != 0f) { sendEnergy = true; break }
+        if (sendEnergy) reverbTail = reverbTailSamples
         block.fill(0f)
-        for (voice in voices.load()) voice.mixInto(block, scratch)
-        for (i in block.indices) block[i] = ogSoftClip(block[i])
+        if (reverbTail > 0) {
+            // Pre-bus send: the reverb follows the master volume but not the per-bus faders.
+            reverbUnit.size = reverbSize
+            reverbUnit.damping = reverbDamping
+            reverbUnit.process(send, block, BLOCK_FRAMES)
+            reverbTail -= BLOCK_FRAMES
+        }
+
+        for (i in 0 until BLOCK_FRAMES) {
+            gMaster += dMaster; gSfx += dSfx; gMusic += dMusic
+            val l = 2 * i
+            val r = l + 1
+            block[l] = (block[l] + sfx[l] * gSfx + music[l] * gMusic) * gMaster
+            block[r] = (block[r] + sfx[r] * gSfx + music[r] * gMusic) * gMaster
+        }
+        gMaster = tMaster; gSfx = tSfx; gMusic = tMusic
+        limiter.process(block, BLOCK_FRAMES)
     }
 
     private fun prune() {
@@ -201,5 +295,7 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
     companion object {
         /** Frames synthesized per internal block (≈ 5.8 ms at 44.1 kHz). */
         const val BLOCK_FRAMES = 256
+        /** SFX peak level at which [ducking] takes full effect. */
+        private const val DUCK_FULL_AT = 0.5f
     }
 }

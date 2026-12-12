@@ -13,9 +13,14 @@ import kotlin.random.Random
  * coin does not cut the first), the DSP runs block by block on the platform audio thread (never on
  * the caller's), and infinite sounds (`durationMs = 0`) play until you [OGSynthVoice.release] them.
  *
- * Each play takes a `volume` and a stereo `pan` (both adjustable later on the voice), and specs and
- * scenes also a `pitch` ratio plus random `pitchVariation` (± semitones) / `volumeVariation`
- * (`0..1`) so a repeated sound (a tile click, a footstep) never plays twice exactly alike.
+ * Each play takes a `volume`, a stereo `pan` and a `reverb` send (all adjustable later on the voice)
+ * and a [OGSynthBus]; specs and scenes also a `pitch` ratio plus random `pitchVariation`
+ * (± semitones) / `volumeVariation` (`0..1`) so a repeated sound (a tile click, a footstep) never
+ * plays twice exactly alike. Songs go to the MUSIC bus by default, everything else to SFX.
+ *
+ * Mix controls: [masterVolume], [sfxVolume], [musicVolume], [ducking] (loud SFX push the music
+ * down), and the shared reverb's [reverbSize] / [reverbDamping]. The master runs through one
+ * look-ahead limiter, so stacking many loud sounds turns them down instead of distorting them.
  *
  * Specs, scenes and songs are procedural, so the player re-targets them to its own [sampleRate]
  * (the device's native output rate by default — the rate the platform's fast path runs at). A raw
@@ -54,9 +59,27 @@ class OGSynthPlayer(val sampleRate: Int = ogDefaultOutputSampleRate()) {
     /** Number of voices currently sounding. */
     val activeVoices: Int get() = engine.activeVoices
 
+    /** Overall output gain `0..2` (ramped, no click). */
+    var masterVolume: Float by engine::masterVolume
+    /** SFX bus gain `0..2`. */
+    var sfxVolume: Float by engine::sfxVolume
+    /** MUSIC bus gain `0..2`. */
+    var musicVolume: Float by engine::musicVolume
+    /** How far loud SFX duck the MUSIC bus: `0` = off (default) .. `1` = down to silence. `0.5` is a good start. */
+    var ducking: Float by engine::ducking
+    /** Shared reverb room size `0..1` (longer tail as it grows). */
+    var reverbSize: Float by engine::reverbSize
+    /** Shared reverb damping `0..1` (higher = darker, softer tail). */
+    var reverbDamping: Float by engine::reverbDamping
+
     /** Play any [source] generated at [sampleRate]. Finite sources end on their own. */
-    fun play(source: OGAudioSource, volume: Float = 1f, pan: Float = 0f): OGSynthVoice =
-        playAt(source, sampleRate, volume, pan)
+    fun play(
+        source: OGAudioSource,
+        volume: Float = 1f,
+        pan: Float = 0f,
+        reverb: Float = 0f,
+        bus: OGSynthBus = OGSynthBus.SFX,
+    ): OGSynthVoice = playAt(source, volume, pan, reverb, bus)
 
     /**
      * Play one [spec] at [pitch] × its frequencies (± a random [pitchVariation] in semitones) and
@@ -70,9 +93,12 @@ class OGSynthPlayer(val sampleRate: Int = ogDefaultOutputSampleRate()) {
         pitch: Float = 1f,
         pitchVariation: Float = 0f,
         volumeVariation: Float = 0f,
+        reverb: Float = 0f,
+        bus: OGSynthBus = OGSynthBus.SFX,
     ): OGSynthVoice {
         val ratio = ogVariedPitch(pitch, pitchVariation)
-        return playAt(OGSynth(spec.atSampleRate(sampleRate).pitched(ratio)), sampleRate, ogVariedVolume(volume, volumeVariation), pan)
+        val source = OGSynth(spec.atSampleRate(sampleRate).pitched(ratio))
+        return playAt(source, ogVariedVolume(volume, volumeVariation), pan, reverb, bus)
     }
 
     /** Play every layer of [scene] together (same pitch/variation knobs as [play]); looping layers run until released. */
@@ -83,15 +109,22 @@ class OGSynthPlayer(val sampleRate: Int = ogDefaultOutputSampleRate()) {
         pitch: Float = 1f,
         pitchVariation: Float = 0f,
         volumeVariation: Float = 0f,
+        reverb: Float = 0f,
+        bus: OGSynthBus = OGSynthBus.SFX,
     ): OGSynthVoice {
         val ratio = ogVariedPitch(pitch, pitchVariation)
         val retuned = scene.copy(layers = scene.layers.map { it.atSampleRate(sampleRate).pitched(ratio) })
-        return playAt(OGSynthScene.Player(retuned), sampleRate, ogVariedVolume(volume, volumeVariation), pan)
+        return playAt(OGSynthScene.Player(retuned), ogVariedVolume(volume, volumeVariation), pan, reverb, bus)
     }
 
-    /** Play [song]; [OGSynthVoice.release] lets the current notes ring out and stops the rest. */
-    fun playSong(song: OGSynthSong, volume: Float = 1f, pan: Float = 0f): OGSynthVoice =
-        playAt(OGSynthSong.Player(song.atSampleRate(sampleRate)), sampleRate, volume, pan)
+    /** Play [song] (MUSIC bus by default); [OGSynthVoice.release] lets the current notes ring out and stops the rest. */
+    fun playSong(
+        song: OGSynthSong,
+        volume: Float = 1f,
+        pan: Float = 0f,
+        reverb: Float = 0f,
+        bus: OGSynthBus = OGSynthBus.MUSIC,
+    ): OGSynthVoice = playAt(OGSynthSong.Player(song.atSampleRate(sampleRate)), volume, pan, reverb, bus)
 
     /** Stop every sound (short de-click fade). */
     fun stop() = engine.stopAll()
@@ -102,8 +135,8 @@ class OGSynthPlayer(val sampleRate: Int = ogDefaultOutputSampleRate()) {
         engine.clear()
     }
 
-    private fun playAt(source: OGAudioSource, rate: Int, volume: Float, pan: Float): OGSynthVoice {
-        val voice = engine.start(source, rate, volume, pan)   // validates the rate on every platform
+    private fun playAt(source: OGAudioSource, volume: Float, pan: Float, reverb: Float, bus: OGSynthBus): OGSynthVoice {
+        val voice = engine.start(source, sampleRate, volume, pan, bus, reverb)
         // Without a running output nothing would ever consume the voice, so end it rather than
         // leave a handle that claims to be playing.
         if (!output.wake()) engine.clear()
