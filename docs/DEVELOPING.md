@@ -1,0 +1,14 @@
+# Developing the library
+
+Gradle only builds the tasks you name, so ask for one target instead of running `./gradlew build`.
+`build` compiles every target, links 4 iOS frameworks and runs every test suite.
+
+| What | Command |
+|------|---------|
+| Android compile only (fastest) | `./gradlew :library:compileDebugKotlinAndroid` |
+| Android JVM unit tests | `./gradlew :library:testDebugUnitTest` |
+| One test class | `./gradlew :library:testDebugUnitTest --tests "*OGSynthTest"` |
+| iOS simulator tests (macOS) | `./gradlew :library:iosSimulatorArm64Test` |
+| Web (wasm) compile | `./gradlew :library:compileKotlinWasmJs` |
+
+CI (`.github/workflows/build.yml`) runs two jobs in parallel. `android` runs on Ubuntu and returns the quick result. `apple-web` runs on macOS and covers iOS and wasm. A PR needs both to pass.

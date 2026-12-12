@@ -5,10 +5,40 @@ on:
     branches: [ main ]
   pull_request:
 
+# A new push to the same PR/branch cancels the run still in progress.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+# Two parallel jobs, same coverage as the old single `build` + `allTests` run (tests now run once):
+#   android   — Ubuntu (fast, no macOS queue): AARs, JVM unit tests (debug+release), lint.
+#   apple-web — macOS (Xcode needed): iOS frameworks, iOS-simulator tests, wasm compile + browser tests.
+# Local equivalents are in docs/DEVELOPING.md.
 jobs:
-  build:
-    # macOS is required: the iOS targets (iosArm64 / iosSimulatorArm64) are always
-    # configured, and their compile/link tasks need Xcode.
+  android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 🧾 Checkout code
+        uses: actions/checkout@v4
+
+      - name: ☕ Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: 🛠 Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 🤖 Android build, unit tests, lint
+        run: >
+          ./gradlew
+          :library:assembleDebug :library:assembleRelease
+          :library:testDebugUnitTest :library:testReleaseUnitTest
+          :library:lintDebug
+
+  apple-web:
     runs-on: macos-latest
 
     steps:
@@ -24,8 +54,10 @@ jobs:
       - name: 🛠 Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: 🔨 Build Multiplatform Library
-        run: ./gradlew build
-
-      - name: ✅ Run Tests
-        run: ./gradlew allTests
+      - name: 🍎🌐 iOS frameworks + iOS-sim tests, wasm + browser tests
+        run: >
+          ./gradlew
+          :library:linkDebugFrameworkIosArm64 :library:linkReleaseFrameworkIosArm64
+          :library:linkDebugFrameworkIosSimulatorArm64 :library:linkReleaseFrameworkIosSimulatorArm64
+          :library:iosSimulatorArm64Test
+          :library:wasmJsJar :library:wasmJsBrowserTest
