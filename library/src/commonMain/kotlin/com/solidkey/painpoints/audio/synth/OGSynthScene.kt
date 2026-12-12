@@ -17,7 +17,9 @@ import kotlinx.serialization.Serializable
  * val bands = rememberOGAudioReactive(source = source)
  * ```
  *
- * Layers are mixed by summing their outputs, then clamping the sum once to [-1, 1]. All layers must
+ * Layers are mixed by summing their outputs, then soft-limiting the sum once (smooth above ±0.8,
+ * never past ±1). Each layer starts after its [OGSynthSpec.delayMs], and NOISE layers get independent
+ * noise (the layer index salts [OGSynthSpec.noiseSeed]). All layers must
  * share one [OGSynthSpec.sampleRate] ([Player] rejects a mix). Amplitude of each layer's
  * [OGSynthSpec] acts as its per-layer volume; keep individual amplitudes below 1/N for N loud
  * layers to avoid clipping.
@@ -32,8 +34,9 @@ data class OGSynthScene(
     /** Sample rate shared by every layer (`44100` for an empty scene). */
     val sampleRate: Int get() = layers.firstOrNull()?.sampleRate ?: 44100
 
-    /** Length in ms of the longest finite layer, or `null` when every layer is infinite (or none exist). */
-    val finiteDurationMs: Float? get() = layers.filter { it.durationMs > 0f }.maxOfOrNull { it.durationMs }
+    /** End in ms (delay + duration) of the latest finite layer, or `null` when every layer is infinite (or none exist). */
+    val finiteDurationMs: Float? get() =
+        layers.filter { it.durationMs > 0f }.maxOfOrNull { it.delayMs.coerceAtLeast(0f) + it.durationMs }
 
     /** Throws [IllegalArgumentException] if the layers do not share one sample rate. */
     fun requireValid() {
@@ -43,7 +46,7 @@ data class OGSynthScene(
     }
 
     /**
-     * Render a one-shot of the scene, [finiteDurationMs] long, clamped once to `[-1, 1]`. Infinite
+     * Render a one-shot of the scene, [finiteDurationMs] long, soft-limited once. Infinite
      * (looping) layers are released so they fade out exactly at the end instead of being cut.
      * Empty when every layer is infinite — stream those through [Player] and call [Player.noteOff].
      */
@@ -53,9 +56,9 @@ data class OGSynthScene(
         val total = (durationMs * sampleRate / 1000f).toInt()
         val mix = FloatArray(total)
         val layerBuf = FloatArray(total)
-        for (layer in layers) {
+        layers.forEachIndexed { index, layer ->
             layerBuf.fill(0f)
-            val engine = OGSynth(layer)
+            val engine = OGSynth(layer, seedSalt = index)
             if (layer.durationMs > 0f) {
                 engine.read(layerBuf)
             } else {
@@ -66,7 +69,7 @@ data class OGSynthScene(
             }
             for (i in 0 until total) mix[i] += layerBuf[i]
         }
-        for (i in mix.indices) mix[i] = mix[i].coerceIn(-1f, 1f)
+        for (i in mix.indices) mix[i] = ogSoftClip(mix[i])
         return mix
     }
 
@@ -78,7 +81,7 @@ data class OGSynthScene(
 
         init { scene.requireValid() }
 
-        private val engines: List<OGSynth> = scene.layers.map { OGSynth(it) }
+        private val engines: List<OGSynth> = scene.layers.mapIndexed { index, layer -> OGSynth(layer, seedSalt = index) }
         private val mixer = OGSynthMixer(engines)
 
         /** `true` once every finite layer has exhausted its samples (never true while an infinite layer runs). */

@@ -1,10 +1,26 @@
 package com.solidkey.painpoints.audio.synth
 
 import com.solidkey.painpoints.audio.reactive.OGAudioSource
+import kotlin.math.abs
+import kotlin.math.sign
+import kotlin.math.tanh
+
+private const val KNEE = 0.8f
 
 /**
- * Streams the sum of several same-rate [OGAudioSource]s, clamping the summed sample once to
- * `[-1, 1]` (so the result does not depend on source order). Returns the longest chunk any source
+ * Soft limiter used at every mix point: identity below ±0.8, then a tanh knee that approaches ±1
+ * smoothly instead of chopping the waveform (hard clipping is what makes stacked sounds crackle).
+ * Slope is continuous at the knee, so quiet sounds are bit-identical and loud ones stay clean.
+ */
+internal fun ogSoftClip(x: Float): Float {
+    val a = abs(x)
+    if (a <= KNEE) return x
+    return sign(x) * (KNEE + (1f - KNEE) * tanh((a - KNEE) / (1f - KNEE)))
+}
+
+/**
+ * Streams the sum of several same-rate [OGAudioSource]s, soft-limiting the summed sample once with
+ * [ogSoftClip] (so the result does not depend on source order). Returns the longest chunk any source
  * produced; `0` once every source is exhausted. Shared by [OGSynthScene.Player] and [OGSynthSong.Player].
  */
 internal class OGSynthMixer(private val sources: List<OGAudioSource>) {
@@ -22,7 +38,7 @@ internal class OGSynthMixer(private val sources: List<OGAudioSource>) {
             for (i in 0 until n) out[i] += temp[i]
             if (n > maxWritten) maxWritten = n
         }
-        for (i in 0 until maxWritten) out[i] = out[i].coerceIn(-1f, 1f)
+        for (i in 0 until maxWritten) out[i] = ogSoftClip(out[i])
         return maxWritten
     }
 }

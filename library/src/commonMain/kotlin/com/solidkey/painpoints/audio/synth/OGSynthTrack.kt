@@ -14,6 +14,11 @@ import kotlin.math.roundToLong
  * Note boundaries are placed on the sample grid from the *cumulative* time, so tracks with the same
  * total length end on the same sample regardless of how their notes divide it.
  *
+ * Set [instrument] to give every note the full [OGSynthSpec] sound design (filter, FM, drive, curves,
+ * sweeps…): each note plays a copy of it at the note's pitch and length. The instrument's own pitch
+ * sweep is transposed with the note (frequencyEnd keeps its ratio to frequency). When [instrument] is
+ * set, the track's own waveform / envelope fields are ignored.
+ *
  * Compose multiple tracks into an [OGSynthSong] to get harmony, bass lines, and percussion together.
  */
 @Serializable
@@ -27,6 +32,7 @@ data class OGSynthTrack(
     val releaseMs: Float = 80f,
     val notes: List<OGSynthNote> = emptyList(),
     val sampleRate: Int = 44100,
+    val instrument: OGSynthSpec? = null,
 ) {
 
     /** Total duration in ms at [bpm] (sum of all note lengths). [bpm] only matters for notes using beats. */
@@ -95,19 +101,33 @@ data class OGSynthTrack(
             val start = if (i == 0) 0L else ends[i - 1]
             val lengthMs = (ends[i] - start) * 1000f / track.sampleRate
             if (lengthMs <= 0f) return null
-            return OGSynth(
+            val velocity = track.notes[i].velocity.coerceIn(0f, 1f)
+            val instrument = track.instrument
+            val spec = if (instrument != null) {
+                instrument.copy(
+                    frequency = frequency,
+                    frequencyEnd = if (instrument.frequencyEnd > 0f && instrument.frequency > 0f) {
+                        instrument.frequencyEnd * frequency / instrument.frequency
+                    } else instrument.frequencyEnd,
+                    amplitude = instrument.amplitude * velocity,
+                    durationMs = lengthMs,
+                    delayMs = 0f,
+                    sampleRate = track.sampleRate,
+                )
+            } else {
                 OGSynthSpec(
                     waveform = track.waveform,
                     frequency = frequency,
-                    amplitude = track.amplitude * track.notes[i].velocity.coerceIn(0f, 1f),
+                    amplitude = track.amplitude * velocity,
                     attackMs = track.attackMs,
                     decayMs = track.decayMs,
                     sustain = track.sustain,
                     releaseMs = track.releaseMs,
                     durationMs = lengthMs,
                     sampleRate = track.sampleRate,
-                ),
-            )
+                )
+            }
+            return OGSynth(spec)
         }
     }
 }

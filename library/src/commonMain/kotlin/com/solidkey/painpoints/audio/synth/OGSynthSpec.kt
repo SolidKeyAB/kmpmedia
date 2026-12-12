@@ -14,8 +14,8 @@ import kotlinx.serialization.Serializable
  *  - **release** — ramp from the current level → 0 over the final [releaseMs] of [durationMs]
  *    (shortened if the sound is too short to fit it; triggered early by [OGSynth.noteOff]).
  *
- * **Pitch sweep**: set [frequencyEnd] > 0 to sweep the oscillator frequency linearly from
- * [frequency] → [frequencyEnd] over the full duration. Useful for thunder rolls (sweep down),
+ * **Pitch sweep**: set [frequencyEnd] > 0 to sweep the oscillator frequency from
+ * [frequency] → [frequencyEnd] over the full duration (or [sweepMs]), linearly or with [sweepCurve]. Useful for thunder rolls (sweep down),
  * power-ups (sweep up), sword swings, and magic effects.
  *
  * **Tremolo / LFO**: set [tremoloRate] > 0 and [tremoloDepth] > 0 to add cyclic amplitude
@@ -39,6 +39,25 @@ import kotlinx.serialization.Serializable
  * @property tremoloRate LFO amplitude-modulation rate in Hz; 0 = off.
  * @property tremoloDepth how deep the tremolo cuts (0 = none, 1 = silences on the trough).
  * @property sampleRate PCM sample rate in Hz (match the downstream consumer's expectation).
+ *
+ * **Optional sound-design fields** — every default reproduces the original sound exactly:
+ * @property delayMs silence before this layer starts (stagger layers in an [OGSynthScene]).
+ * @property sweepCurve shape of the pitch / cutoff sweep; [OGSynthCurve.EXP] moves evenly in octaves.
+ * @property sweepMs length of the sweep in ms, after which the target is held; ≤ 0 = the whole duration.
+ * @property envCurve shape of the decay and release ramps; [OGSynthCurve.EXP] = natural pluck / tail.
+ * @property filter resonant 2-pole filter applied to the oscillator ([OGSynthFilter.NONE] = off). For
+ *   NOISE it replaces the built-in colour filter, so [cutoff] (not [frequency]) sets the colour.
+ * @property cutoff filter cutoff / centre frequency in Hz.
+ * @property cutoffEnd cutoff sweep target in Hz (follows [sweepCurve] / [sweepMs]); ≤ 0 = no sweep.
+ * @property resonance 0..1 — 0 = gentle, 1 = sharp whistling peak at the cutoff.
+ * @property filterLfoRate rate in Hz of a cutoff wobble (howling wind, wah); 0 = off.
+ * @property filterLfoDepth 0..1 — how far the wobble moves the cutoff (1 = ±2 octaves).
+ * @property fmRatio FM modulator frequency as a multiple of the pitch (SINE only); 0 = off. Integer
+ *   ratios (1, 2, 3) sound harmonic; non-integer ones (1.4, 3.5) sound like bells and metal.
+ * @property fmIndex FM brightness (0 = pure sine, 1–5 = rich, > 8 = harsh).
+ * @property fmIndexEnd FM brightness at the end of the sound (a falling index = a ringing bell); < 0 = constant.
+ * @property drive 0..1 soft saturation — adds overtones, so even a sub-bass is heard on phone speakers.
+ * @property noiseSeed picks a different NOISE sequence; layers of one scene are already decorrelated.
  */
 @Serializable
 data class OGSynthSpec(
@@ -55,4 +74,19 @@ data class OGSynthSpec(
     val tremoloRate: Float = 0f,
     val tremoloDepth: Float = 0f,
     val sampleRate: Int = 44100,
+    val delayMs: Float = 0f,
+    val sweepCurve: OGSynthCurve = OGSynthCurve.LINEAR,
+    val sweepMs: Float = -1f,
+    val envCurve: OGSynthCurve = OGSynthCurve.LINEAR,
+    val filter: OGSynthFilter = OGSynthFilter.NONE,
+    val cutoff: Float = 1000f,
+    val cutoffEnd: Float = -1f,
+    val resonance: Float = 0f,
+    val filterLfoRate: Float = 0f,
+    val filterLfoDepth: Float = 0f,
+    val fmRatio: Float = 0f,
+    val fmIndex: Float = 0f,
+    val fmIndexEnd: Float = -1f,
+    val drive: Float = 0f,
+    val noiseSeed: Int = 0,
 )
