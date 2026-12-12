@@ -77,8 +77,22 @@ object OGTimeRamp {
         name = "focus", minSpeed = 0.25f, rampDownSec = 0.4f, holdSec = 1.5f, rampUpSec = 0.6f,
     )
 
+    /**
+     * **Hit-stop** — the fighting-game impact freeze: time stops dead for ~90 ms on contact and snaps
+     * straight back (no easing), so a hit reads as heavy. Trigger it on every solid impact.
+     */
+    val HIT_STOP = OGTimeRampSpec(
+        name = "hit_stop", minSpeed = 0f, rampDownSec = 0f, holdSec = 0.09f, rampUpSec = 0f,
+    )
+
+    /** Heavy hit-stop — a longer ~160 ms freeze with a short ease back, for finishers and big combos. */
+    val HEAVY_HIT = OGTimeRampSpec(
+        name = "heavy_hit", minSpeed = 0f, rampDownSec = 0f, holdSec = 0.16f, rampUpSec = 0.08f,
+    )
+
     /** All built-in presets, keyed by lowercase name. */
-    val presets: Map<String, OGTimeRampSpec> = listOf(BULLET_TIME, QUICK_MO, FREEZE, FOCUS).associateBy { it.name!! }
+    val presets: Map<String, OGTimeRampSpec> =
+        listOf(BULLET_TIME, QUICK_MO, FREEZE, FOCUS, HIT_STOP, HEAVY_HIT).associateBy { it.name!! }
 
     private fun smoothStep(from: Float, to: Float, t: Float): Float {
         val c = t.coerceIn(0f, 1f)
