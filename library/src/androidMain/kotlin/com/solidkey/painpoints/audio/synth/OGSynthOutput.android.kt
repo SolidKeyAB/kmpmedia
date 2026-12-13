@@ -2,11 +2,12 @@ package com.solidkey.painpoints.audio.synth
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
 
 /**
- * Streams the engine through a float `AudioTrack` (MODE_STREAM) from a dedicated thread. The blocking
+ * Streams the engine through a stereo float `AudioTrack` (MODE_STREAM) from a dedicated thread. The blocking
  * `write` paces the loop; when no voice is sounding the track pauses and the thread sleeps until [wake].
  */
 internal actual class OGSynthOutput actual constructor(private val engine: OGSynthEngine) {
@@ -44,7 +45,7 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
     }
 
     private fun loop(track: AudioTrack) {
-        val block = FloatArray(BLOCK_FRAMES)
+        val block = FloatArray(BLOCK_FRAMES * 2)
         try {
             track.play()
             while (true) {
@@ -73,7 +74,7 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
 
     private fun buildTrack(): AudioTrack {
         val minBytes = AudioTrack.getMinBufferSize(
-            engine.sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT,
+            engine.sampleRate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT,
         )
         val builder = AudioTrack.Builder()
             .setAudioAttributes(
@@ -86,10 +87,10 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
                 AudioFormat.Builder()
                     .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
                     .setSampleRate(engine.sampleRate)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                     .build(),
             )
-            .setBufferSizeInBytes(maxOf(minBytes, 2 * BLOCK_FRAMES * Float.SIZE_BYTES))
+            .setBufferSizeInBytes(maxOf(minBytes, 2 * BLOCK_FRAMES * 2 * Float.SIZE_BYTES))
             .setTransferMode(AudioTrack.MODE_STREAM)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
@@ -98,6 +99,13 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
     }
 
     private companion object {
-        const val BLOCK_FRAMES = 512   // ≈ 12 ms at 44.1 kHz
+        const val BLOCK_FRAMES = 512   // ≈ 11 ms at 48 kHz
     }
 }
+
+/**
+ * The device's native output rate (commonly 48 kHz). Rendering at it lets the low-latency path run
+ * without a resampler. Falls back to 44.1 kHz if the platform reports nothing usable.
+ */
+internal actual fun ogDefaultOutputSampleRate(): Int =
+    AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it in 8_000..192_000 } ?: 44_100

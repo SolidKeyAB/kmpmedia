@@ -5,3 +5,5 @@ internal actual class OGSynthOutput actual constructor(engine: OGSynthEngine) {
     actual fun wake(): Boolean = false
     actual fun close() {}
 }
+
+internal actual fun ogDefaultOutputSampleRate(): Int = 44_100

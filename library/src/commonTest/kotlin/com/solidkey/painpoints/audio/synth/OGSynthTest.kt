@@ -810,22 +810,79 @@ class OGSynthTest {
     private fun blip(ms: Float = 50f) = OGSynth(OGSynthSpec(waveform = OGWaveform.SINE, amplitude = 0.5f,
         attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 5f, durationMs = ms))
 
+    /** Render [frames] frames of interleaved stereo. */
+    private fun OGSynthEngine.stereo(frames: Int) = FloatArray(frames * 2).also { render(it, frames) }
+
     private fun OGSynthEngine.pump(samples: Int) {
-        val block = FloatArray(512)
+        val block = FloatArray(512 * 2)
         repeat(samples / 512 + 1) { render(block) }
     }
+
+    private fun FloatArray.channel(c: Int) = FloatArray(size / 2) { this[2 * it + c] }
 
     @Test
     fun engine_plays_voices_concurrently() {
         val engine = OGSynthEngine()
         val a = engine.start(blip(), 44100)
         val b = engine.start(blip(), 44100)
-        val block = FloatArray(512)
-        engine.render(block)
+        val block = engine.stereo(512)
         assertEquals(2, engine.activeVoices)
         assertTrue(a.isPlaying && b.isPlaying, "second sound must not cut the first")
-        val single = FloatArray(512).also { OGSynthEngine().apply { start(blip(), 44100) }.render(it) }
+        val single = OGSynthEngine().apply { start(blip(), 44100) }.stereo(512)
         assertTrue(rms(block) > rms(single) * 1.5f, "two voices should be louder than one")
+    }
+
+    @Test
+    fun centre_pan_plays_the_mono_source_unchanged_in_both_channels() {
+        val out = OGSynthEngine().apply { start(blip(), 44100) }.stereo(1000)
+        val mono = FloatArray(1000).also { blip().read(it) }.map { ogSoftClip(it) }
+        for (i in 0 until 1000) {
+            assertEquals(mono[i], out[2 * i], 1e-6f)
+            assertEquals(mono[i], out[2 * i + 1], 1e-6f)
+        }
+    }
+
+    @Test
+    fun pan_and_volume_shape_the_channels() {
+        val left = OGSynthEngine().apply { start(blip(), 44100, pan = -1f) }.stereo(512)
+        assertTrue(rms(left.channel(0)) > 0.1f)
+        assertEquals(0f, rms(left.channel(1)), 1e-6f)
+        val quiet = OGSynthEngine().apply { start(blip(), 44100, volume = 0.5f) }.stereo(512)
+        val full = OGSynthEngine().apply { start(blip(), 44100) }.stereo(512)
+        assertEquals(rms(full.channel(0)) * 0.5f, rms(quiet.channel(0)), 1e-3f)
+    }
+
+    @Test
+    fun live_pan_change_ramps_without_a_jump() {
+        val engine = OGSynthEngine()
+        val loop = engine.start(OGSynth(OGSynthSpec(amplitude = 0.5f, sustain = 1f, durationMs = 0f)), 44100)
+        engine.pump(4410)
+        loop.pan = 1f
+        val block = engine.stereo(OGSynthEngine.BLOCK_FRAMES)
+        val l = block.channel(0)
+        // Left fades over the block instead of switching off at once.
+        val early = rms(l.copyOfRange(0, 32))
+        val late = rms(l.copyOfRange(l.size - 32, l.size))
+        assertTrue(early > late * 4f, "left channel should ramp down, early=$early late=$late")
+        val after = engine.stereo(OGSynthEngine.BLOCK_FRAMES).channel(0)
+        assertEquals(0f, rms(after), 1e-6f)
+    }
+
+    @Test
+    fun any_platform_block_size_matches_one_big_render() {
+        fun make() = OGSynthEngine().apply { start(blip(200f), 44100) }
+        val whole = make().stereo(3000)
+        val engine = make()
+        val pieces = FloatArray(6000)
+        var f = 0
+        for (n in intArrayOf(1, 471, 512, 37, 1024, 955)) {
+            val buf = FloatArray(n * 2)
+            engine.render(buf, n)
+            buf.copyInto(pieces, 2 * f)
+            f += n
+        }
+        assertEquals(3000, f)
+        assertTrue(whole.contentEquals(pieces), "odd block sizes must give the same stream")
     }
 
     @Test
@@ -844,9 +901,7 @@ class OGSynthTest {
         engine.pump(44100)
         assertTrue(loop.isPlaying)
         loop.release()
-        val block = FloatArray(512)
-        engine.render(block)
-        assertTrue(rms(block) > 0.05f, "release fades rather than cutting")
+        assertTrue(rms(engine.stereo(512)) > 0.05f, "release fades rather than cutting")
         engine.pump(44100 / 10)
         assertFalse(loop.isPlaying)
         assertEquals(0, engine.activeVoices)
@@ -858,11 +913,10 @@ class OGSynthTest {
         val loop = engine.start(OGSynth(OGSynthSpec(amplitude = 0.5f, sustain = 1f, durationMs = 0f)), 44100)
         engine.pump(4410)
         loop.stop()
-        val block = FloatArray(512)
-        engine.render(block)
+        val l = engine.stereo(512).channel(0)
         assertFalse(loop.isPlaying)
-        assertTrue(abs(block[0]) > abs(block[300]) || abs(block[300]) < 1e-6f, "de-click ramp")
-        assertEquals(0f, block[400], "silent after the de-click fade")
+        assertTrue(abs(l[0]) > abs(l[200]) || abs(l[200]) < 1e-6f, "de-click ramp")
+        assertEquals(0f, l[400], "silent after the de-click fade")
     }
 
     @Test
@@ -876,6 +930,15 @@ class OGSynthTest {
     }
 
     @Test
+    fun song_player_reuses_note_engines_identically_after_reset() {
+        val player = OGSynthSong.Player(OGSynths.song("victory_fanfare")!!)
+        val first = FloatArray(player.totalSamples.toInt()).also { player.read(it) }
+        player.reset()
+        val second = FloatArray(player.totalSamples.toInt()).also { player.read(it) }
+        assertTrue(first.contentEquals(second))
+    }
+
+    @Test
     fun engine_steals_oldest_voice_past_the_cap() {
         val engine = OGSynthEngine(maxVoices = 2)
         val loop = { OGSynth(OGSynthSpec(amplitude = 0.1f, durationMs = 0f)) }
@@ -885,6 +948,25 @@ class OGSynthTest {
         engine.pump(1024)
         assertFalse(first.isPlaying, "oldest voice is stolen")
         assertEquals(2, engine.activeVoices)
+    }
+
+    @Test
+    fun pitch_helpers_transpose_and_vary_within_bounds() {
+        val spec = OGSynthSpec(frequency = 440f, frequencyEnd = 220f, cutoff = 1000f)
+        val up = spec.pitched(2f)
+        assertEquals(880f, up.frequency); assertEquals(440f, up.frequencyEnd); assertEquals(2000f, up.cutoff)
+        assertEquals(-1f, spec.copy(frequencyEnd = -1f).pitched(2f).frequencyEnd)
+        assertEquals(spec, spec.pitched(1f))
+        assertEquals(1f, ogVariedPitch(1f, 0f))
+        val rnd = kotlin.random.Random(3)
+        repeat(200) {
+            val p = ogVariedPitch(1f, 1f, rnd)
+            assertTrue(p in 0.9438f..1.0595f, "±1 semitone, was $p")
+            val v = ogVariedVolume(1f, 0.3f, rnd)
+            assertTrue(v in 0.7f..1f, "volume variation, was $v")
+        }
+        assertEquals(48000, spec.atSampleRate(48000).sampleRate)
+        assertEquals(48000, OGSynths.song("victory_fanfare")!!.atSampleRate(48000).sampleRate)
     }
 
     @Test

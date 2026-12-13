@@ -15,7 +15,7 @@ import platform.AVFAudio.AVAudioSourceNode
 import platform.CoreAudioTypes.AudioBufferList
 
 /**
- * Streams the engine through an `AVAudioEngine` whose `AVAudioSourceNode` render callback pulls
+ * Streams the engine through an `AVAudioEngine` whose stereo `AVAudioSourceNode` render callback pulls
  * blocks from [OGSynthEngine.render] on the Core Audio thread. Started on the first [wake]; restarted
  * if the system stopped it (e.g. a route change).
  */
@@ -23,7 +23,9 @@ import platform.CoreAudioTypes.AudioBufferList
 internal actual class OGSynthOutput actual constructor(private val engine: OGSynthEngine) {
 
     private var avEngine: AVAudioEngine? = null
-    private var block = FloatArray(0)
+    // Interleaved stereo scratch, sized for the largest common Core Audio slice so the render
+    // callback never allocates (it only grows if the system ever asks for more).
+    private var block = FloatArray(4096 * 2)
 
     actual fun wake(): Boolean {
         val av = avEngine ?: build().also { avEngine = it }
@@ -38,7 +40,7 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
     }
 
     private fun build(): AVAudioEngine {
-        val format = AVAudioFormat(standardFormatWithSampleRate = engine.sampleRate.toDouble(), channels = 1u)
+        val format = AVAudioFormat(standardFormatWithSampleRate = engine.sampleRate.toDouble(), channels = 2u)
         val node = AVAudioSourceNode(format = format) { isSilence, _, frameCount, outputData ->
             render(isSilence, frameCount.toInt(), outputData)
             0
@@ -50,10 +52,19 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
     }
 
     private fun render(isSilence: CPointer<BooleanVar>?, frames: Int, data: CPointer<AudioBufferList>?) {
-        if (block.size < frames) block = FloatArray(frames)
+        if (block.size < frames * 2) block = FloatArray(frames * 2)
         engine.render(block, frames)
-        val out = data?.pointed?.mBuffers?.get(0)?.mData?.reinterpret<FloatVar>() ?: return
-        for (i in 0 until frames) out[i] = block[i]
+        // The standard format is deinterleaved: buffer 0 = left, buffer 1 = right.
+        val list = data?.pointed ?: return
+        val left = list.mBuffers.get(0).mData?.reinterpret<FloatVar>() ?: return
+        val right = if (list.mNumberBuffers >= 2u) list.mBuffers.get(1).mData?.reinterpret<FloatVar>() else null
+        for (i in 0 until frames) {
+            left[i] = block[2 * i]
+            right?.set(i, block[2 * i + 1])
+        }
         if (engine.activeVoices == 0) isSilence?.pointed?.value = true
     }
 }
+
+/** 44.1 kHz: `AVAudioEngine`'s mixer converts to the hardware rate. */
+internal actual fun ogDefaultOutputSampleRate(): Int = 44_100

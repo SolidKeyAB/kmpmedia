@@ -80,3 +80,8 @@ data class OGSynthSong(
         override fun read(out: FloatArray): Int = mixer.read(out)
     }
 }
+
+/** This song with every track (and its instrument) re-targeted to [rate] Hz. */
+internal fun OGSynthSong.atSampleRate(rate: Int): OGSynthSong =
+    if (tracks.all { it.sampleRate == rate && (it.instrument?.sampleRate ?: rate) == rate }) this
+    else copy(tracks = tracks.map { it.copy(sampleRate = rate, instrument = it.instrument?.atSampleRate(rate)) })
