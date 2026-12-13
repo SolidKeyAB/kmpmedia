@@ -89,7 +89,7 @@ class OGTimeRampTest {
         for (n in listOf("bullet_time", "quick_mo", "freeze", "focus")) assertNotNull(OGTimeRamp.preset(n), "preset $n")
         assertNotNull(OGTimeRamp.preset("BULLET_TIME"))
         assertNotNull(OGTimeRamp.preset("Freeze"))
-        assertEquals(4, OGTimeRamp.presets.size)
+        assertEquals(6, OGTimeRamp.presets.size)
     }
 
     @Test
