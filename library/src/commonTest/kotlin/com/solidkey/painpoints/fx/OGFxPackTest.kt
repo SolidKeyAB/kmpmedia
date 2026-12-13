@@ -101,6 +101,6 @@ class OGFxPackTest {
     @Test
     fun elementalPresets_arePresent() {
         for (n in listOf("petals", "embers", "droplets", "bubbles", "leaves")) assertNotNull(OGParticles.preset(n))
-        assertEquals(13, OGParticles.presets.size) // 6 original + 5 elemental + BLIZZARD + SPARKLES
+        assertEquals(16, OGParticles.presets.size) // 6 original + 5 elemental + BLIZZARD + SPARKLES + 3 light-emitting
     }
 }
