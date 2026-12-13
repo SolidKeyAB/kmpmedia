@@ -24,8 +24,30 @@ jobs:
       - name: 🛠 Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # DIAGNOSTIC (draft PR, not for merge): sample memory/swap every 20s to test the
+      # memory-starvation theory for the wasmJsBrowserTest "exited unexpectedly" crash.
+      - name: 🩺 Start memory sampler
+        run: |
+          /usr/sbin/sysctl hw.memsize hw.ncpu
+          cat > "$RUNNER_TEMP/sample.sh" <<'SH'
+          while true; do
+            echo "== $(date -u +%H:%M:%S) swap: $(/usr/sbin/sysctl -n vm.swapusage)"
+            memory_pressure -Q 2>/dev/null | tail -1
+            ps -Ao rss=,ucomm= | sort -rn | head -6 | awk '{printf "  %6d MB %s\n", $1/1024, $2}'
+            sleep 20
+          done
+          SH
+          nohup bash "$RUNNER_TEMP/sample.sh" > "$RUNNER_TEMP/mem.log" 2>&1 &
+
       - name: 🔨 Build Multiplatform Library
         run: ./gradlew build
 
       - name: ✅ Run Tests
         run: ./gradlew allTests
+
+      - name: 🩺 Memory log + kernel kills
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP/mem.log" || true
+          echo "==== jetsam / kills (last 3h) ===="
+          log show --last 3h --style compact --predicate '(eventMessage CONTAINS[c] "jetsam") OR (eventMessage CONTAINS[c] "memorystatus") OR (eventMessage CONTAINS[c] "killed") ' 2>/dev/null | grep -iE "chrome|node|java|kill|jetsam" | tail -80 || true
