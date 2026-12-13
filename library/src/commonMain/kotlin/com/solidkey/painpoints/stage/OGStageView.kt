@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.solidkey.painpoints.audio.synth.OGSynthPlayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -67,6 +70,9 @@ import kotlinx.coroutines.isActive
  * - **Controlled** ([positionMs] set): shows exactly that instant and ignores the internal clock —
  *   wire a slider straight to it for a scrubber.
  *
+ * While playing, the stage's [OGStage.cues] fire as the clock passes them — a built-in synth sound
+ * and/or a haptic tap — unless [playSound] is `false`. Scrubbing ([positionMs]) never fires cues.
+ *
  * Every layer's **transform** (the keyframe tracks) and every **scene** layer are closed-form
  * t-addressable, so they scrub exactly. A **particle** layer runs its own stateful, seeded simulation
  * and plays live; while controlled it freezes in place (the live preview does not retro-address it to an
@@ -80,8 +86,12 @@ fun OGStageView(
     loop: Boolean = true,
     positionMs: Long? = null,
     onProgress: ((timeMs: Long) -> Unit)? = null,
+    playSound: Boolean = true,
 ) {
     var clockMs by remember(stage) { mutableStateOf(0L) }
+    // Sound/haptic cues: a synth player exists only for a stage that has cues.
+    val synth = if (playSound && stage.cues.isNotEmpty()) OGSynthPlayer.create() else null
+    val haptics = LocalHapticFeedback.current
     // A tap on a PLAY_PAUSE layer toggles this; it ANDs with isPlaying so the host's flag still wins.
     var userPaused by remember(stage) { mutableStateOf(false) }
     // Active tap reactions, keyed by layer id (re-tapping a layer restarts its reaction). Each carries
@@ -90,7 +100,7 @@ fun OGStageView(
     var reactionsLive by remember(stage) { mutableStateOf(false) }
     val controlled = positionMs != null
 
-    LaunchedEffect(stage, isPlaying, loop, controlled, userPaused) {
+    LaunchedEffect(stage, isPlaying, loop, controlled, userPaused, playSound, synth) {
         if (controlled || !isPlaying || userPaused) return@LaunchedEffect
         val duration = stage.durationMs.coerceAtLeast(1L)
         var last = withFrameMillis { it }
@@ -98,6 +108,12 @@ fun OGStageView(
             withFrameMillis { now ->
                 val dt = now - last
                 last = now
+                if (playSound) {
+                    stage.forEachCuePassed(clockMs, dt, loop) { cue ->
+                        cue.sound?.let { synth?.playNamed(it, cue.volume, cue.pan, cue.reverb) }
+                        if (cue.haptic) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                }
                 var t = clockMs + dt
                 if (t >= duration) t = if (loop) t % duration else duration
                 clockMs = t

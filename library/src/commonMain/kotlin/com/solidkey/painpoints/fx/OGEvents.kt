@@ -60,6 +60,7 @@ import com.solidkey.painpoints.particle.OGParticleSpec
 import com.solidkey.painpoints.particle.OGParticleView
 import com.solidkey.painpoints.particle.OGParticles
 import com.solidkey.painpoints.stage.OGStage
+import com.solidkey.painpoints.stage.OGStageCue
 import com.solidkey.painpoints.stage.OGStageLayer
 import com.solidkey.painpoints.stage.OGStages
 import com.solidkey.painpoints.style.OGStyleOp
@@ -251,7 +252,7 @@ object OGEvents {
             durationMs = durationMs,
             fps = fps,
             background = "#020409",
-        )
+        ).copy(cues = listOf(OGStageCue(atMs = 620L, sound = "thunder", reverb = 0.35f, haptic = true)))
     }
 
     /**
@@ -430,7 +431,7 @@ object OGEvents {
             durationMs = durationMs,
             fps = fps,
             background = "#120B08",
-        )
+        ).copy(cues = listOf(OGStageCue(atMs = 100L, sound = "quake", reverb = 0.2f), OGStageCue(atMs = 400L, haptic = true)))
     }
 
     /**
@@ -546,7 +547,7 @@ object OGEvents {
             durationMs = durationMs,
             fps = fps,
             background = "#06101E",
-        )
+        ).copy(cues = listOf(OGStageCue(atMs = 350L, sound = "flood", reverb = 0.25f, haptic = true)))
     }
 
     // ── Drop-in Composable Event Views ────────────────────────────────────────────────────────────

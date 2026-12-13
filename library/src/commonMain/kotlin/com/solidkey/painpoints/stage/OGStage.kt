@@ -304,6 +304,8 @@ data class OGStage(
     /** A solid base coat painted before layer 0 (SVG colour string); `null` leaves it transparent. */
     val background: String? = null,
     val layers: List<OGStageLayer> = emptyList(),
+    /** Sound / haptic cues fired by the live player as its clock passes them ([OGStageCue]). */
+    val cues: List<OGStageCue> = emptyList(),
 ) {
     /** Number of frames a frame-by-frame export would walk: `round(durationMs/1000 * fps)`, at least one. */
     val frameCount: Int
