@@ -29,3 +29,15 @@ jobs:
 
       - name: ✅ Run Tests
         run: ./gradlew allTests
+
+      # Gradle's console only shows a failing browser test as a bare "Error"; the XML/HTML reports
+      # carry the real message and stack.
+      - name: 📄 Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            library/build/test-results/
+            library/build/reports/tests/
+          if-no-files-found: ignore
