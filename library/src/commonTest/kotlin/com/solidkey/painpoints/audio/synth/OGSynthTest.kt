@@ -676,12 +676,11 @@ class OGSynthTest {
     }
 
     @Test
-    fun mixer_clamps_once_so_order_does_not_matter() {
+    fun mixer_sums_plainly_and_leaves_limiting_to_the_master() {
         fun mix(vararg v: Float) = FloatArray(4).also { OGSynthMixer(v.map { Constant(it) }).read(it) }[0]
         assertEquals(0.8f, mix(0.8f, 0.8f, -0.8f), 1e-5f)
         assertEquals(0.8f, mix(-0.8f, 0.8f, 0.8f), 1e-5f)
-        val loud = mix(0.8f, 0.8f)
-        assertTrue(loud > 0.99f && loud < 1f, "1.6 should be soft-limited just under 1, got $loud")
+        assertEquals(1.6f, mix(0.8f, 0.8f), 1e-5f, "no stacked limiting inside a scene/song")
     }
 
     @Test
@@ -790,7 +789,8 @@ class OGSynthTest {
             off += n
         }
         assertEquals(whole.size, off)
-        for (i in whole.indices) assertEquals(whole[i], streamed[i], 1e-6f)
+        // render() soft-limits the finished mix once; the stream is the raw sum.
+        for (i in whole.indices) assertEquals(whole[i], ogSoftClip(streamed[i]), 1e-6f)
     }
 
     @Test
@@ -834,11 +834,14 @@ class OGSynthTest {
 
     @Test
     fun centre_pan_plays_the_mono_source_unchanged_in_both_channels() {
-        val out = OGSynthEngine().apply { start(blip(), 44100) }.stereo(1000)
-        val mono = FloatArray(1000).also { blip().read(it) }.map { ogSoftClip(it) }
+        val engine = OGSynthEngine().apply { start(blip(), 44100) }
+        val lat = engine.latencyFrames
+        val out = engine.stereo(1000 + lat)
+        val mono = FloatArray(1000).also { blip().read(it) }
+        for (i in 0 until lat) assertEquals(0f, out[2 * i], "limiter look-ahead delay is silent")
         for (i in 0 until 1000) {
-            assertEquals(mono[i], out[2 * i], 1e-6f)
-            assertEquals(mono[i], out[2 * i + 1], 1e-6f)
+            assertEquals(mono[i], out[2 * (i + lat)], 1e-6f)
+            assertEquals(mono[i], out[2 * (i + lat) + 1], 1e-6f)
         }
     }
 
@@ -858,14 +861,52 @@ class OGSynthTest {
         val loop = engine.start(OGSynth(OGSynthSpec(amplitude = 0.5f, sustain = 1f, durationMs = 0f)), 44100)
         engine.pump(4410)
         loop.pan = 1f
-        val block = engine.stereo(OGSynthEngine.BLOCK_FRAMES)
-        val l = block.channel(0)
-        // Left fades over the block instead of switching off at once.
-        val early = rms(l.copyOfRange(0, 32))
-        val late = rms(l.copyOfRange(l.size - 32, l.size))
-        assertTrue(early > late * 4f, "left channel should ramp down, early=$early late=$late")
+        val l = engine.stereo(OGSynthEngine.BLOCK_FRAMES * 2).channel(0)
+        // A 440 Hz sine at 0.5 moves < 0.032 per sample; a hard gain switch would jump far more.
+        var maxStep = 0f
+        for (i in 1 until l.size) maxStep = maxOf(maxStep, abs(l[i] - l[i - 1]))
+        assertTrue(maxStep < 0.04f, "left channel should ramp, max step $maxStep")
         val after = engine.stereo(OGSynthEngine.BLOCK_FRAMES).channel(0)
         assertEquals(0f, rms(after), 1e-6f)
+    }
+
+    @Test
+    fun master_limiter_keeps_a_pile_of_loud_voices_under_the_ceiling() {
+        val engine = OGSynthEngine()
+        repeat(12) { engine.start(OGSynth(OGSynthSpec(frequency = 200f + it * 37f, amplitude = 1f, sustain = 1f, durationMs = 0f)), 44100) }
+        val out = engine.stereo(44100 / 2)
+        assertTrue(out.all { abs(it) <= 0.97f + 1e-6f }, "peak ${out.maxOf { abs(it) }}")
+        assertTrue(rms(out) > 0.2f, "limited, not silenced")
+    }
+
+    @Test
+    fun reverb_send_leaves_a_tail_after_the_sound_ends() {
+        fun tail(reverb: Float): Float {
+            val engine = OGSynthEngine()
+            engine.start(blip(50f), 44100, reverb = reverb)
+            engine.stereo(44100 / 10)                     // the blip plays and ends
+            return rms(engine.stereo(44100 / 10))         // the next 100 ms
+        }
+        assertEquals(0f, tail(0f), 1e-7f)
+        assertTrue(tail(1f) > 1e-3f, "wet tail ${tail(1f)}")
+    }
+
+    @Test
+    fun bus_volumes_and_ducking_shape_the_mix() {
+        fun loop(amp: Float) = OGSynth(OGSynthSpec(amplitude = amp, sustain = 1f, durationMs = 0f))
+        fun level(setup: OGSynthEngine.() -> Unit): Float {
+            val engine = OGSynthEngine()
+            engine.setup()
+            engine.stereo(4410)
+            return rms(engine.stereo(4410))
+        }
+        val musicOnly = level { start(loop(0.3f), 44100, bus = OGSynthBus.MUSIC) }
+        assertEquals(0f, level { musicVolume = 0f; start(loop(0.3f), 44100, bus = OGSynthBus.MUSIC) }, 1e-6f)
+        assertEquals(musicOnly, level { sfxVolume = 0f; start(loop(0.3f), 44100, bus = OGSynthBus.MUSIC) }, 1e-4f)
+        // A loud SFX over the music: with ducking the total drops because the music is pushed down.
+        val plain = level { start(loop(0.3f), 44100, bus = OGSynthBus.MUSIC); start(loop(0.5f), 44100) }
+        val ducked = level { ducking = 1f; start(loop(0.3f), 44100, bus = OGSynthBus.MUSIC); start(loop(0.5f), 44100) }
+        assertTrue(ducked < plain * 0.9f, "ducked $ducked vs plain $plain")
     }
 
     @Test
@@ -913,10 +954,11 @@ class OGSynthTest {
         val loop = engine.start(OGSynth(OGSynthSpec(amplitude = 0.5f, sustain = 1f, durationMs = 0f)), 44100)
         engine.pump(4410)
         loop.stop()
-        val l = engine.stereo(512).channel(0)
+        val l = engine.stereo(1024).channel(0)
         assertFalse(loop.isPlaying)
-        assertTrue(abs(l[0]) > abs(l[200]) || abs(l[200]) < 1e-6f, "de-click ramp")
-        assertEquals(0f, l[400], "silent after the de-click fade")
+        val lat = engine.latencyFrames
+        assertTrue(rms(l.copyOfRange(lat, lat + 64)) > rms(l.copyOfRange(lat + 192, lat + 256)), "de-click ramp")
+        assertEquals(0f, rms(l.copyOfRange(lat + 256, l.size)), 1e-7f, "silent after the de-click fade")
     }
 
     @Test
@@ -1136,5 +1178,61 @@ class OGSynthTest {
         val song = OGSynths.decodeSong("""{"bpm":120,"tracks":[{"instrument":{"waveform":"saw","filter":"lowpass"},
             "notes":[{"note":"C3","beats":1}]}]}""")
         assertEquals(OGSynthFilter.LOWPASS, song.tracks[0].instrument?.filter)
+    }
+
+    // ── Music engine: loop, ring-out tails, intensity stems ─────────────────────────────────────
+
+    private fun twoNotes(ringOut: Boolean, intensity: Float = 0f) = OGSynthTrack(
+        amplitude = 0.5f, attackMs = 1f, decayMs = 0f, sustain = 1f, releaseMs = 200f,
+        notes = listOf(OGSynthNote(frequency = 440f, durationMs = 300f), OGSynthNote(frequency = 0f, durationMs = 300f)),
+        ringOut = ringOut, intensity = intensity,
+    )
+
+    @Test
+    fun ringOut_note_keeps_sounding_past_its_boundary() {
+        fun afterBoundary(ringOut: Boolean): Float {
+            val out = OGSynthSong(tracks = listOf(twoNotes(ringOut))).render()
+            val b = 44100 * 300 / 1000
+            return rms(out.copyOfRange(b + 441, b + 4410))   // 10..100 ms into the rest
+        }
+        assertEquals(0f, afterBoundary(false), 1e-6f)
+        assertTrue(afterBoundary(true) > 0.05f, "tail rings into the rest")
+    }
+
+    @Test
+    fun looping_song_keeps_playing_past_its_length_until_released() {
+        val song = OGSynthSong(tracks = listOf(twoNotes(false)), loop = true)
+        val player = OGSynthSong.Player(song)
+        val buf = FloatArray(4410)
+        repeat(30) { player.read(buf) }                      // 3 s = five passes of 600 ms
+        assertFalse(player.isDone)
+        // At 3.0 s we are 0 ms into a pass → the 440 Hz note is sounding again.
+        assertTrue(rms(FloatArray(4410).also { player.read(it) }) > 0.1f, "second+ pass plays the note")
+        player.noteOff()
+        repeat(10) { player.read(buf) }
+        assertTrue(player.isDone)
+    }
+
+    @Test
+    fun intensity_stems_fade_in_and_out() {
+        val song = OGSynthSong(tracks = listOf(twoNotes(false).copy(notes = listOf(OGSynthNote(frequency = 440f, durationMs = 10_000f))).copy(intensity = 0.5f)))
+        val player = OGSynthSong.Player(song)
+        val buf = FloatArray(4410)
+        player.read(buf)
+        assertEquals(0f, rms(buf), 1e-6f, "stem above the current intensity is silent")
+        player.intensity = 0.7f
+        repeat(8) { player.read(buf) }                       // > 0.6 s fade
+        assertTrue(rms(buf) > 0.3f, "stem faded in, ${rms(buf)}")
+        player.intensity = 0f
+        repeat(8) { player.read(buf) }
+        assertEquals(0f, rms(buf), 1e-6f, "stem faded back out")
+    }
+
+    @Test
+    fun ringOut_tail_of_the_last_note_is_rendered_past_the_song_end() {
+        val track = twoNotes(true).copy(notes = listOf(OGSynthNote(frequency = 440f, durationMs = 300f)))
+        val out = OGSynthSong(tracks = listOf(track)).render()
+        assertEquals(44100 * 500 / 1000, out.size, "300 ms note + 200 ms tail")
+        assertTrue(rms(out.copyOfRange(44100 * 320 / 1000, 44100 * 400 / 1000)) > 0.05f)
     }
 }

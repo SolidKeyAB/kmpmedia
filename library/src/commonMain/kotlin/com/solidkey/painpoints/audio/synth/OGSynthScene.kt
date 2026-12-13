@@ -17,8 +17,8 @@ import kotlinx.serialization.Serializable
  * val bands = rememberOGAudioReactive(source = source)
  * ```
  *
- * Layers are mixed by summing their outputs, then soft-limiting the sum once (smooth above ±0.8,
- * never past ±1). Each layer starts after its [OGSynthSpec.delayMs], and NOISE layers get independent
+ * Layers are mixed by summing their outputs. [render] soft-limits the finished mix once (smooth
+ * above ±0.8, never past ±1); played through [OGSynthPlayer], the master limiter does it instead. Each layer starts after its [OGSynthSpec.delayMs], and NOISE layers get independent
  * noise (the layer index salts [OGSynthSpec.noiseSeed]). All layers must
  * share one [OGSynthSpec.sampleRate] ([Player] rejects a mix). Amplitude of each layer's
  * [OGSynthSpec] acts as its per-layer volume; keep individual amplitudes below 1/N for N loud

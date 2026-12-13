@@ -19,6 +19,12 @@ import kotlin.math.roundToLong
  * sweep is transposed with the note (frequencyEnd keeps its ratio to frequency). When [instrument] is
  * set, the track's own waveform / envelope fields are ignored.
  *
+ * Set [ringOut] to let each note's release ring past its boundary, overlapping the next note (bells,
+ * plucks, pads), instead of finishing inside its own length.
+ *
+ * [intensity] makes the track an adaptive **stem**: it fades in while the song player's
+ * [OGSynthSong.Player.intensity] is at or above it and out when it drops below (`0` = always on).
+ *
  * Compose multiple tracks into an [OGSynthSong] to get harmony, bass lines, and percussion together.
  */
 @Serializable
@@ -33,10 +39,21 @@ data class OGSynthTrack(
     val notes: List<OGSynthNote> = emptyList(),
     val sampleRate: Int = 44100,
     val instrument: OGSynthSpec? = null,
+    val ringOut: Boolean = false,
+    val intensity: Float = 0f,
 ) {
 
     /** Total duration in ms at [bpm] (sum of all note lengths). [bpm] only matters for notes using beats. */
     fun totalDurationMs(bpm: Float = 0f): Float = notes.sumOf { it.resolvedDurationMs(bpm).toDouble() }.toFloat()
+
+    /** ends[i] = first sample after note i, from cumulative time (no per-note rounding drift). */
+    internal fun noteEnds(bpm: Float): LongArray {
+        var cumulativeMs = 0.0
+        return LongArray(notes.size) { i ->
+            cumulativeMs += notes[i].resolvedDurationMs(bpm)
+            (cumulativeMs * sampleRate / 1000.0).roundToLong()
+        }
+    }
 
     /** Render all notes in sequence to a single PCM array at [bpm]. Empty when there are no notes. */
     fun render(bpm: Float = 0f): FloatArray {
@@ -45,39 +62,42 @@ data class OGSynthTrack(
     }
 
     /**
-     * Streaming [OGAudioSource] for one track: synthesizes each note only when the playhead reaches it.
+     * Streaming [OGAudioSource] for one track: each note's engine is built up front (on the caller's
+     * thread) and only [OGSynth.reset] when the playhead reaches it, so playing allocates nothing.
+     * With [loopSamples] > 0 the track wraps at that length (shorter tracks are silent until then);
+     * [OGSynthTrack.ringOut] tails keep sounding across note boundaries and the loop point.
      * Throws [IllegalArgumentException] up front if a note name is invalid or beats are used without [bpm].
      */
-    class Player(val track: OGSynthTrack, bpm: Float = 0f) : OGAudioSource, OGReleasable {
+    class Player(val track: OGSynthTrack, bpm: Float = 0f, private val loopSamples: Long = 0L) : OGAudioSource, OGReleasable {
 
         private val frequencies: List<Float> = track.notes.map { it.resolvedFrequency() }
-        /** ends[i] = first sample after note i, from cumulative time (no per-note rounding drift). */
-        private val ends: LongArray = run {
-            var cumulativeMs = 0.0
-            LongArray(track.notes.size) { i ->
-                cumulativeMs += track.notes[i].resolvedDurationMs(bpm)
-                (cumulativeMs * track.sampleRate / 1000.0).roundToLong()
-            }
-        }
+        private val ends: LongArray = track.noteEnds(bpm)
 
-        /** Total length in samples. */
+        /** Total length in samples (one pass, without loop padding). */
         val totalSamples: Long = ends.lastOrNull() ?: 0L
 
-        /**
-         * One engine per note, built up front on the caller's thread (`null` = rest), so starting a
-         * note on the audio thread is a [OGSynth.reset] — no allocation while playing.
-         */
+        /** Where the playhead wraps: the loop length, or the track's own end when not looping. */
+        private val periodSamples: Long = if (loopSamples > 0L) loopSamples else totalSamples
+
         private val synths: Array<OGSynth?> = Array(track.notes.size) { buildNote(it) }
+
+        /** Notes still ringing out after their boundary (fixed pool; oldest tail is dropped when full). */
+        private val ringing = arrayOfNulls<OGSynth>(MAX_TAILS)
+        private var scratch = FloatArray(0)
 
         private var pos = 0L
         private var index = 0
         private var engine: OGSynth? = null
-
         private var released = false
 
-        val isDone: Boolean get() = if (released) engine?.isDone ?: true else pos >= totalSamples
+        val isDone: Boolean get() =
+            if (released) (engine?.isDone ?: true) && ringing.all { it == null || it.isDone }
+            else loopSamples <= 0L && pos >= totalSamples && ringing.all { it == null || it.isDone }
 
-        fun reset() { pos = 0L; index = 0; engine = null; released = false }
+        fun reset() {
+            pos = 0L; index = 0; engine = null; released = false
+            ringing.fill(null)
+        }
 
         /** Release the note currently sounding; no later notes start. */
         override fun noteOff() {
@@ -86,18 +106,62 @@ data class OGSynthTrack(
         }
 
         override fun read(out: FloatArray): Int {
-            if (released) return engine?.read(out) ?: 0
+            out.fill(0f)
+            if (scratch.size != out.size) scratch = FloatArray(out.size)
+            if (released) return maxOf(engine?.read(out) ?: 0, mixTails(out, 0, out.size))
             var written = 0
-            while (written < out.size && pos < totalSamples) {
-                while (pos >= ends[index]) { index++; engine = null }
-                val chunk = minOf((out.size - written).toLong(), ends[index] - pos).toInt()
-                val voice = engine ?: synths[index]?.also { it.reset(); engine = it }
-                out.fill(0f, written, written + chunk)
-                voice?.read(out, written, chunk)
+            var produced = 0
+            while (written < out.size && pos < periodSamples) {
+                val chunk: Int
+                if (pos >= totalSamples) {
+                    // Silent padding up to the loop point (a shorter stem in a longer song).
+                    handOff()
+                    chunk = minOf((out.size - written).toLong(), periodSamples - pos).toInt()
+                } else {
+                    while (pos >= ends[index]) advance()
+                    chunk = minOf((out.size - written).toLong(), ends[index] - pos).toInt()
+                    val voice = engine ?: synths[index]?.also { it.reset(); engine = it }
+                    voice?.read(out, written, chunk)
+                }
+                // Tails ring under exactly this span, so one handed over mid-buffer starts here.
+                produced = maxOf(produced, mixTails(out, written, chunk))
                 written += chunk
                 pos += chunk
+                if (pos >= periodSamples && loopSamples > 0L) wrap()
             }
-            return written
+            // Past the end: the last note joins the tails, which keep ringing to the end of the buffer.
+            if (pos >= totalSamples) handOff()
+            if (written < out.size) produced = maxOf(produced, mixTails(out, written, out.size - written))
+            return maxOf(written, produced)
+        }
+
+        /** The current note has reached its boundary: a ring-out note moves to the tail pool. */
+        private fun handOff() {
+            engine?.let { if (track.ringOut && !it.isDone) addTail(it) }
+            engine = null
+        }
+
+        private fun advance() { handOff(); index++ }
+
+        private fun wrap() { handOff(); pos = 0L; index = 0 }
+
+        private fun addTail(s: OGSynth) {
+            for (k in ringing.indices) if (ringing[k] == null || ringing[k]!!.isDone) { ringing[k] = s; return }
+            ringing.copyInto(ringing, 0, 1)   // full: drop the oldest tail
+            ringing[MAX_TAILS - 1] = s
+        }
+
+        /** Add every ringing tail into `out[offset until offset + length]`; returns the end index reached. */
+        private fun mixTails(out: FloatArray, offset: Int, length: Int): Int {
+            var end = 0
+            for (k in ringing.indices) {
+                val t = ringing[k] ?: continue
+                if (t.isDone) { ringing[k] = null; continue }
+                val n = t.read(scratch, 0, length)
+                for (i in 0 until n) out[offset + i] += scratch[i]
+                if (n > 0) end = maxOf(end, offset + n)
+            }
+            return end
         }
 
         /** The engine for note [i], or `null` for a rest. */
@@ -109,6 +173,8 @@ data class OGSynthTrack(
             if (lengthMs <= 0f) return null
             val velocity = track.notes[i].velocity.coerceIn(0f, 1f)
             val instrument = track.instrument
+            // A ring-out note holds for its full length, then releases past the boundary.
+            val tailMs = if (track.ringOut) (instrument?.releaseMs ?: track.releaseMs) else 0f
             val spec = if (instrument != null) {
                 instrument.copy(
                     frequency = frequency,
@@ -116,7 +182,7 @@ data class OGSynthTrack(
                         instrument.frequencyEnd * frequency / instrument.frequency
                     } else instrument.frequencyEnd,
                     amplitude = instrument.amplitude * velocity,
-                    durationMs = lengthMs,
+                    durationMs = lengthMs + tailMs,
                     delayMs = 0f,
                     sampleRate = track.sampleRate,
                 )
@@ -129,11 +195,15 @@ data class OGSynthTrack(
                     decayMs = track.decayMs,
                     sustain = track.sustain,
                     releaseMs = track.releaseMs,
-                    durationMs = lengthMs,
+                    durationMs = lengthMs + tailMs,
                     sampleRate = track.sampleRate,
                 )
             }
             return OGSynth(spec)
+        }
+
+        private companion object {
+            const val MAX_TAILS = 8
         }
     }
 }
