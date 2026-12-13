@@ -239,7 +239,9 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
 
     private fun renderBlock() {
         sfx.fill(0f); music.fill(0f); send.fill(0f)
-        for (voice in voices.load()) {
+        val current = voices.load()
+        for (k in current.indices) {   // index loop: no iterator allocation on the audio thread
+            val voice = current[k]
             voice.mixInto(if (voice.bus == OGSynthBus.MUSIC) music else sfx, send, scratch)
         }
 

@@ -2,6 +2,7 @@ package com.solidkey.painpoints.audio.synth
 
 import com.solidkey.painpoints.audio.reactive.OGAudioSource
 import kotlinx.serialization.Serializable
+import kotlin.concurrent.Volatile
 
 /**
  * A complete musical composition: one or more [tracks] (melody, bass, percussion…) that play
@@ -12,6 +13,9 @@ import kotlinx.serialization.Serializable
  *
  * Set [bpm] > 0 to write note lengths in [OGSynthNote.beats] instead of milliseconds — every track
  * then shares one tempo grid and stays aligned without summing durations by hand.
+ *
+ * **Background music:** set [loop] for an endless song, give tracks an [OGSynthTrack.intensity] to
+ * make them stems, and raise [Player.intensity] as the game heats up — stems fade in and out.
  *
  * Usage:
  * ```kotlin
@@ -27,6 +31,8 @@ data class OGSynthSong(
     val name: String? = null,
     val tracks: List<OGSynthTrack> = emptyList(),
     val bpm: Float = 0f,
+    /** Play forever, wrapping every track at the song's length (ring-out tails carry over the seam). */
+    val loop: Boolean = false,
 ) {
 
     /** Longest track duration in milliseconds; `0` when there are no tracks. */
@@ -48,10 +54,15 @@ data class OGSynthSong(
         }
     }
 
-    /** Render and mix all tracks to one PCM array (soft-limited once). Empty when there are no tracks. */
+    /**
+     * Render and mix all tracks to one PCM array (soft-limited once), including ring-out tails past
+     * the last note. A looping song renders one pass. Empty when there are no tracks.
+     */
     fun render(): FloatArray {
-        val player = Player(this)
-        return FloatArray(player.totalSamples.toInt()).also { mix ->
+        val player = Player(copy(loop = false))
+        val tail = tracks.filter { it.ringOut }.maxOfOrNull { (it.instrument?.releaseMs ?: it.releaseMs) } ?: 0f
+        val total = player.totalSamples + (tail * sampleRate / 1000f).toLong()
+        return FloatArray(total.toInt()).also { mix ->
             player.read(mix)
             for (i in mix.indices) mix[i] = ogSoftClip(mix[i])
         }
@@ -65,13 +76,26 @@ data class OGSynthSong(
 
         init { song.requireValid() }
 
-        private val players = song.tracks.map { OGSynthTrack.Player(it, song.bpm) }
-        private val mixer = OGSynthMixer(players)
+        /** Length of one pass in samples (the longest track). */
+        val totalSamples: Long = song.tracks.maxOfOrNull { it.noteEnds(song.bpm).lastOrNull() ?: 0L } ?: 0L
 
-        /** Length of the longest track in samples. */
-        val totalSamples: Long = players.maxOfOrNull { it.totalSamples } ?: 0L
+        private val players = song.tracks.map {
+            OGSynthTrack.Player(it, song.bpm, loopSamples = if (song.loop) totalSamples else 0L)
+        }
+        private val stemLevels = FloatArray(song.tracks.size) { song.tracks[it].intensity }
+        private val mixer = OGSynthMixer(players).apply {
+            gainStep = 1f / (STEM_FADE_SEC * song.sampleRate)
+            song.tracks.forEachIndexed { k, t -> gains[k] = if (t.intensity <= 0f) 1f else 0f }
+        }
 
-        /** `true` once every track has played out. */
+        /**
+         * How intense the music should be, `0..1` — any thread. Tracks whose
+         * [OGSynthTrack.intensity] is at or below it fade in (over ~0.6 s), the rest fade out.
+         */
+        @Volatile
+        var intensity: Float = 0f
+
+        /** `true` once every track has played out (never while a looping song is not released). */
         val isDone: Boolean get() = players.all { it.isDone }
 
         /** Restart from the beginning. */
@@ -80,7 +104,15 @@ data class OGSynthSong(
         /** Release the notes currently sounding and play nothing further. */
         override fun noteOff() = players.forEach { it.noteOff() }
 
-        override fun read(out: FloatArray): Int = mixer.read(out)
+        override fun read(out: FloatArray): Int {
+            val level = intensity
+            for (k in stemLevels.indices) mixer.targets[k] = if (stemLevels[k] <= level) 1f else 0f
+            return mixer.read(out)
+        }
+
+        private companion object {
+            const val STEM_FADE_SEC = 0.6f
+        }
     }
 }
 

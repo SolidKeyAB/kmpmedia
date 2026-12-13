@@ -29,15 +29,31 @@ internal class OGSynthMixer(private val sources: List<OGAudioSource>) {
 
     private var temp = FloatArray(0)
 
+    /** Per-source gain, moving toward [targets] by at most [gainStep] per sample (`1` = unity). */
+    val gains = FloatArray(sources.size) { 1f }
+    val targets = FloatArray(sources.size) { 1f }
+    var gainStep = 1f
+
     fun read(out: FloatArray): Int {
         out.fill(0f)
         // Sources size their chunk from the array they get, so the scratch buffer must match exactly.
         if (temp.size != out.size) temp = FloatArray(out.size)
         var maxWritten = 0
-        for (source in sources) {
+        for (k in sources.indices) {   // index loop: no iterator allocation on the audio thread
+            val source = sources[k]
             temp.fill(0f)
             val n = source.read(temp)
-            for (i in 0 until n) out[i] += temp[i]
+            var g = gains[k]
+            val t = targets[k]
+            if (g == 1f && t == 1f) {
+                for (i in 0 until n) out[i] += temp[i]
+            } else {
+                for (i in 0 until n) {
+                    g = if (g < t) minOf(t, g + gainStep) else maxOf(t, g - gainStep)
+                    out[i] += temp[i] * g
+                }
+                gains[k] = g
+            }
             if (n > maxWritten) maxWritten = n
         }
         return maxWritten
