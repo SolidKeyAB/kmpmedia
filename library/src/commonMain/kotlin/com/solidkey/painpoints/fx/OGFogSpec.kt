@@ -64,21 +64,30 @@ data class OGFogPuff(val cx: Float, val cy: Float, val radiusFrac: Float, val al
  * fractal-noise offset; centres wrap into `[0,1)` so the field tiles seamlessly as it moves. The view
  * scales these into pixels and draws the soft gradient (and its edge-wrapped copies).
  */
-fun fogPuffs(spec: OGFogSpec, timeSec: Float): List<OGFogPuff> {
+fun fogPuffs(spec: OGFogSpec, timeSec: Float): List<OGFogPuff> =
+    ArrayList<OGFogPuff>(spec.density.coerceIn(1, 120)).also { out ->
+        forEachFogPuff(spec, timeSec) { cx, cy, r, a -> out.add(OGFogPuff(cx, cy, r, a)) }
+    }
+
+/**
+ * The allocation-free core of [fogPuffs]: call [action] with each puff's centre (`0..1`), radius
+ * fraction and alpha. The renderer uses this directly so a frame builds no puff list.
+ */
+internal inline fun forEachFogPuff(spec: OGFogSpec, timeSec: Float, action: (cx: Float, cy: Float, radiusFrac: Float, alpha: Float) -> Unit) {
     val n = spec.density.coerceIn(1, 120)
     val oct = spec.octaves.coerceIn(1, 8)
-    return List(n) { k ->
+    for (k in 0 until n) {
         val bx = OGFxMath.hash01(k, spec.seed)
         val by = OGFxMath.hash01(k * 7 + 3, spec.seed)
         val wanderX = spec.turbulence * OGFxNoise.fbm(timeSec * spec.wanderSpeed + k * 1.7f, 0f, oct, spec.seed)
         val wanderY = spec.turbulence * OGFxNoise.fbm(0f, timeSec * spec.wanderSpeed + k * 1.7f, oct, spec.seed + 131)
-        val cx = frac(bx + spec.driftX * timeSec + wanderX)
-        val cy = frac(by + spec.driftY * timeSec + wanderY)
+        val cx = fogFrac(bx + spec.driftX * timeSec + wanderX)
+        val cy = fogFrac(by + spec.driftY * timeSec + wanderY)
         val radiusFrac = spec.scale * (0.6f + 0.5f * OGFxMath.hash01(k * 3 + 5, spec.seed))
         val alpha = (spec.opacity * (0.55f + 0.45f * OGFxMath.hash01(k * 9 + 2, spec.seed))).coerceIn(0f, 1f)
-        OGFogPuff(cx, cy, radiusFrac, alpha)
+        action(cx, cy, radiusFrac, alpha)
     }
 }
 
 /** Fractional part, wrapping negatives too (so an ever-growing drift stays in `[0,1)`). */
-private fun frac(v: Float): Float = v - floor(v)
+internal fun fogFrac(v: Float): Float = v - floor(v)
