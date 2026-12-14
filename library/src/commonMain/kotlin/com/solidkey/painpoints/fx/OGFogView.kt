@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import com.solidkey.painpoints.ai.toSpecColor
 import kotlin.math.min
@@ -43,39 +44,52 @@ fun OGFogView(
         while (true) withFrameMillis { elapsed = (it - start).toFloat() }
     }
 
+    val puff = remember(s, color) { fogPuffBrush(color, s.softness) }
     Canvas(modifier.clipToBounds()) {
-        drawOGFogFrame(s, elapsed / 1000f, color)
+        drawOGFogFrame(s, elapsed / 1000f, color, puff)
     }
+}
+
+/**
+ * The soft puff sprite: a unit-radius radial gradient centred on the origin in [color] (opaque) that
+ * every puff is drawn with — translated, scaled to its radius and faded by its alpha — so a frame
+ * builds no gradients. softness 1 → fully feathered from the centre; 0 → a solid core to ~0.9r.
+ */
+internal fun fogPuffBrush(color: Color, softness: Float): Brush {
+    val solidTo = (1f - softness).coerceIn(0f, 0.9f).coerceAtLeast(1e-3f)
+    val core = color.copy(alpha = 1f)
+    return Brush.radialGradient(
+        colorStops = arrayOf(0f to core, solidTo to core, 1f to core.copy(alpha = 0f)),
+        center = Offset.Zero,
+        radius = 1f,
+    )
 }
 
 /**
  * Draw one frame of a [spec]'s fog at [timeSec] with its resolved [color], into the current [DrawScope].
  * The per-frame body shared by the live [OGFogView] and any off-screen baker — one code path, so an
- * export matches the preview. Each puff is drawn as a soft radial gradient, plus the edge-wrapped copies
+ * export matches the preview. Each puff is the shared [puffBrush] sprite, plus the edge-wrapped copies
  * it spills onto, so the drift tiles with no seam. Clip to the bounds first.
  */
-internal fun DrawScope.drawOGFogFrame(spec: OGFogSpec, timeSec: Float, color: Color) {
+internal fun DrawScope.drawOGFogFrame(
+    spec: OGFogSpec,
+    timeSec: Float,
+    color: Color,
+    puffBrush: Brush = fogPuffBrush(color, spec.softness),
+) {
     val w = size.width; val h = size.height
     if (w <= 0f || h <= 0f) return
     val short = min(w, h)
-    val transparent = color.copy(alpha = 0f)
-    // softness 1 → fully feathered (gradient from the centre); 0 → a solid core out to ~0.9r then a fade.
-    val solidTo = (1f - spec.softness).coerceIn(0f, 0.9f).coerceAtLeast(1e-3f)
-
-    fogPuffs(spec, timeSec).forEach { puff ->
-        val px = puff.cx * w; val py = puff.cy * h
-        val r = (puff.radiusFrac * short).coerceAtLeast(1f)
-        val core = color.copy(alpha = puff.alpha)
-        val brush = Brush.radialGradient(
-            colorStops = arrayOf(0f to core, solidTo to core, 1f to transparent),
-            center = Offset(px, py),
-            radius = r,
-        )
+    forEachFogPuff(spec, timeSec) { cx, cy, radiusFrac, alpha ->
+        val px = cx * w; val py = cy * h
+        val r = (radiusFrac * short).coerceAtLeast(1f)
         // Toroidal wrap: draw this puff and only the edge copies that actually spill into view.
         for (dx in WRAP) for (dy in WRAP) {
             val ox = dx * w; val oy = dy * h
             if (px + ox + r < 0f || px + ox - r > w || py + oy + r < 0f || py + oy - r > h) continue
-            translate(ox, oy) { drawCircle(brush = brush, radius = r, center = Offset(px, py)) }
+            translate(px + ox, py + oy) {
+                scale(r, r, pivot = Offset.Zero) { drawCircle(puffBrush, radius = 1f, center = Offset.Zero, alpha = alpha) }
+            }
         }
     }
 }

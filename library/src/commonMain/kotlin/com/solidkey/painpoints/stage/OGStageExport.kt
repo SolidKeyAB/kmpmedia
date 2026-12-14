@@ -49,7 +49,8 @@ import com.solidkey.painpoints.fx.drawOGSpeedLinesFrame
 import com.solidkey.painpoints.fx.slashCenterline
 import com.solidkey.painpoints.fx.speedLineParams
 import com.solidkey.painpoints.particle.OGParticleSpec
-import com.solidkey.painpoints.particle.unitOutline
+import com.solidkey.painpoints.particle.OGParticleRenderer
+import com.solidkey.painpoints.particle.drawOGParticles
 import kotlin.math.pow
 import kotlin.random.Random
 
@@ -298,8 +299,8 @@ private fun DrawScope.drawExportRegion(
 
 /** Draw a deterministic particle snapshot: re-simulate the seeded system from 0 to the layer's local
  *  time in frame-sized steps, then draw each live particle as its real shape — a disc for `circle`,
- *  else the shared [unitOutline] silhouette (square/triangle/star/petal/teardrop), spun by the
- *  particle's rotation, so the exported burst matches the on-screen [OGParticleView]. */
+ *  else the shared outline silhouette, spun by the particle's rotation — through the same
+ *  [drawOGParticles] as the on-screen [OGParticleView], so blend/glow/stretch export identically. */
 private fun DrawScope.drawExportParticles(spec: OGParticleSpec, r: OGResolvedStageLayer, fps: Int, w: Float, h: Float) {
     val system = spec.toSystem()
     val step = (1000f / fps.coerceAtLeast(1)).coerceIn(1f, 64f)
@@ -310,29 +311,7 @@ private fun DrawScope.drawExportParticles(spec: OGParticleSpec, r: OGResolvedSta
         system.update(dt)
         t += dt
     }
-    val short = minOf(w, h)
-    val cf = r.look.cf()
-    val bm = r.blend.toBlendMode()
-    val outline = unitOutline(system.shape)
-    val path = if (outline != null) Path() else null
-    for (i in 0 until system.count) {
-        val radius = system.size[i] * short
-        if (radius <= 0f) continue
-        val color = Color(system.argb[i])
-        val cx = system.x[i] * w
-        val cy = system.y[i] * h
-        if (outline == null || path == null) {
-            drawCircle(color, radius, Offset(cx, cy), alpha = r.opacity, colorFilter = cf, blendMode = bm)
-        } else {
-            path.reset()
-            path.moveTo(cx + outline[0].x * radius, cy + outline[0].y * radius)
-            for (k in 1 until outline.size) path.lineTo(cx + outline[k].x * radius, cy + outline[k].y * radius)
-            path.close()
-            rotate(system.rotationDeg[i], pivot = Offset(cx, cy)) {
-                drawPath(path, color, alpha = r.opacity, colorFilter = cf, blendMode = bm)
-            }
-        }
-    }
+    drawOGParticles(OGParticleRenderer(system), w, h, r.opacity, r.look.cf(), r.blend.toBlendMode())
 }
 
 /** The look's cached [ColorFilter], or `null` when the look is absent or a pass-through. */
