@@ -27,7 +27,8 @@ import kotlin.random.Random
  * [OGAudioSource] must already be generated at [sampleRate].
  *
  * Output: Android `AudioTrack` (streaming, float, stereo) on a background thread that sleeps while
- * nothing plays; iOS `AVAudioEngine` with a stereo `AVAudioSourceNode`; wasmJs has no output yet.
+ * nothing plays; iOS `AVAudioEngine` with a stereo `AVAudioSourceNode`; web an `AudioWorklet` fed from
+ * the main thread (it starts on the first play inside a user gesture, as browsers require).
  * When no output can run, `play*` returns an already-finished voice.
  *
  * ```kotlin
