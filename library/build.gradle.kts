@@ -239,3 +239,4 @@ mavenPublishing {
     }
 }
 
+apply(from = "llms.gradle.kts")

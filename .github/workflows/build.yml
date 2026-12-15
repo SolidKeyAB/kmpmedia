@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 # Two parallel jobs, same coverage as the old single `build` + `allTests` run (tests now run once):
-#   android   — Ubuntu (fast, no macOS queue): AARs, JVM unit tests (debug+release), lint.
+#   android   — Ubuntu (fast, no macOS queue): AARs, JVM unit tests (debug+release), lint, llms.txt freshness.
 #   apple-web — macOS (Xcode needed): iOS frameworks, iOS-simulator tests, wasm compile + browser tests.
 # Local equivalents are in docs/DEVELOPING.md.
 jobs:
@@ -37,6 +37,7 @@ jobs:
           :library:assembleDebug :library:assembleRelease
           :library:testDebugUnitTest :library:testReleaseUnitTest
           :library:lintDebug
+          :library:checkLlmsTxt
 
   apple-web:
     runs-on: macos-latest
