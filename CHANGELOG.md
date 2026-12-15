@@ -4,6 +4,43 @@ All notable changes to **KMPMedia** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+> **Graphics + sound batch** (from a Fable review). Everything is additive with defaults that keep the
+> old look; the synth player changes how sound is mixed (stereo, one master limiter) — see *Changed*.
+
+### Added
+- **Particles** — `OGParticleSpec.blend` (`PLUS` = additive glow), `glow` (soft radial sprite),
+  `stretch` (velocity streaks), `colorRamp` (multi-stop colour over life). Presets `fire`,
+  `spark_streaks`, `magic_dust`. Live view and stage export share one renderer.
+- **Synth voices** — stereo output; `OGSynthVoice.volume` / `.pan` / `.reverb` adjustable while
+  playing (ramped, no clicks); `play`/`playScene` take `volume`, `pan`, `pitch`, `pitchVariation`
+  (± semitones), `volumeVariation`, `reverb`, `bus`.
+- **Mix** — `OGSynthBus` SFX/MUSIC; `masterVolume`, `sfxVolume`, `musicVolume`, `ducking` (loud SFX
+  push music down), shared reverb (`reverbSize`, `reverbDamping`).
+- **Music** — `OGSynthSong.loop`, `OGSynthTrack.ringOut` (release tails overlap the next note),
+  `OGSynthTrack.intensity` + `OGSynthSong.Player.intensity` (adaptive stems fade in/out).
+- **Recorded clips** — `OGPcm`, `OGPcmSource`, `OGSynthPlayer.playPcm`, `OGAudioDecoder.decode`
+  (WAV in common code; MP3/AAC/… via MediaCodec / AVAudioFile / decodeAudioData).
+- **Web audio** — the wasmJs synth plays through an `AudioWorklet` (was silent).
+- **Stage cues** — `OGStageCue` / `OGStage.cues`: sound + haptic hits fired by `OGStageView`
+  (`playSound = false` mutes). `OGEvents` thunder/quake/flood stages cue their sounds.
+- **Motion** — `OGScreenTransition` (dissolve / wipe / diagonal wipe / iris);
+  `OGTimeRamp.HIT_STOP` / `HEAVY_HIT`. `OGSynthPlayer.playNamed(name)`.
+
+### Changed
+- `OGSynthPlayer` is stereo and ends in one look-ahead limiter (ceiling 0.97, 1.5 ms look-ahead)
+  instead of stacked soft clips; scene/song streaming no longer clips (offline `render()` still
+  soft-limits once). Centre-panned sounds are unchanged apart from the 1.5 ms look-ahead delay.
+- Android `OGSynthPlayer()` runs at the device's native output rate; specs/scenes/songs are
+  re-targeted to the player rate (raw `OGAudioSource`s must still match it).
+- `OGSynthEngine.render(out, frames)` now writes interleaved stereo.
+
+### Performance
+- Synth audio thread allocates nothing per block (fixed blocks + carry buffer, voices pruned on the
+  caller's thread, song note engines built up front). Particle view and fog draw without
+  per-frame Path/gradient allocation.
+
 ## [1.63.0] — 2026-12-12
 
 > **Synth sound design.** Every new field is optional and defaults to the old sound; existing JSON
