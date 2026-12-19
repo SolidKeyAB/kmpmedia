@@ -6,6 +6,8 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.64.0] — 2026-12-20
+
 > **Graphics + sound batch** (from a Fable review). Everything is additive with defaults that keep the
 > old look; the synth player changes how sound is mixed (stereo, one master limiter) — see *Changed*.
 
