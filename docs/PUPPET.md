@@ -4,7 +4,7 @@ A **data-defined cut-out puppet**: a hand-drawn figure cut into transparent part
 **base** plus jointed **movers**) and reassembled as a live raster puppet — each mover rotating about
 the joint it was pinned at, breathing, leaning and *watching* a look target. It is the raster sibling
 of the library's generative data packs ([particles](./PARTICLES.md), [parametric shapes](./PARAMETRIC_SHAPES.md)):
-a designer (or the Layer Cutter tool) authors a `.puppet` pack of joints + motion, and the lib brings
+a designer (or the [Layer Cutter](https://solidkeyab.github.io/layer-cutter-app/) web tool, source: [SolidKeyAB/layer-cutter-app](https://github.com/SolidKeyAB/layer-cutter-app)) authors a `.puppet` pack of joints + motion, and the lib brings
 it to life — no per-app rigging code.
 
 - **Package:** `com.solidkey.painpoints.puppet`
