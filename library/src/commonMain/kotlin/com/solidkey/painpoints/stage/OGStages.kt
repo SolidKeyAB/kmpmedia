@@ -389,7 +389,8 @@ object OGStages {
 
         A transform <track> is a keyframed float on ABSOLUTE movie time:
           { "default": <v>, "keyframes": [ {"timeMs":<ms>,"value":<v>,"easing":"LINEAR"|"EASE_IN"|
-            "EASE_OUT"|"EASE_IN_OUT"}, ... ] }
+            "EASE_OUT"|"EASE_IN_OUT"|"OVERSHOOT"|"ANTICIPATE"|"ANTICIPATE_OVERSHOOT"}, ... ] }
+          (OVERSHOOT = a pop past the value that settles back; ANTICIPATE = wind up backwards first.)
         Omit a track (or give it one keyframe) to hold it constant. A layer's content has its OWN
         internal clock that starts at the layer's startMs (so a scene's day->night begins when it
         enters), while these transform tracks run on the whole-movie clock.

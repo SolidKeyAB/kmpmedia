@@ -256,14 +256,31 @@ class OGParticleSystem(private val spec: OGParticleSpec) {
     /** Symmetric jitter multiplier `1 ± j`, clamped non-negative. */
     private fun jitter(j: Float): Float = (1f + j * (nextUnit() * 2f - 1f)).coerceAtLeast(0f)
 
-    private fun spawnOne() {
+    /**
+     * `true` when nothing is alive and nothing more will spawn on its own (no steady emission, and the
+     * opening burst has already fired) — a view can stop its frame loop until the next [burst].
+     */
+    val isSettled: Boolean get() = count == 0 && spec.emissionRate <= 0f && (bursted || spec.burst <= 0)
+
+    /**
+     * Spawn [count] particles now at ([x], [y]) in the normalized `0..1` view (default: the spec's
+     * emitter position), with the spec's cone, speed, size, colour and lifetime — e.g. sparks where a
+     * tile scored. Capped at `maxParticles`.
+     */
+    fun burst(count: Int, x: Float = spec.x, y: Float = spec.y) {
+        val from = this.count
+        repeat(count.coerceIn(0, cap - from)) { spawnOne(x, y) }
+        refillOutputs(from, this.count)
+    }
+
+    private fun spawnOne(originX: Float = spec.x, originY: Float = spec.y) {
         if (count >= cap) return
         val i = count
         // Origin: uniform in the spawn disk (sqrt for area-uniformity).
         val rr = spec.spawnRadius * sqrt(nextUnit())
         val ra = range(0f, TWO_PI)
-        x[i] = spec.x + rr * cos(ra)
-        y[i] = spec.y + rr * sin(ra)
+        x[i] = originX + rr * cos(ra)
+        y[i] = originY + rr * sin(ra)
         // Velocity within the emission cone.
         val a = (spec.angleDeg + spec.spreadDeg * (nextUnit() - 0.5f)) * DEG
         val spd = (spec.speed * jitter(spec.speedJitter))
@@ -345,8 +362,12 @@ class OGParticleSystem(private val spec: OGParticleSpec) {
             if (count >= cap) emitAccum = 0f
         }
 
-        // Refill render outputs for every live particle (size/colour over life).
-        for (i in 0 until count) {
+        refillOutputs(0, count)
+    }
+
+    /** Refill render outputs (size / colour over life) for particles `from until to`. */
+    private fun refillOutputs(from: Int, to: Int) {
+        for (i in from until to) {
             val f = (age[i] / life[i]).coerceIn(0f, 1f)
             life01[i] = f
             size[i] = lerp(spec.startSize, spec.endSize, f) * sizeMul[i]

@@ -12,6 +12,18 @@ All notable changes to **KMPMedia** are documented here. The format follows
 - `OGAudioPlayer.setVolume(volume)`.
 - Web: `OGAudioPlayer` (`HTMLAudioElement`) and `OGAudioSprite` (decoded Web Audio buffer, one
   `AudioBufferSourceNode` per clip) now play — both were stubs. URL sources only.
+- `OGStageView(onFinished = …)` — with `loop = false` the clock stops at the end, `onFinished` fires
+  once and the frame loop ends (it used to run forever). `OGStageView(synth = …)` plays cue sounds
+  through the app's `OGSynthPlayer`, so they share its mix and mute.
+- `OGParticleView(emitter = …)` + `rememberOGParticleEmitter()` / `OGParticleEmitter.burst(count, x, y)`
+  and `OGParticleSystem.burst(...)` / `isSettled` — fire sparks where a game event happens.
+- Keyframes (`compositor.OGEasing`) accept `OVERSHOOT`, `ANTICIPATE`, `ANTICIPATE_OVERSHOOT`; the
+  stage prompt lists them.
+
+### Changed
+- `compositor.OGEasing` is now a typealias of `motion.OGEasing` (one enum, one `ease`). Source- and
+  JSON-compatible; code compiled against the old enum class must be recompiled.
+- `OGParticleView` stops its frame loop once nothing is alive and nothing more will spawn.
 
 ### Fixed
 - `OGAudioPlayer.stop()` on Android left the player unprepared, so a later `play()` stayed silent;
@@ -24,6 +36,8 @@ All notable changes to **KMPMedia** are documented here. The format follows
 - Synth outputs (Android, iOS, web) no longer go quiet the moment the last voice ends: they keep
   running until the reverb tail and the limiter look-ahead are done. The reverb is cleared when its
   tail expires, so an old tail can no longer resurface under the next sound.
+- `OGStageView` tap reactions and `onProgress` always use the latest callbacks (a tap handler
+  captured on first composition was kept forever).
 
 ### Removed
 - Unused dependencies Ktor 2.3.5 (was exported as `api` on Android/iOS) and `kotlinx-datetime`; the

@@ -19,6 +19,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -72,6 +73,11 @@ import kotlinx.coroutines.isActive
  *
  * While playing, the stage's [OGStage.cues] fire as the clock passes them — a built-in synth sound
  * and/or a haptic tap — unless [playSound] is `false`. Scrubbing ([positionMs]) never fires cues.
+ * Pass the app's [synth] so cue sounds share its mix (bus volumes, mute, ducking); without one the
+ * view makes its own player for a stage that has cues.
+ *
+ * With [loop] `false` the clock stops at the end: [onFinished] fires once and the frame loop ends —
+ * use it to dismiss a one-shot reel instead of guessing its length.
  *
  * Every layer's **transform** (the keyframe tracks) and every **scene** layer are closed-form
  * t-addressable, so they scrub exactly. A **particle** layer runs its own stateful, seeded simulation
@@ -87,10 +93,14 @@ fun OGStageView(
     positionMs: Long? = null,
     onProgress: ((timeMs: Long) -> Unit)? = null,
     playSound: Boolean = true,
+    onFinished: (() -> Unit)? = null,
+    synth: OGSynthPlayer? = null,
 ) {
     var clockMs by remember(stage) { mutableStateOf(0L) }
-    // Sound/haptic cues: a synth player exists only for a stage that has cues.
-    val synth = if (playSound && stage.cues.isNotEmpty()) OGSynthPlayer.create() else null
+    // Sound/haptic cues: the app's player if given, else one of our own only for a stage that has cues.
+    val cueSynth = synth ?: if (playSound && stage.cues.isNotEmpty()) OGSynthPlayer.create() else null
+    val currentOnProgress by rememberUpdatedState(onProgress)
+    val currentOnFinished by rememberUpdatedState(onFinished)
     val haptics = LocalHapticFeedback.current
     // A tap on a PLAY_PAUSE layer toggles this; it ANDs with isPlaying so the host's flag still wins.
     var userPaused by remember(stage) { mutableStateOf(false) }
@@ -100,26 +110,31 @@ fun OGStageView(
     var reactionsLive by remember(stage) { mutableStateOf(false) }
     val controlled = positionMs != null
 
-    LaunchedEffect(stage, isPlaying, loop, controlled, userPaused, playSound, synth) {
+    LaunchedEffect(stage, isPlaying, loop, controlled, userPaused, playSound, cueSynth) {
         if (controlled || !isPlaying || userPaused) return@LaunchedEffect
         val duration = stage.durationMs.coerceAtLeast(1L)
+        if (!loop && clockMs >= duration) return@LaunchedEffect   // already finished
         var last = withFrameMillis { it }
-        while (isActive) {
+        var finished = false
+        while (isActive && !finished) {
             withFrameMillis { now ->
                 val dt = now - last
                 last = now
                 if (playSound) {
                     stage.forEachCuePassed(clockMs, dt, loop) { cue ->
-                        cue.sound?.let { synth?.playNamed(it, cue.volume, cue.pan, cue.reverb) }
+                        cue.sound?.let { cueSynth?.playNamed(it, cue.volume, cue.pan, cue.reverb) }
                         if (cue.haptic) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
                 }
                 var t = clockMs + dt
-                if (t >= duration) t = if (loop) t % duration else duration
+                if (t >= duration) {
+                    if (loop) t %= duration else { t = duration; finished = true }
+                }
                 clockMs = t
-                onProgress?.invoke(t)
+                currentOnProgress?.invoke(t)
             }
         }
+        if (finished) currentOnFinished?.invoke()
     }
 
     // Reaction ticker — runs ONLY while a tap reaction is settling (gated on [reactionsLive]), so an idle
@@ -244,7 +259,9 @@ private fun StageLayerBox(
             transformOrigin = TransformOrigin.Center
         }
     if (tappable) {
-        m = m.pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) }
+        // pointerInput(Unit) is never restarted, so read the latest onTap rather than the first one.
+        val currentOnTap by rememberUpdatedState(onTap)
+        m = m.pointerInput(Unit) { detectTapGestures(onTap = { currentOnTap() }) }
     }
     if (effLook != null || r.blend != OGBlendMode.NORMAL) {
         m = m.ogLook(effLook ?: OGLookSpec.Identity, r.blend.toBlendMode())

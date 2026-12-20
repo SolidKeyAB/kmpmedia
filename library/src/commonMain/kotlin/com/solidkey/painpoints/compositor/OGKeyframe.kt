@@ -1,5 +1,6 @@
 package com.solidkey.painpoints.compositor
 
+import com.solidkey.painpoints.motion.ease
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -11,22 +12,14 @@ import kotlinx.serialization.json.floatOrNull
 
 /**
  * Easing curve applied to the segment that **ends** at a keyframe — i.e. the interpolation from the
- * previous keyframe up to this one uses this keyframe's [OGKeyframe.easing]. All curves are pure math
- * over a normalized `t in 0..1`, so they cost nothing and are identical on Android and iOS.
+ * previous keyframe up to this one uses this keyframe's [OGKeyframe.easing]. The same enum as
+ * [com.solidkey.painpoints.motion.OGEasing], so keyframes can also use OVERSHOOT / ANTICIPATE /
+ * ANTICIPATE_OVERSHOOT.
  */
-@Serializable
-enum class OGEasing { LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT }
+typealias OGEasing = com.solidkey.painpoints.motion.OGEasing
 
 /** Maps a linear `t in 0..1` through [easing]. Pure + platform-independent (directly unit-testable). */
-fun ogEase(easing: OGEasing, t: Float): Float {
-    val x = t.coerceIn(0f, 1f)
-    return when (easing) {
-        OGEasing.LINEAR -> x
-        OGEasing.EASE_IN -> x * x
-        OGEasing.EASE_OUT -> x * (2f - x)
-        OGEasing.EASE_IN_OUT -> if (x < 0.5f) 2f * x * x else 1f - (-2f * x + 2f) * (-2f * x + 2f) / 2f
-    }
-}
+fun ogEase(easing: OGEasing, t: Float): Float = easing.ease(t)
 
 /**
  * A single stop on an [OGKeyframedFloat] track: the property reaches [value] at [timeMs] (absolute
