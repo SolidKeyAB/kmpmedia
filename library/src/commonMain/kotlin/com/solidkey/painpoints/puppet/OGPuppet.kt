@@ -35,7 +35,8 @@ object OGPuppet {
         A puppet is a still "base" sprite plus "parts" (movers, back-to-front). Every sprite shares the
         base frame. Each part: res (resource name), pivotX/pivotY (its joint, 0..1 of the frame),
         swingDeg/speed/phase (a faint idle rotation about the joint), gaze (slide toward the look target,
-        fraction of width), head (true for the one head part, which turns toward the look target).
+        fraction of width), head (true for the one head part, which turns toward the look target), parent
+        (optional: the res of the part it hangs off, e.g. a hand on an arm; it then moves with that part).
         Spec: base, parts[], aspect (base w/h), grounded (true = stands and bends about its feet; false =
         hovers in place). Output JSON only, no prose.
 

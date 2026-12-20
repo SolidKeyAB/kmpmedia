@@ -1,6 +1,7 @@
 package com.solidkey.painpoints.puppet
 
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,11 +13,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isUnspecified
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import com.solidkey.painpoints.image.loading.loadImageFromResource
+import kotlin.math.min
 
 /**
  * Plays a cut-out [OGPuppetSpec] as a live raster puppet: the still base with each jointed mover rotating
@@ -76,27 +84,34 @@ fun OGPuppetView(
         base?.let {
             Image(it, contentDescription = spec.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
-        spec.parts.forEachIndexed { i, part ->
-            val painter = if (part.head && headPainter != null) headPainter else parts.getOrNull(i)
-            painter?.let { p ->
-                val angle = OGPuppetRig.partAngle(spec, part, tSec, look01)
-                val sx = OGPuppetRig.partScaleX(spec, part, look01)
-                val offX = OGPuppetRig.partOffsetX(part, look01)
-                val offY = OGPuppetRig.partOffsetY(part)
-                Image(
-                    p, contentDescription = null, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        transformOrigin =
-                            if (part.head) TransformOrigin(spec.headCenterX, spec.headCenterY)
-                            else TransformOrigin(part.pivotX, part.pivotY)
-                        rotationZ = angle
-                        scaleX = sx
-                        translationX = offX * size.width
-                        translationY = offY * size.height
-                    },
-                )
+        // Movers: one canvas, each sprite drawn through its rig transform (parents compose in, z = list order).
+        Canvas(Modifier.fillMaxSize()) {
+            val world = OGPuppetRig.worldTransforms(spec, tSec, look01, size.width, size.height)
+            spec.parts.forEachIndexed { i, part ->
+                val painter = if (part.head && headPainter != null) headPainter else parts.getOrNull(i)
+                painter?.let { withTransform({ transform(world[i].toMatrix()) }) { drawFit(it) } }
             }
         }
+    }
+}
+
+internal fun OGAffine.toMatrix() = Matrix().also {
+    it[0, 0] = a; it[0, 1] = b
+    it[1, 0] = c; it[1, 1] = d
+    it[3, 0] = tx; it[3, 1] = ty
+}
+
+/** Draws [painter] like `Image(contentScale = Fit)` in this scope: scaled to fit, centred. */
+private fun DrawScope.drawFit(painter: Painter) {
+    val src = painter.intrinsicSize
+    if (src.isUnspecified || src.width <= 0f || src.height <= 0f) {
+        with(painter) { draw(size) }
+        return
+    }
+    val k = min(size.width / src.width, size.height / src.height)
+    val dst = Size(src.width * k, src.height * k)
+    translate((size.width - dst.width) / 2f, (size.height - dst.height) / 2f) {
+        with(painter) { draw(dst) }
     }
 }
 

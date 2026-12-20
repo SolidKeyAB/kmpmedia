@@ -6,6 +6,16 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `OGPuppetPart.parent` — attach a part to another part (a hand to an arm, eyes to the head): it moves
+  with its parent's swing, head turn and mirror and adds its own motion. `OGPuppetRig.worldTransforms`
+  + `OGAffine` give each part's transform. Gaze stays in screen space, so eyes on a flipped head still
+  look at the target. A pack with an unknown, ambiguous or looping parent is refused with the reason.
+  Packs without `parent` move exactly as before.
+
+### Changed
+- `OGPuppetView` draws the movers on one canvas through their rig transforms (needed for parent chains).
+
 ## [1.65.0] — 2026-12-20
 
 > **Audio, stage + haptics fixes** (from a Fable review). Adds permission-free haptics, fixes the audio

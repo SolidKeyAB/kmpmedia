@@ -95,6 +95,14 @@ val bee = OGPuppetSpec(
 | `tuckX` / `tuckY` | `0f` / `0f` | a static offset of this part within the frame (fraction of width / height) |
 | `gaze` | `0f` | this part **watches** the look target: it slides toward it by `gaze·look` (e.g. coal eyes / a mouth with no head to turn) |
 | `head` | `false` | this part is the **head**: it turns toward the look target (a tilt + mirror-flip about `headCenterX` / `headCenterY`) instead of a plain idle swing. At most one part should set this |
+| `parent` | `null` | the `res` of the part this one is attached to (`null` = the base). It moves with its parent (swing, head turn, mirror) and adds its own motion on top; its `gaze` slide stays in screen space, so eyes on a flipped head still look at the target |
+
+**Parenting.** A hand can hang off an arm, eyes off the head: set `parent` and the rig chains the
+transforms (forward kinematics). Pivots stay in the shared frame and drawing order stays the list order, so
+a child can draw under or over its parent, and a parent may be listed after its child. A pack whose
+`parent` names no part, names a sprite that more than one part uses, or loops back on itself is **refused**
+— `OGPuppetSpec` throws with the reason, `OGPuppet.decode` throws and `decodeOrNull` returns `null`.
+Packs without `parent` decode and move exactly as before.
 
 `headMirror` and `headLookInvert` solve the two gotchas of a cut-out head: a **symmetric** forward face
 (a bee) should tilt but **not** flip (`headMirror = false`), and when the drawn head faces the "wrong"
@@ -157,12 +165,14 @@ the **host app bundles** them (Android `res/drawable`, iOS bundle), resolved by 
 ## The pure rig — `OGPuppetRig`
 
 All pose math lives in `OGPuppetRig` with no Compose: `effectiveLook`, `figureFloat`, `figureBreathe`,
-`figureLean`, `figureRotation`, `partAngle`, `partScaleX`, `partOffsetX` / `partOffsetY`. Same inputs →
+`figureLean`, `figureRotation`, `partAngle`, `partScaleX`, `partOffsetX` / `partOffsetY`, and
+`worldTransforms` (each part's `OGAffine` in a given frame size, parents composed in). Same inputs →
 identical output on every platform, so it is directly unit-testable and the view is a thin renderer.
 
 ## Honest limits
 
 - Each part is a **flat raster** rotated about one joint — not a mesh deform (for that, see `OGRig`).
-- Movers rotate about a single pivot (no multi-bone chains); `OGPuppetPose` is one whole-figure beat.
+- Each mover rotates about one pivot; chains come from `parent` links (no IK, no separate bones, no
+  per-part keyframes). `OGPuppetPose` is one whole-figure beat.
 - A puppet's sprites are host-bundled assets, so unlike the vector packs a blind describe → movie model
   can't author one from scratch — but a tool (the Layer Cutter) or an app assembling its own art can.
