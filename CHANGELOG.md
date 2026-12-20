@@ -7,6 +7,10 @@ All notable changes to **KMPMedia** are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `haptics.OGHaptics` + `rememberOGHaptics()` — `perform(OGHaptic.TICK | SUCCESS | THUD | REJECT)` through
+  the system haptics, no permission needed (Android `View.performHapticFeedback`, no `VIBRATE`; iOS UIKit
+  feedback generators; web `navigator.vibrate`). Android below 11 has no double click, so `REJECT` plays
+  nothing there; `SUCCESS` uses the same click via `VIRTUAL_KEY`.
 - `OGSynthPlayer.pause()` / `resume()` — freeze all sound in place (e.g. app to background) and let
   the audio thread sleep; voices keep their position.
 - `OGAudioPlayer.setVolume(volume)`.
