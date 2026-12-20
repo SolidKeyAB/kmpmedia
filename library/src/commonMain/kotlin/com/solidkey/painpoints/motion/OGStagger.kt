@@ -3,9 +3,11 @@ package com.solidkey.painpoints.motion
 import kotlinx.serialization.Serializable
 
 /**
- * A small set of easing curves for motion-design timing. Each maps an input `0..1` to an output,
- * normally `0..1` (except [OVERSHOOT], which overshoots past `1` then settles — a "pop").
+ * The library's easing curves, shared by motion-design timing and keyframe tracks
+ * (`com.solidkey.painpoints.compositor.OGEasing` is an alias of this). Each maps an input `0..1` to
+ * an output, normally `0..1` (except the overshoot / anticipate curves, which leave that range).
  */
+@Serializable
 enum class OGEasing {
     /** Constant speed. */
     LINEAR,

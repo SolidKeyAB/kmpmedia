@@ -44,6 +44,36 @@ class OGParticleSystemTest {
     }
 
     @Test
+    fun codeBurst_spawnsAtTheGivenPoint_andIsDrawableAtOnce() {
+        val sys = OGParticleSpec(emissionRate = 0f, speed = 0f, lifetimeMs = 500f, lifetimeJitter = 0f, startSize = 0.05f, seed = 3).toSystem()
+        sys.update(16f)
+        assertTrue(sys.isSettled, "no emission and no burst: nothing to run")
+        sys.burst(10, x = 0.2f, y = 0.8f)
+        assertEquals(10, sys.count)
+        assertTrue(!sys.isSettled)
+        for (i in 0 until sys.count) {
+            assertEquals(0.2f, sys.x[i], 1e-6f); assertEquals(0.8f, sys.y[i], 1e-6f)
+            assertTrue(sys.size[i] > 0f, "outputs are filled before the next update")
+        }
+        repeat(40) { sys.update(16f) }
+        assertEquals(0, sys.count)
+        assertTrue(sys.isSettled, "settles again once the burst has died")
+    }
+
+    @Test
+    fun steadyEmitter_neverSettles_andOneShotSettlesAfterItDies() {
+        val steady = OGParticleSpec(emissionRate = 30f).toSystem()
+        repeat(10) { steady.update(16f) }
+        assertTrue(!steady.isSettled)
+        val oneShot = OGParticleSpec(emissionRate = 0f, burst = 5, lifetimeMs = 100f, lifetimeJitter = 0f).toSystem()
+        assertTrue(!oneShot.isSettled, "the opening burst has not fired yet")
+        oneShot.update(16f)
+        assertTrue(!oneShot.isSettled)
+        repeat(10) { oneShot.update(16f) }
+        assertTrue(oneShot.isSettled)
+    }
+
+    @Test
     fun maxParticles_capsTheBurst() {
         val sys = OGParticleSpec(burst = 1000, emissionRate = 0f, maxParticles = 50, lifetimeMs = 10_000f).toSystem()
         sys.update(16f)

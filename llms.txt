@@ -343,6 +343,7 @@ Every public entry point (composables, `Modifier.og*`, codec/preset objects, doc
 
 ### `com.solidkey.painpoints.audio.playing`
 - `OGAudioClip` — A named, time-bounded region ("clip") inside a single audio file — the primitive behind OGAudioSprite.
+- `OGAudioPlayer` — Plays one audio file (music, ambience, voice-over) — load, then play / pause / stop.
 - `OGAudioSprite` — Plays *slices* of a single audio file on demand — an audio sprite / sound atlas.
 - `OGAudioSpriteConfig` — Tuning for an OGAudioSprite.
 
@@ -665,6 +666,7 @@ Every public entry point (composables, `Modifier.og*`, codec/preset objects, doc
 - `OGParticleSpec` — The data-defined particle system: an emitter described as plain, serializable data — rate, lifetime, velocity cone, g…
 - `OGParticleSystem` — A live, compiled OGParticleSpec — a fixed-capacity particle simulation.
 - `OGParticleView()` — Draw and run a spec's particle system, filling this composable's bounds.
+- `OGParticleEmitter` — Fires particle bursts into an OGParticleView from code — tie one to the view with its `emitter` parameter, then call…
 - `OGParticles` — The codec + preset library for OGParticleSpec — decode a JSON particle pack (designer- or model-authored) into a live…
 
 ### `com.solidkey.painpoints.puppet`
