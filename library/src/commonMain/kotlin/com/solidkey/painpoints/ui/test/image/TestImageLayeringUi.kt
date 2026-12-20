@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.solidkey.painpoints.ui.test.image
 
 import com.solidkey.painpoints.utils.OGUUIDGenerator
@@ -22,6 +24,7 @@ import com.solidkey.painpoints.image.loading.OGSvgUrlType
 import com.solidkey.painpoints.image.transform.DefaultOGTransformationDialog
 import com.solidkey.painpoints.layer.*
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 @Composable
 fun TestImageLayeringUI() {
     val backgroundUrl = "https://upload.wikimedia.org/wikipedia/commons/4/4b/Tullgarns_slott_S%C3%B6dert%C3%A4lje.png"
@@ -227,11 +230,13 @@ fun TestImageLayeringUI() {
 }
 
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 data class CollectedLayerData(
     val layers: List<OGLayer>,
     val items: List<OGLayerItem>
 )
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 fun collectLayerItems(rootLayer: OGLayer): CollectedLayerData {
     val collectedLayers = mutableListOf<OGLayer>()
     val collectedItems = mutableListOf<OGLayerItem>()

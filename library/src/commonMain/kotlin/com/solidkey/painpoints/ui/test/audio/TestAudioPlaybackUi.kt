@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.solidkey.painpoints.ui.test.audio
 
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +30,7 @@ import com.solidkey.painpoints.audio.playing.OGAudioPlaybackConfig
 import com.solidkey.painpoints.audio.playing.OGAudioPlayer
 import com.solidkey.painpoints.source.OGSource
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 @Composable
 fun TestAudioPlaybackUI() {
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -197,6 +200,7 @@ fun TestAudioPlaybackUI() {
 }
 
 // ✅ Helper function to display audio source name
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 fun OGSource.displayName(): String {
     return when (this) {
         is OGSource.Url -> "🌍 URL: ${this.url}"

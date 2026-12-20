@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.solidkey.painpoints.ui.test.video
 
 import androidx.compose.foundation.background
@@ -43,6 +45,7 @@ import com.solidkey.painpoints.shape.OGShapeType
 import com.solidkey.painpoints.video.playing.OGPlayerConfig
 import com.solidkey.painpoints.video.playing.OGVideoPlaybackConfig
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 @Composable
 fun TestVideoPlaybackUI() {
     var videoUrl by remember { mutableStateOf("https://media.w3.org/2010/05/sintel/trailer.mp4") }

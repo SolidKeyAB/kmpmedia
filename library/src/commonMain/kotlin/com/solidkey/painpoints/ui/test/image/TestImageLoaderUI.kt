@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.solidkey.painpoints.ui.test.image
 
 import androidx.compose.foundation.background
@@ -40,6 +42,7 @@ import com.solidkey.painpoints.image.loading.OGSvgUrlType
 import com.solidkey.painpoints.image.svg.OGSVGView
 import com.solidkey.painpoints.source.OGSourceType
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 @Composable
 fun TestImageLoaderUI() {
     var imageUrl by remember { mutableStateOf("https://bellard.org/bpg/3.png") }

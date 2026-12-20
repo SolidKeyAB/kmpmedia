@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.solidkey.painpoints.ui.test
 
 import androidx.compose.foundation.clickable
@@ -29,6 +31,7 @@ import com.solidkey.painpoints.ui.test.image.TestImageProcessingUI
 import com.solidkey.painpoints.ui.test.image.TestSvgAnimationLoaderUI
 import com.solidkey.painpoints.ui.test.video.TestVideoPlaybackUI
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 @Composable
 fun TestMainUI() {
     var currentTest by remember { mutableStateOf<TestScreen?>(null) }
@@ -53,6 +56,7 @@ fun TestMainUI() {
     }
 }
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 @Composable
 fun TestMenuScreen(onTestSelected: (TestScreen) -> Unit) {
     Column(
@@ -90,6 +94,7 @@ fun TestMenuScreen(onTestSelected: (TestScreen) -> Unit) {
     }
 }
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 enum class TestScreen(val title: String) {
     ImageLoading("🖼️ Image Loading Test"),
     ImageProcessing("🖼️ Image Processing Test"),
