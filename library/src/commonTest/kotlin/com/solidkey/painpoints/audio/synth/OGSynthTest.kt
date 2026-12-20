@@ -936,6 +936,29 @@ class OGSynthTest {
     }
 
     @Test
+    fun engine_stays_busy_until_the_reverb_tail_has_rung_out() {
+        val engine = OGSynthEngine()
+        engine.start(blip(20f), 44100, reverb = 1f)
+        engine.pump(2000)
+        assertEquals(0, engine.activeVoices)
+        assertFalse(engine.isIdle, "the reverb tail is still sounding after the voice ended")
+        assertTrue(rms(engine.stereo(4096)) > 1e-5f, "the tail is audible, so the output must keep pulling")
+        engine.pump(6 * 44100)
+        assertTrue(engine.isIdle)
+        assertEquals(0f, rms(engine.stereo(4096)), 1e-7f, "once idle the reverb lines are cleared, nothing resurfaces")
+    }
+
+    @Test
+    fun dry_engine_goes_idle_right_after_the_limiter_flushes() {
+        val engine = OGSynthEngine()
+        assertTrue(engine.isIdle)
+        engine.start(blip(20f), 44100)
+        assertFalse(engine.isIdle)
+        engine.pump(2000)
+        assertTrue(engine.isIdle, "no reverb: idle once the voice and the look-ahead are done")
+    }
+
+    @Test
     fun infinite_voice_runs_until_released_then_fades() {
         val engine = OGSynthEngine()
         val loop = engine.start(OGSynth(OGSynthSpec(amplitude = 0.5f, sustain = 1f, releaseMs = 50f, durationMs = 0f)), 44100)

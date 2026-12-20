@@ -83,7 +83,6 @@ kotlin {
                 implementation(libs.material3)
                 implementation(libs.runtime)
                 implementation(libs.kermit)
-                implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.0")
             }
         }
 
@@ -103,11 +102,6 @@ kotlin {
                 implementation(libs.androidx.ui.android) // ✅ Android UI utilities
                 implementation(libs.androidx.ui.unit.android) // ✅ Android UI unit utilities
                 implementation(libs.compose.ui.tooling.preview) // ✅ Android Studio preview
-
-                // Ktor re-exported for Android consumers
-                api(libs.ktor.client.core)
-                api(libs.ktor.client.content.negotiation)
-                api(libs.ktor.serialization.kotlinx.json)
             }
         }
 
@@ -116,11 +110,6 @@ kotlin {
                 implementation(libs.runtime)
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(compose.ui)
-                api(libs.ktor.client.darwin) // Darwin engine for iOS
-                // Ktor re-exported for iOS consumers
-                api(libs.ktor.client.core)
-                api(libs.ktor.client.content.negotiation)
-                api(libs.ktor.serialization.kotlinx.json)
                 implementation(libs.kermit)
             }
         }

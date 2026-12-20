@@ -16,8 +16,10 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
     private var framesQueued = 0.0      // total frames posted since the context started
     private var idleBlocks = 0
     private val block = FloatArray(BLOCK_FRAMES * 2)
+    private var paused = false
 
     actual fun wake(): Boolean {
+        if (paused) return true   // the voice waits; resume() restarts the pump
         val h = handle ?: runCatching { ogWebAudioCreate(engine.sampleRate) }.getOrNull()?.also { handle = it } ?: return false
         ogWebAudioResume(h)
         idleBlocks = 0
@@ -29,9 +31,24 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
         return true
     }
 
-    actual fun close() {
+    actual fun pause() {
+        paused = true
+        stopPump()
+        handle?.let { ogWebAudioSuspend(it) }
+    }
+
+    actual fun resume() {
+        paused = false
+        if (handle != null) wake()
+    }
+
+    private fun stopPump() {
         if (timer >= 0) ogWebAudioStopTimer(timer)
         timer = -1
+    }
+
+    actual fun close() {
+        stopPump()
         handle?.let { ogWebAudioClose(it) }
         handle = null
     }
@@ -47,11 +64,8 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
             ogWebAudioPost(h, buf)
             framesQueued += BLOCK_FRAMES
         }
-        if (engine.activeVoices == 0) {
-            if (++idleBlocks * PUMP_MS >= IDLE_SEC * 1000) {
-                ogWebAudioStopTimer(timer)
-                timer = -1
-            }
+        if (engine.isIdle) {
+            if (++idleBlocks * PUMP_MS >= IDLE_SEC * 1000) stopPump()
         } else idleBlocks = 0
     }
 
@@ -112,6 +126,9 @@ private external fun ogWebAudioReady(h: JsAny): Boolean
 
 @JsFun("(h) => { if (h.ctx.state !== 'running') h.ctx.resume().catch(() => {}); }")
 private external fun ogWebAudioResume(h: JsAny)
+
+@JsFun("(h) => { h.ctx.suspend().catch(() => {}); }")
+private external fun ogWebAudioSuspend(h: JsAny)
 
 @JsFun("(h) => h.ctx.currentTime")
 private external fun ogWebAudioTime(h: JsAny): Double

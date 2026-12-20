@@ -51,8 +51,8 @@ Skiko. This is the future-facing web target; `jsLegacy` is not pursued.
 | `OGSVGDocument` / `OGSVGElement` / `parseSVGDocument` | `OGSVGParser.wasmJs.kt` | `DOMParser().parseFromString()` |
 | `OGPlatformBitmap` / `OGImageProcessor` / `extractBitmap` | `OGImageProcessor.wasmJs.kt` | Canvas 2D `drawImage` + `getImageData` |
 | `ImageBitmap.toPngBytes()` | `OGImageVector.wasmJs.kt` | Canvas 2D `toBlob`/`toDataURL` |
-| `OGAudioPlayer` | `OGAudioPlayer.wasmJs.kt` | Web Audio API `AudioContext` |
-| `OGAudioSprite` | `OGAudioSprite.wasmJs.kt` | Web Audio API buffer slice |
+| `OGAudioPlayer` | `OGAudioPlayer.wasmJs.kt` | `HTMLAudioElement` (URL sources only) |
+| `OGAudioSprite` | `OGAudioSprite.wasmJs.kt` | Web Audio `AudioBuffer` + `AudioBufferSourceNode` per clip (URL sources only) |
 | `ogVectorizeText()` | `OGTextVector.wasmJs.kt` | Canvas 2D `measureText` + path approximation |
 
 ### Stub / NotImplementedError (device hardware, complex encoding)

@@ -114,10 +114,17 @@ internal class OGSynthReverb(sampleRate: Int) {
         }
     }
 
+    /** Silence the tail: zero every delay line. */
+    fun clear() {
+        combL.forEach { it.clear() }; combR.forEach { it.clear() }
+        apL.forEach { it.clear() }; apR.forEach { it.clear() }
+    }
+
     private class Comb(n: Int) {
         private val buf = FloatArray(n)
         private var pos = 0
         private var store = 0f
+        fun clear() { buf.fill(0f); store = 0f }
         fun tick(input: Float, feedback: Float, damp: Float): Float {
             val y = buf[pos]
             store = y * (1f - damp) + store * damp
@@ -130,6 +137,7 @@ internal class OGSynthReverb(sampleRate: Int) {
     private class AllPass(n: Int) {
         private val buf = FloatArray(n)
         private var pos = 0
+        fun clear() = buf.fill(0f)
         fun tick(input: Float): Float {
             val b = buf[pos]
             buf[pos] = input + b * 0.5f

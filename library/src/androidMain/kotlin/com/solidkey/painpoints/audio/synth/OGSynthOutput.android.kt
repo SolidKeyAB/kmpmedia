@@ -8,7 +8,7 @@ import android.os.Build
 
 /**
  * Streams the engine through a stereo float `AudioTrack` (MODE_STREAM) from a dedicated thread. The blocking
- * `write` paces the loop; when no voice is sounding the track pauses and the thread sleeps until [wake].
+ * `write` paces the loop; when the engine is idle (or [pause]d) the track pauses and the thread sleeps until [wake] / [resume].
  */
 internal actual class OGSynthOutput actual constructor(private val engine: OGSynthEngine) {
 
@@ -16,6 +16,7 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
     private var thread: Thread? = null
     private var running = false
     private var wakeRequested = false
+    @Volatile private var paused = false
 
     actual fun wake(): Boolean {
         synchronized(lock) {
@@ -35,6 +36,15 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
         return true
     }
 
+    actual fun pause() {
+        synchronized(lock) { paused = true }
+    }
+
+    actual fun resume() {
+        synchronized(lock) { paused = false }
+        wake()
+    }
+
     actual fun close() {
         val t = synchronized(lock) {
             running = false
@@ -49,7 +59,7 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
         try {
             track.play()
             while (true) {
-                if (engine.activeVoices == 0 && !sleepUntilWoken(track)) break
+                if ((paused || engine.isIdle) && !sleepUntilWoken(track)) break
                 engine.render(block)
                 track.write(block, 0, block.size, AudioTrack.WRITE_BLOCKING)
             }
@@ -59,12 +69,12 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
         }
     }
 
-    /** Pause the track until a voice arrives; `false` when the output was closed instead. */
+    /** Pause the track until a voice arrives (and not paused); `false` when the output was closed instead. */
     private fun sleepUntilWoken(track: AudioTrack): Boolean {
         synchronized(lock) {
-            if (!wakeRequested) {
+            if (paused || !wakeRequested) {
                 track.pause()
-                while (running && !wakeRequested) lock.wait()
+                while (running && (paused || !wakeRequested)) lock.wait()
                 if (running) track.play()
             }
             wakeRequested = false

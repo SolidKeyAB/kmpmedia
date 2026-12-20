@@ -13,7 +13,8 @@ import com.solidkey.painpoints.source.OGSource
  * cutting each other off the way a single [OGAudioPlayer] would.
  *
  * Under the hood this reuses the platform media stack already in the library: Android plays each
- * window via media3/ExoPlayer clipping; iOS via `AVPlayer` seek + `forwardPlaybackEndTime`.
+ * window via media3/ExoPlayer clipping; iOS via `AVPlayer` seek + `forwardPlaybackEndTime`; web via a
+ * decoded Web Audio buffer played one window at a time.
  *
  * Typical use:
  * ```
