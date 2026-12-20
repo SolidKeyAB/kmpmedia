@@ -2,6 +2,7 @@ package com.solidkey.painpoints.puppet
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -20,6 +21,12 @@ import kotlin.math.sin
  * so a mover needs only its joint). [OGPuppetPart.pivotX]/[OGPuppetPart.pivotY] are the joint as a `0..1`
  * fraction of that frame; [OGPuppetPart.tuckX]/[tuckY] and [OGPuppetPart.gaze] are fractions of the frame
  * width/height. A **look** value is `-1..1` horizontally (−1 = hard left, +1 = hard right, 0 = centre).
+ *
+ * **Parenting.** A part may name a [OGPuppetPart.parent] (another part's [OGPuppetPart.res]): it then moves
+ * with that parent — the parent's swing, head turn and mirror carry it — and adds its own motion on top (forward
+ * kinematics, see [OGPuppetRig.worldTransforms]). Pivots stay in the shared frame, and drawing order stays the
+ * list order, so a child can draw over or under its parent. A spec whose parent links name no part, name a
+ * sprite used by more than one part, or loop back on themselves is rejected when built (and so when decoded).
  */
 @kotlinx.serialization.Serializable
 data class OGPuppetPart(
@@ -42,6 +49,10 @@ data class OGPuppetPart(
     /** This part is the HEAD: it turns toward the look target (a tilt + a mirror-flip in place about
      *  [OGPuppetSpec.headCenterX]/[headCenterY]) instead of a plain idle swing. At most one part should set this. */
     val head: Boolean = false,
+    /** The [res] of the part this one is attached to (`null` = attached to the base). The part follows its
+     *  parent's motion and adds its own; its [gaze] slide stays in screen space, so eyes on a mirrored head
+     *  still look toward the target. */
+    val parent: String? = null,
 )
 
 /**
@@ -80,8 +91,69 @@ data class OGPuppetSpec(
     val tiltDeg: Float = 1.5f,
     val name: String? = null,
 ) {
+    init {
+        val problems = parentProblems(parts)
+        require(problems.isEmpty()) { "Invalid puppet '${name ?: base}': " + problems.joinToString("; ") }
+    }
+
     /** The head part, if any (the one that turns toward the look target). */
     val headPart: OGPuppetPart? get() = parts.firstOrNull { it.head }
+}
+
+/** Every broken parent link in [parts]: an unknown or ambiguous parent name, or a loop. Empty = valid. */
+private fun parentProblems(parts: List<OGPuppetPart>): List<String> {
+    val byRes = parts.groupBy { it.res }
+    val problems = mutableListOf<String>()
+    parts.forEach { part ->
+        val parent = part.parent ?: return@forEach
+        val matches = byRes[parent].orEmpty()
+        when {
+            matches.isEmpty() -> problems += "part '${part.res}' names unknown parent '$parent'"
+            matches.size > 1 -> problems += "part '${part.res}' names parent '$parent', which ${matches.size} parts share"
+        }
+    }
+    if (problems.isNotEmpty()) return problems
+    parts.forEach { part ->
+        val seen = mutableSetOf(part.res)
+        var p = part.parent
+        while (p != null) {
+            if (!seen.add(p)) { problems += "part '${part.res}' is in a parent loop"; break }
+            p = byRes.getValue(p).single().parent
+        }
+    }
+    return problems
+}
+
+/**
+ * A 2D affine transform `x' = a·x + c·y + tx`, `y' = b·x + d·y + ty` (screen axes, y down). The rig's
+ * per-part result: [OGPuppetRig.worldTransforms] composes parents with [times].
+ */
+data class OGAffine(
+    val a: Float = 1f, val b: Float = 0f,
+    val c: Float = 0f, val d: Float = 1f,
+    val tx: Float = 0f, val ty: Float = 0f,
+) {
+    /** `this · other`: apply [other] first, then this. */
+    operator fun times(o: OGAffine) = OGAffine(
+        a = a * o.a + c * o.b, b = b * o.a + d * o.b,
+        c = a * o.c + c * o.d, d = b * o.c + d * o.d,
+        tx = a * o.tx + c * o.ty + tx, ty = b * o.tx + d * o.ty + ty,
+    )
+
+    fun mapX(x: Float, y: Float) = a * x + c * y + tx
+    fun mapY(x: Float, y: Float) = b * x + d * y + ty
+
+    companion object {
+        val Identity = OGAffine()
+        fun translate(x: Float, y: Float) = OGAffine(tx = x, ty = y)
+        fun scale(sx: Float, sy: Float) = OGAffine(a = sx, d = sy)
+        /** Rotation by [deg] degrees — clockwise on screen, like Compose's `rotationZ`. */
+        fun rotate(deg: Float): OGAffine {
+            val r = deg * (PI / 180.0).toFloat()
+            val cs = cos(r); val sn = sin(r)
+            return OGAffine(a = cs, b = sn, c = -sn, d = cs)
+        }
+    }
 }
 
 /**
@@ -145,4 +217,27 @@ object OGPuppetRig {
 
     /** A mover's vertical offset (fraction of height): its static tuck. */
     fun partOffsetY(part: OGPuppetPart): Float = part.tuckY
+
+    /**
+     * Each part's transform inside a [width]×[height] frame (any units, e.g. pixels), in list order: the
+     * parent's transform (if any), then the part's own tuck, swing / head turn and mirror about its pivot,
+     * then its [OGPuppetPart.gaze] slide in screen space. A part with no parent gets exactly the motion it
+     * had before parenting existed. The whole-figure breathe / lean / bend sit outside this, on the frame.
+     */
+    fun worldTransforms(spec: OGPuppetSpec, tSec: Float, look: Float, width: Float, height: Float): List<OGAffine> {
+        val index = spec.parts.withIndex().associate { (i, p) -> p.res to i }
+        val world = arrayOfNulls<OGAffine>(spec.parts.size)
+        fun resolve(i: Int): OGAffine = world[i] ?: run {
+            val part = spec.parts[i]
+            val ox = (if (part.head) spec.headCenterX else part.pivotX) * width
+            val oy = (if (part.head) spec.headCenterY else part.pivotY) * height
+            val local = OGAffine.translate(part.tuckX * width + ox, part.tuckY * height + oy) *
+                OGAffine.rotate(partAngle(spec, part, tSec, look)) *
+                OGAffine.scale(partScaleX(spec, part, look), 1f) *
+                OGAffine.translate(-ox, -oy)
+            val parentWorld = part.parent?.let { resolve(index.getValue(it)) } ?: OGAffine.Identity
+            (OGAffine.translate(part.gaze * look * width, 0f) * parentWorld * local).also { world[i] = it }
+        }
+        return spec.parts.indices.map(::resolve)
+    }
 }
