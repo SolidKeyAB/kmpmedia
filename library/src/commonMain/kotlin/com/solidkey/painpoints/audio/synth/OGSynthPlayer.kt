@@ -159,6 +159,16 @@ class OGSynthPlayer(val sampleRate: Int = ogDefaultOutputSampleRate()) {
     /** Stop every sound (short de-click fade). */
     fun stop() = engine.stopAll()
 
+    /**
+     * Freeze all sound where it is — e.g. when the app goes to the background — and let the audio
+     * thread sleep. Voices keep their place (a song resumes mid-bar); sounds played while paused
+     * wait. [resume] continues.
+     */
+    fun pause() = output.pause()
+
+    /** Continue after [pause]. */
+    fun resume() = output.resume()
+
     /** Stop everything and free the native audio output. The player can not be used afterwards. */
     fun release() {
         output.close()
@@ -201,6 +211,12 @@ internal expect class OGSynthOutput(engine: OGSynthEngine) {
      * could be started (no device, or no output on this platform yet).
      */
     fun wake(): Boolean
+
+    /** Hold all output (the engine is not pulled) until [resume]; [wake] does not restart it meanwhile. */
+    fun pause()
+
+    /** End a [pause] and continue pulling the engine. */
+    fun resume()
 
     /** Stop the audio thread and release native resources. */
     fun close()

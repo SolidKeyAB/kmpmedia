@@ -6,6 +6,29 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `OGSynthPlayer.pause()` / `resume()` — freeze all sound in place (e.g. app to background) and let
+  the audio thread sleep; voices keep their position.
+- `OGAudioPlayer.setVolume(volume)`.
+- Web: `OGAudioPlayer` (`HTMLAudioElement`) and `OGAudioSprite` (decoded Web Audio buffer, one
+  `AudioBufferSourceNode` per clip) now play — both were stubs. URL sources only.
+
+### Fixed
+- `OGAudioPlayer.stop()` on Android left the player unprepared, so a later `play()` stayed silent;
+  `stop()` now pauses and rewinds on every platform and keeps the file loaded.
+- `OGAudioPlayer.create()` releases the native player when it leaves composition (Android
+  `MediaPlayer` leaked); Android audio focus is now given back on pause/stop/reset; `pause()`/`stop()`
+  cancel a play queued before loading finished.
+- iOS `OGAudioPlayer` now honours `autoRepeat` and `volume`, removes its observers on `reset()`, and
+  loads `OGSource.Resource` with its `extension` (was always `mp3`).
+- Synth outputs (Android, iOS, web) no longer go quiet the moment the last voice ends: they keep
+  running until the reverb tail and the limiter look-ahead are done. The reverb is cleared when its
+  tail expires, so an old tail can no longer resurface under the next sound.
+
+### Removed
+- Unused dependencies Ktor 2.3.5 (was exported as `api` on Android/iOS) and `kotlinx-datetime`; the
+  library makes no network calls. Apps that used Ktor through KMPMedia must declare it themselves.
+
 ## [1.64.0] — 2026-12-20
 
 > **Graphics + sound batch** (from a Fable review). Everything is additive with defaults that keep the

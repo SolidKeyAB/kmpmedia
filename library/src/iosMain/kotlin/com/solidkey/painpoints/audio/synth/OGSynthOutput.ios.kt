@@ -26,12 +26,24 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
     // Interleaved stereo scratch, sized for the largest common Core Audio slice so the render
     // callback never allocates (it only grows if the system ever asks for more).
     private var block = FloatArray(4096 * 2)
+    private var paused = false
 
     actual fun wake(): Boolean {
+        if (paused) return true   // the voice waits; resume() starts the engine
         val av = avEngine ?: build().also { avEngine = it }
         if (av.isRunning()) return true
         av.prepare()
         return av.startAndReturnError(null)
+    }
+
+    actual fun pause() {
+        paused = true
+        avEngine?.pause()
+    }
+
+    actual fun resume() {
+        paused = false
+        if (avEngine != null) wake()
     }
 
     actual fun close() {
@@ -62,7 +74,7 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
             left[i] = block[2 * i]
             right?.set(i, block[2 * i + 1])
         }
-        if (engine.activeVoices == 0) isSilence?.pointed?.value = true
+        if (engine.isIdle) isSilence?.pointed?.value = true
     }
 }
 

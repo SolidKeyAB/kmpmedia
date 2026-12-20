@@ -166,6 +166,7 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
     private val limiter = OGSynthLimiter(sampleRate)
     private var reverbTail = 0L          // samples of reverb tail left to run after the last send
     private val reverbTailSamples = 6L * sampleRate
+    private var drainFrames = 0          // limiter look-ahead still to flush after the last voice
 
     /** Overall output gain `0..2`. */
     @Volatile var masterVolume: Float = 1f
@@ -191,6 +192,13 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
 
     /** Number of voices currently sounding (including ones fading out). */
     val activeVoices: Int get() = voices.load().count { it.isPlaying }
+
+    /**
+     * Nothing left to hear: no voice is sounding, the reverb tail has run out and the limiter's
+     * look-ahead has flushed. Outputs go quiet on this, not on [activeVoices], so a sound's reverb
+     * tail and its last few samples are not cut off. Audio thread.
+     */
+    internal val isIdle: Boolean get() = reverbTail <= 0 && drainFrames <= 0 && activeVoices == 0
 
     /**
      * Add [source] (generated at [sourceRate] Hz) as a new voice on [bus] at [volume], [pan] and
@@ -240,10 +248,13 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
     private fun renderBlock() {
         sfx.fill(0f); music.fill(0f); send.fill(0f)
         val current = voices.load()
+        var anyVoice = false
         for (k in current.indices) {   // index loop: no iterator allocation on the audio thread
             val voice = current[k]
+            if (voice.isPlaying) anyVoice = true
             voice.mixInto(if (voice.bus == OGSynthBus.MUSIC) music else sfx, send, scratch)
         }
+        drainFrames = if (anyVoice) limiter.lookahead else drainFrames - BLOCK_FRAMES
 
         // Duck: a peak follower on the SFX bus (instant attack, ~250 ms release) pulls MUSIC down.
         var peak = 0f
@@ -269,6 +280,8 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
             reverbUnit.damping = reverbDamping
             reverbUnit.process(send, block, BLOCK_FRAMES)
             reverbTail -= BLOCK_FRAMES
+            // Tail done: drop what is left in the delay lines so it can't resurface under the next sound.
+            if (reverbTail <= 0) reverbUnit.clear()
         }
 
         for (i in 0 until BLOCK_FRAMES) {
