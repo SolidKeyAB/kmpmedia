@@ -534,6 +534,9 @@ Every public entry point (composables, `Modifier.og*`, codec/preset objects, doc
 - `OGGlassSpec` — Glass — a round "look-behind-glass" lens laid over any content: a magnifier (zoom > 1), a minifier (zoom < 1), and/or…
 - `OGGlass()` — Lay a fixed, movable glass lens (spec) over content — a magnifier / minifier / coloured glass (see OGGlassSpec).
 
+### `com.solidkey.painpoints.haptics`
+- `OGHaptics` — Plays OGHaptic feedback through the platform's own system haptics.
+
 ### `com.solidkey.painpoints.image`
 - `OGImageView()`
 
