@@ -6,6 +6,11 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.65.0] — 2026-12-20
+
+> **Audio, stage + haptics fixes** (from a Fable review). Adds permission-free haptics, fixes the audio
+> players on every platform and drops the unused Ktor/kotlinx-datetime dependencies — see *Removed*.
+
 ### Added
 - `haptics.OGHaptics` + `rememberOGHaptics()` — `perform(OGHaptic.TICK | SUCCESS | THUD | REJECT)` through
   the system haptics, no permission needed (Android `View.performHapticFeedback`, no `VIBRATE`; iOS UIKit
