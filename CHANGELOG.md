@@ -25,6 +25,11 @@ All notable changes to **KMPMedia** are documented here. The format follows
   JSON-compatible; code compiled against the old enum class must be recompiled.
 - `OGParticleView` stops its frame loop once nothing is alive and nothing more will spawn.
 
+### Deprecated
+- The `com.solidkey.painpoints.ui.test` screens (`TestMainUI`, `TestScreen`, `Test*UI`,
+  `collectLayerItems`, `OGSource.displayName`) are demo code, not library API. They move to the
+  demo app and will be removed in 2.0.
+
 ### Fixed
 - `OGAudioPlayer.stop()` on Android left the player unprepared, so a later `play()` stayed silent;
   `stop()` now pauses and rewinds on every platform and keeps the file loaded.

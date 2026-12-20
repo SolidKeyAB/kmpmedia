@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.solidkey.painpoints.ui.test.image
 
 import androidx.compose.foundation.layout.*
@@ -16,6 +18,7 @@ import com.solidkey.painpoints.image.processing.OGColorFilter
 import com.solidkey.painpoints.image.processing.OGImageTransformation
 import com.solidkey.painpoints.source.OGSourceType
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 @Composable
 fun TestImageProcessingUI() {
     var imageUrl by remember { mutableStateOf("https://bellard.org/bpg/3.png") }

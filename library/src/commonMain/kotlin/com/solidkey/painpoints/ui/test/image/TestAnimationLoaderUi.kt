@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.solidkey.painpoints.ui.test.image
 
 import androidx.compose.foundation.background
@@ -36,6 +38,7 @@ import com.solidkey.painpoints.image.loading.SAMPLE_ANIMATED_SVG_FILE_NAME
 import com.solidkey.painpoints.image.loading.seedSvgFile
 import com.solidkey.painpoints.image.svg.animation.OGSVGAnimationPlayer
 
+@Deprecated("Demo/test screen, not library API. It moves to the KMPMedia demo app and is removed in 2.0.")
 @Composable
 fun TestSvgAnimationLoaderUI() {
     // Default to a genuinely ANIMATED remote SVG so "Load from URL" visibly moves
