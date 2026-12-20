@@ -6,6 +6,10 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.66.0] — 2026-12-20
+
+> **Puppet parenting.** Cut-out puppet parts can hang off other parts (a hand on an arm, eyes on the head).
+
 ### Added
 - `OGPuppetPart.parent` — attach a part to another part (a hand to an arm, eyes to the head): it moves
   with its parent's swing, head turn and mirror and adds its own motion. `OGPuppetRig.worldTransforms`
