@@ -6,6 +6,11 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- `OGFlame.CANDLE` (and any single-tongue `OGFlameSpec`) now burns at the centre of its view. Each
+  tongue's root was jittered by up to half its slot, and a lone tongue's slot is the whole width, so
+  the candle sat at the left edge. Fires with several tongues are unchanged.
+
 ### Internal
 - Performance gates in CI. A frame-cost test draws every fog, flame, aurora, vortex, lightning and
   particle preset into a counting canvas and fails when a preset's worst frame exceeds its draw-call,

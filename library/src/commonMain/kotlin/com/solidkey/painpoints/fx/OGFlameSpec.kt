@@ -102,8 +102,10 @@ fun flameTongues(spec: OGFlameSpec, timeSec: Float): List<OGFlameTongue> {
     val n = spec.tongues.coerceIn(1, 60)
     val oct = spec.octaves.coerceIn(1, 8)
     return List(n) { k ->
-        // Spread roots across the base, with a touch of hashed jitter so they don't look combed.
-        val rootX = (k + 0.5f) / n + OGFxMath.hashSigned(k * 5 + 1, spec.seed) * (0.5f / n)
+        // Spread roots across the base, with a touch of hashed jitter so they don't look combed. A lone
+        // tongue has no neighbours to comb against, so it stays centred (its slot is the whole width).
+        val jitter = if (n > 1) OGFxMath.hashSigned(k * 5 + 1, spec.seed) * (0.5f / n) else 0f
+        val rootX = (k + 0.5f) / n + jitter
         val hJit = 1f + spec.heightJitter * OGFxMath.hashSigned(k * 3 + 7, spec.seed)
         // Fast height pulsing; fbm is ~[-1,1] so flicker scales the crown up and down.
         val flick = 1f + spec.flicker * OGFxNoise.fbm(timeSec * spec.flickerSpeed + k * 2.3f, 0f, oct, spec.seed + 61)

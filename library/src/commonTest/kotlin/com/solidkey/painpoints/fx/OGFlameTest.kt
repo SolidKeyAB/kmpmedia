@@ -96,4 +96,13 @@ class OGFlameTest {
         assertTrue(edgeBaseY0 < centerBaseY, "left edge root should be elevated compared to center")
         assertTrue(edgeBaseY8 < centerBaseY, "right edge root should be elevated compared to center")
     }
+
+    @Test
+    fun aSingleTongueIsRootedAtTheCentre() {
+        // With one tongue its jitter slot is the whole width; jittering it put CANDLE at the left edge.
+        for (seed in listOf(OGFlame.CANDLE.seed, 1, 42, 999)) {
+            val root = flameTongues(OGFlame.CANDLE.copy(seed = seed).sanitized(), 0f)[0].spine.first().x
+            assertTrue(abs(root - 0.5f) < 1e-6f, "seed $seed: lone tongue rooted at x=$root, expected 0.5")
+        }
+    }
 }
