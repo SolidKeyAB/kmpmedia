@@ -43,6 +43,11 @@ All notable changes to **KMPMedia** are documented here. The format follows
   is ripped off and spun up into the vortex, and the funnel ropes back up into the cloud.
   Not yet tuned on a device.
 
+### Internal
+- Public-API guard. The binary-compatibility-validator records the whole public API (Android, plus
+  the iOS and wasm klibs) in `library/api/`, and CI fails when it changes without a re-dump. A removed
+  or changed signature now shows up in review as a diff instead of breaking users after a release.
+
 ## [1.67.0] — 2026-12-23
 
 > **Stereo synth songs.** Each track of an `OGSynthSong` can sit at its own place in the stereo field.

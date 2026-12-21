@@ -55,13 +55,14 @@ jobs:
       - name: 🛠 Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: 🍎🌐 iOS frameworks + iOS-sim tests, wasm + browser tests
+      - name: 🍎🌐 iOS frameworks + iOS-sim tests, wasm + browser tests, public-API check
         run: >
           ./gradlew
           :library:linkDebugFrameworkIosArm64 :library:linkReleaseFrameworkIosArm64
           :library:linkDebugFrameworkIosSimulatorArm64 :library:linkReleaseFrameworkIosSimulatorArm64
           :library:iosSimulatorArm64Test
           :library:wasmJsJar :library:wasmJsBrowserTest
+          :library:apiCheck
 
       # Gradle's console only shows a failing browser test as a bare "Error"; the XML/HTML reports
       # carry the real message and stack.
