@@ -6,6 +6,13 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Internal
+- Performance gates in CI. A frame-cost test draws every fog, flame, aurora, vortex, lightning and
+  particle preset into a counting canvas and fails when a preset's worst frame exceeds its draw-call,
+  path, layer or clip budget. An allocation test fails when particle updates or cloth steps allocate
+  per frame. A golden-signature test rasterizes the same presets and fails when one visibly changes
+  (it vanishes, moves, doubles or goes solid). See `docs/DEVELOPING.md`.
+
 ## [1.66.0] — 2026-12-20
 
 > **Puppet parenting.** Cut-out puppet parts can hang off other parts (a hand on an arm, eyes on the head).
