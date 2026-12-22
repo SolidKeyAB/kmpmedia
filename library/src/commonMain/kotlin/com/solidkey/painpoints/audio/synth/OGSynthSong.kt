@@ -72,7 +72,7 @@ data class OGSynthSong(
      * Streaming [OGAudioSource] that mixes all tracks as it goes — each note is synthesized only when
      * the playhead reaches it. Plug it into `rememberOGAudioReactive` to drive visuals off a song.
      */
-    class Player(val song: OGSynthSong) : OGAudioSource, OGReleasable {
+    class Player(val song: OGSynthSong) : OGStereoSource, OGReleasable {
 
         init { song.requireValid() }
 
@@ -85,7 +85,10 @@ data class OGSynthSong(
         private val stemLevels = FloatArray(song.tracks.size) { song.tracks[it].intensity }
         private val mixer = OGSynthMixer(players).apply {
             gainStep = 1f / (STEM_FADE_SEC * song.sampleRate)
-            song.tracks.forEachIndexed { k, t -> gains[k] = if (t.intensity <= 0f) 1f else 0f }
+            song.tracks.forEachIndexed { k, t ->
+                gains[k] = if (t.intensity <= 0f) 1f else 0f
+                pans[k] = t.pan.coerceIn(-1f, 1f)
+            }
         }
 
         /**
@@ -104,10 +107,22 @@ data class OGSynthSong(
         /** Release the notes currently sounding and play nothing further. */
         override fun noteOff() = players.forEach { it.noteOff() }
 
-        override fun read(out: FloatArray): Int {
+        /** Point every stem's fade target at the current [intensity] before a mixer pass. */
+        private fun applyIntensity() {
             val level = intensity
             for (k in stemLevels.indices) mixer.targets[k] = if (stemLevels[k] <= level) 1f else 0f
+        }
+
+        /** Mono mixdown (every track summed to centre); drives reactive meters and offline render. */
+        override fun read(out: FloatArray): Int {
+            applyIntensity()
             return mixer.read(out)
+        }
+
+        /** Stereo mixdown that honours each track's [OGSynthTrack.pan]; used by live playback. */
+        override fun readStereo(out: FloatArray): Int {
+            applyIntensity()
+            return mixer.readStereo(out)
         }
 
         private companion object {

@@ -6,6 +6,14 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `OGSynthTrack.pan` (`-1` left .. `1` right) places each track of an `OGSynthSong` in the stereo
+  field during live playback (`OGSynthPlayer.playSong`). Before this, a song played as one mono voice
+  with a single pan. The voice's own `pan` now works as a master balance on top. The mono mixdown
+  (`OGSynthSong.render()`, reactive meters) ignores track pan and is unchanged.
+- `OGStereoSource`: an `OGAudioSource` that can also read itself as interleaved stereo (`readStereo`).
+  `OGSynthSong.Player` implements it.
+
 ## [1.66.0] — 2026-12-20
 
 > **Puppet parenting.** Cut-out puppet parts can hang off other parts (a hand on an arm, eyes on the head).

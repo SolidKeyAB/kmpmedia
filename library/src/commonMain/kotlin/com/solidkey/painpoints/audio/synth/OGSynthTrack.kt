@@ -25,6 +25,11 @@ import kotlin.math.roundToLong
  * [intensity] makes the track an adaptive **stem**: it fades in while the song player's
  * [OGSynthSong.Player.intensity] is at or above it and out when it drops below (`0` = always on).
  *
+ * [pan] places the track in the stereo field (`-1` = hard left, `0` = centre, `1` = hard right), so a
+ * song can be spread into a wide image (bass centred, pads apart) instead of every track stacking in
+ * the middle. It only takes effect when the song is heard in stereo (live playback via
+ * [OGSynthPlayer.playSong] or [OGSynthSong.Player.readStereo]); the mono mixdown ignores it.
+ *
  * Compose multiple tracks into an [OGSynthSong] to get harmony, bass lines, and percussion together.
  */
 @Serializable
@@ -41,6 +46,7 @@ data class OGSynthTrack(
     val instrument: OGSynthSpec? = null,
     val ringOut: Boolean = false,
     val intensity: Float = 0f,
+    val pan: Float = 0f,
 ) {
 
     /** Total duration in ms at [bpm] (sum of all note lengths). [bpm] only matters for notes using beats. */
