@@ -19,6 +19,35 @@ internal fun ogSoftClip(x: Float): Float {
 }
 
 /**
+ * **Balance** pan law shared by every stereo placement in the synth (a voice's [pan], a song track's
+ * [OGSynthTrack.pan]): the centre plays the sound unchanged in both channels, and moving off-centre
+ * attenuates only the far channel, so a hard-panned sound carries about 3 dB less power than centred. `pan` is `-1` (left) .. `0` (centre) .. `1`
+ * (right). Having one definition keeps the per-voice and per-track images identical.
+ */
+internal fun ogLeftGain(volume: Float, pan: Float) = volume * minOf(1f, 1f - pan)
+internal fun ogRightGain(volume: Float, pan: Float) = volume * minOf(1f, 1f + pan)
+
+/**
+ * An [OGAudioSource] that can also render itself **already placed in the stereo field** as interleaved
+ * `L, R, L, R, …` — used when a source mixes several independently-panned parts (an [OGSynthSong] whose
+ * tracks have their own [OGSynthTrack.pan]) that a single mono stream could not carry.
+ *
+ * When a voice's source is an [OGStereoSource], [OGSynthEngine] reads it with [readStereo] and applies
+ * only volume (and the voice's own [OGSynthVoice.pan] as a master balance on top); the per-part
+ * placement is the source's own. The reverb send is fed from the pre-pan mono sum, so a part's reverb
+ * level does not depend on where it is panned. Consumers that only need mono — the reactive meters and the offline
+ * mixdown — keep calling [OGAudioSource.read], which sums every part to centre as before.
+ */
+interface OGStereoSource : OGAudioSource {
+    /**
+     * Write up to `mono.size` interleaved stereo frames (`L, R, L, R, …`) into [out]
+     * (`2 * mono.size` floats) and the same frames' **pre-pan** mono sum into [mono]. Return the number
+     * of frames written (`0` if none this call). Non-blocking, like [OGAudioSource.read].
+     */
+    fun readStereo(out: FloatArray, mono: FloatArray): Int
+}
+
+/**
  * Streams the plain sum of several same-rate [OGAudioSource]s — no limiting here, so a scene or song
  * inside [OGSynthPlayer] is limited exactly once, by the master limiter. Offline renders
  * ([OGSynthScene.render], [OGSynthSong.render]) soft-limit their finished mix once with [ogSoftClip].
@@ -34,26 +63,58 @@ internal class OGSynthMixer(private val sources: List<OGAudioSource>) {
     val targets = FloatArray(sources.size) { 1f }
     var gainStep = 1f
 
+    /** Per-source stereo pan (`-1`..`1`), applied only by [readStereo]; `0` = centre (the mono default). */
+    val pans = FloatArray(sources.size) { 0f }
+
+    /** Mono sum of every source into [out]. */
     fun read(out: FloatArray): Int {
         out.fill(0f)
+        return mix(out.size) { k, n ->
+            for (i in 0 until n) out[i] += temp[i]
+        }
+    }
+
+    /**
+     * Like [read] but also places each source at its [pans] position into interleaved stereo [out]
+     * (`2 * mono.size` floats), with the same stem [gains] ramp. [mono] gets the pre-pan sum ([read]).
+     */
+    fun readStereo(out: FloatArray, mono: FloatArray): Int {
+        out.fill(0f)
+        mono.fill(0f)
+        return mix(mono.size) { k, n ->
+            val gl = ogLeftGain(1f, pans[k])
+            val gr = ogRightGain(1f, pans[k])
+            for (i in 0 until n) {
+                val s = temp[i]
+                mono[i] += s
+                out[2 * i] += s * gl
+                out[2 * i + 1] += s * gr
+            }
+        }
+    }
+
+    /**
+     * Read `frames` frames of each source into [temp], apply its stem gain ramp in place, and hand the
+     * result to [add]. Returns the longest frame count any source produced. Inline, so the audio
+     * thread allocates no lambda.
+     */
+    private inline fun mix(frames: Int, add: (k: Int, n: Int) -> Unit): Int {
         // Sources size their chunk from the array they get, so the scratch buffer must match exactly.
-        if (temp.size != out.size) temp = FloatArray(out.size)
+        if (temp.size != frames) temp = FloatArray(frames)
         var maxWritten = 0
         for (k in sources.indices) {   // index loop: no iterator allocation on the audio thread
-            val source = sources[k]
             temp.fill(0f)
-            val n = source.read(temp)
+            val n = sources[k].read(temp)
             var g = gains[k]
             val t = targets[k]
-            if (g == 1f && t == 1f) {
-                for (i in 0 until n) out[i] += temp[i]
-            } else {
+            if (g != 1f || t != 1f) {
                 for (i in 0 until n) {
                     g = if (g < t) minOf(t, g + gainStep) else maxOf(t, g - gainStep)
-                    out[i] += temp[i] * g
+                    temp[i] *= g
                 }
                 gains[k] = g
             }
+            add(k, n)
             if (n > maxWritten) maxWritten = n
         }
         return maxWritten

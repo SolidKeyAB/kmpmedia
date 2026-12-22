@@ -6,7 +6,8 @@ import kotlin.concurrent.Volatile
 
 /**
  * A complete musical composition: one or more [tracks] (melody, bass, percussion…) that play
- * simultaneously and are mixed down to a single mono output.
+ * simultaneously. Each track can sit at its own [OGSynthTrack.pan] when played live; the offline
+ * [render] is a mono mixdown.
  *
  * Songs are **fully synthesized** — no assets, no network. The DSP is the same [OGSynth] engine
  * used by [OGSynthSpec]/[OGSynthScene]; songs are note sequences layered on top.
@@ -46,6 +47,7 @@ data class OGSynthSong(
      * or a note uses beats while [bpm] is not positive.
      */
     fun requireValid() {
+        require(tracks.all { it.pan in -1f..1f }) { "track pan must be in -1..1, got ${tracks.map { it.pan }}" }
         require(tracks.all { it.sampleRate == sampleRate }) {
             "all tracks must share one sampleRate, got ${tracks.map { it.sampleRate }.distinct()}"
         }
@@ -72,7 +74,7 @@ data class OGSynthSong(
      * Streaming [OGAudioSource] that mixes all tracks as it goes — each note is synthesized only when
      * the playhead reaches it. Plug it into `rememberOGAudioReactive` to drive visuals off a song.
      */
-    class Player(val song: OGSynthSong) : OGAudioSource, OGReleasable {
+    class Player(val song: OGSynthSong) : OGStereoSource, OGReleasable {
 
         init { song.requireValid() }
 
@@ -85,7 +87,10 @@ data class OGSynthSong(
         private val stemLevels = FloatArray(song.tracks.size) { song.tracks[it].intensity }
         private val mixer = OGSynthMixer(players).apply {
             gainStep = 1f / (STEM_FADE_SEC * song.sampleRate)
-            song.tracks.forEachIndexed { k, t -> gains[k] = if (t.intensity <= 0f) 1f else 0f }
+            song.tracks.forEachIndexed { k, t ->
+                gains[k] = if (t.intensity <= 0f) 1f else 0f
+                pans[k] = t.pan
+            }
         }
 
         /**
@@ -104,10 +109,22 @@ data class OGSynthSong(
         /** Release the notes currently sounding and play nothing further. */
         override fun noteOff() = players.forEach { it.noteOff() }
 
-        override fun read(out: FloatArray): Int {
+        /** Point every stem's fade target at the current [intensity] before a mixer pass. */
+        private fun applyIntensity() {
             val level = intensity
             for (k in stemLevels.indices) mixer.targets[k] = if (stemLevels[k] <= level) 1f else 0f
+        }
+
+        /** Mono mixdown (every track summed to centre); drives reactive meters and offline render. */
+        override fun read(out: FloatArray): Int {
+            applyIntensity()
             return mixer.read(out)
+        }
+
+        /** Stereo mixdown that honours each track's [OGSynthTrack.pan]; used by live playback. */
+        override fun readStereo(out: FloatArray, mono: FloatArray): Int {
+            applyIntensity()
+            return mixer.readStereo(out, mono)
         }
 
         private companion object {

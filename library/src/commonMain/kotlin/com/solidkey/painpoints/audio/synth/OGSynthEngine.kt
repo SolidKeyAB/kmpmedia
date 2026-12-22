@@ -43,7 +43,9 @@ class OGSynthVoice internal constructor(
 
     /**
      * Stereo position `-1` (left) .. `0` (centre) .. `1` (right). Balance law: the centre plays the
-     * sound unchanged in both channels; moving off-centre attenuates the far channel only.
+     * sound unchanged in both channels; moving off-centre attenuates the far channel only. For an
+     * [OGStereoSource] (a song with panned tracks) this is a master balance on top of the source's own
+     * placement: `pan = 1` silences the left channel, including a hard-left track.
      */
     @Volatile
     var pan: Float = pan.coerceIn(-1f, 1f)
@@ -72,28 +74,39 @@ class OGSynthVoice internal constructor(
 
     private var releaseApplied = false
     private var fadeRemaining = -1   // < 0 = not fading
-    private var gainL = leftGain(this.volume, this.pan)
-    private var gainR = rightGain(this.volume, this.pan)
+    private var gainL = ogLeftGain(this.volume, this.pan)
+    private var gainR = ogRightGain(this.volume, this.pan)
     private var sendGain = this.volume * this.reverb
 
     /**
      * Add this voice's next `scratch.size` frames into the interleaved stereo [mix]
      * (`2 * scratch.size` floats) and its reverb send into mono [send], ramping the gains to the
      * current [volume]/[pan]/[reverb]. Returns `false` once the voice is finished and should be dropped.
+     *
+     * A mono [source] is read into [scratch] and placed by this voice's [pan]. An [OGStereoSource] is
+     * read already placed (its parts carry their own pan) into [stereoScratch] (`2 * scratch.size`),
+     * with its pre-pan mono sum in [scratch]; the voice's [pan] then acts as a master balance on top.
+     * Either way the reverb send is fed from the pre-pan mono signal in [scratch].
      */
-    internal fun mixInto(mix: FloatArray, send: FloatArray, scratch: FloatArray): Boolean {
+    internal fun mixInto(mix: FloatArray, send: FloatArray, scratch: FloatArray, stereoScratch: FloatArray): Boolean {
         when (state.load()) {
             FINISHED -> return false
             RELEASE_REQUESTED -> if (!releaseApplied) { (source as OGReleasable).noteOff(); releaseApplied = true }
             STOP_REQUESTED -> if (fadeRemaining < 0) fadeRemaining = DECLICK_SAMPLES
         }
         val frames = scratch.size
-        scratch.fill(0f)
-        val n = source.read(scratch)
+        val stereo = source is OGStereoSource
+        val n: Int
+        if (stereo) {
+            n = (source as OGStereoSource).readStereo(stereoScratch, scratch)
+        } else {
+            scratch.fill(0f)
+            n = source.read(scratch)
+        }
         val v = volume
         val p = pan
-        val targetL = leftGain(v, p)
-        val targetR = rightGain(v, p)
+        val targetL = ogLeftGain(v, p)
+        val targetR = ogRightGain(v, p)
         val stepL = (targetL - gainL) / frames
         val stepR = (targetR - gainR) / frames
         val targetSend = v * reverb
@@ -102,17 +115,20 @@ class OGSynthVoice internal constructor(
         var gr = gainR
         var gs = sendGain
         for (i in 0 until n) {
-            var s = scratch[i]
+            var m = scratch[i]
+            var sL = if (stereo) stereoScratch[2 * i] else m
+            var sR = if (stereo) stereoScratch[2 * i + 1] else m
             if (fadeRemaining >= 0) {
-                s *= fadeRemaining.toFloat() / DECLICK_SAMPLES
+                val f = fadeRemaining.toFloat() / DECLICK_SAMPLES
+                m *= f; sL *= f; sR *= f
                 if (fadeRemaining > 0) fadeRemaining--
             }
             gl += stepL
             gr += stepR
             gs += stepSend
-            mix[2 * i] += s * gl
-            mix[2 * i + 1] += s * gr
-            if (gs != 0f) send[i] += s * gs
+            mix[2 * i] += sL * gl
+            mix[2 * i + 1] += sR * gr
+            if (gs != 0f) send[i] += m * gs
         }
         gainL = targetL
         gainR = targetR
@@ -130,9 +146,6 @@ class OGSynthVoice internal constructor(
         const val STOP_REQUESTED = 2
         const val FINISHED = 3
         const val DECLICK_SAMPLES = 256   // ≈ 6 ms at 44.1 kHz
-
-        fun leftGain(volume: Float, pan: Float) = volume * minOf(1f, 1f - pan)
-        fun rightGain(volume: Float, pan: Float) = volume * minOf(1f, 1f + pan)
     }
 }
 
@@ -157,6 +170,7 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
 
     private val voices = AtomicReference<List<OGSynthVoice>>(emptyList())
     private val scratch = FloatArray(BLOCK_FRAMES)
+    private val stereoScratch = FloatArray(BLOCK_FRAMES * 2)
     private val sfx = FloatArray(BLOCK_FRAMES * 2)
     private val music = FloatArray(BLOCK_FRAMES * 2)
     private val send = FloatArray(BLOCK_FRAMES)
@@ -252,7 +266,7 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
         for (k in current.indices) {   // index loop: no iterator allocation on the audio thread
             val voice = current[k]
             if (voice.isPlaying) anyVoice = true
-            voice.mixInto(if (voice.bus == OGSynthBus.MUSIC) music else sfx, send, scratch)
+            voice.mixInto(if (voice.bus == OGSynthBus.MUSIC) music else sfx, send, scratch, stereoScratch)
         }
         drainFrames = if (anyVoice) limiter.lookahead else drainFrames - BLOCK_FRAMES
 
