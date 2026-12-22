@@ -2,7 +2,9 @@ package com.solidkey.painpoints.audio.synth
 
 import kotlin.math.sqrt
 import kotlin.test.Test
+import com.solidkey.painpoints.audio.reactive.OGAudioSource
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -34,7 +36,7 @@ class OGSynthSongPanTest {
     }
 
     private fun renderStereo(song: OGSynthSong): FloatArray =
-        FloatArray(frames * 2).also { OGSynthSong.Player(song).readStereo(it) }
+        FloatArray(frames * 2).also { OGSynthSong.Player(song).readStereo(it, FloatArray(frames)) }
 
     @Test
     fun hard_left_track_only_feeds_the_left_channel() {
@@ -79,5 +81,68 @@ class OGSynthSongPanTest {
         val a = FloatArray(frames).also { OGSynthSong.Player(panned).read(it) }
         val b = FloatArray(frames).also { OGSynthSong.Player(centred).read(it) }
         for (i in a.indices) assertEquals(a[i], b[i], 0f, "mono mixdown must not depend on pan (sample $i)")
+    }
+    // ---- the shipped live path: OGSynthVoice.mixInto / OGSynthEngine.render ----
+
+    private val block = OGSynthEngine.BLOCK_FRAMES
+
+    /** One [OGSynthVoice.mixInto] block; returns (interleaved mix, reverb send). */
+    private fun mixOnce(voice: OGSynthVoice): Pair<FloatArray, FloatArray> {
+        val mix = FloatArray(block * 2)
+        val send = FloatArray(block)
+        voice.mixInto(mix, send, FloatArray(block), FloatArray(block * 2))
+        return mix to send
+    }
+
+    @Test
+    fun centred_song_through_the_engine_matches_the_mono_path_exactly() {
+        // A song with all-zero pans must sound exactly as it did when it was a plain mono source.
+        val song = OGSynthSong(tracks = listOf(tone(pan = 0f, resting = false), tone(pan = 0f, resting = false)))
+        val stereoEngine = OGSynthEngine(rate)
+        val monoEngine = OGSynthEngine(rate)
+        stereoEngine.start(OGSynthSong.Player(song), rate, reverb = 0.3f)
+        val mono = OGSynthSong.Player(song)
+        monoEngine.start(object : OGAudioSource { override fun read(out: FloatArray) = mono.read(out) }, rate, reverb = 0.3f)
+        val a = FloatArray(frames * 2).also { stereoEngine.render(it) }
+        val b = FloatArray(frames * 2).also { monoEngine.render(it) }
+        assertTrue(a.any { it != 0f }, "the song should be audible")
+        for (i in a.indices) assertEquals(b[i], a[i], 0f, "stereo path must equal the mono path at pan 0 (sample $i)")
+    }
+
+    @Test
+    fun reverb_send_does_not_depend_on_track_pan() {
+        val left = OGSynthVoice(OGSynthSong.Player(OGSynthSong(tracks = listOf(tone(pan = -1f, resting = false)))), reverb = 0.5f)
+        val centre = OGSynthVoice(OGSynthSong.Player(OGSynthSong(tracks = listOf(tone(pan = 0f, resting = false)))), reverb = 0.5f)
+        val sendLeft = mixOnce(left).second
+        val sendCentre = mixOnce(centre).second
+        assertTrue(sendCentre.any { it != 0f }, "the send should carry the tone")
+        for (i in sendLeft.indices) assertEquals(sendCentre[i], sendLeft[i], 0f, "send must be pre-pan (sample $i)")
+    }
+
+    @Test
+    fun voice_pan_is_a_master_balance_on_top_of_track_pan() {
+        // Voice pan hard right silences the left channel, including a hard-left track.
+        val song = OGSynthSong(tracks = listOf(tone(pan = -1f, resting = false), tone(pan = 1f, resting = false)))
+        val (mix, _) = mixOnce(OGSynthVoice(OGSynthSong.Player(song), pan = 1f))
+        assertEquals(0f, rms(mix, 0), "voice pan 1 must silence the left channel")
+        assertTrue(rms(mix, 1) > 0.05f, "the right track should still sound")
+    }
+
+    @Test
+    fun stop_fades_both_channels_to_silence() {
+        val song = OGSynthSong(tracks = listOf(tone(pan = -0.5f, resting = false), tone(pan = 0.5f, resting = false)))
+        val voice = OGSynthVoice(OGSynthSong.Player(song))
+        mixOnce(voice)
+        voice.stop()
+        val (mix, _) = mixOnce(voice)   // DECLICK_SAMPLES (256) == one block: the last sample is at 1/256 gain
+        assertEquals(0f, mix[mix.size - 2], 0.01f, "left must be faded out at the end of the declick")
+        assertEquals(0f, mix[mix.size - 1], 0.01f, "right must be faded out at the end of the declick")
+        assertTrue(!voice.isPlaying, "voice should finish after the declick")
+    }
+
+    @Test
+    fun out_of_range_track_pan_is_refused() {
+        assertFailsWith<IllegalArgumentException> { OGSynthSong.Player(OGSynthSong(tracks = listOf(tone(pan = 1.5f, resting = false)))) }
+        assertFailsWith<IllegalArgumentException> { OGSynthSong.Player(OGSynthSong(tracks = listOf(tone(pan = Float.NaN, resting = false)))) }
     }
 }

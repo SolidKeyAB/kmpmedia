@@ -6,7 +6,8 @@ import kotlin.concurrent.Volatile
 
 /**
  * A complete musical composition: one or more [tracks] (melody, bass, percussion…) that play
- * simultaneously and are mixed down to a single mono output.
+ * simultaneously. Each track can sit at its own [OGSynthTrack.pan] when played live; the offline
+ * [render] is a mono mixdown.
  *
  * Songs are **fully synthesized** — no assets, no network. The DSP is the same [OGSynth] engine
  * used by [OGSynthSpec]/[OGSynthScene]; songs are note sequences layered on top.
@@ -46,6 +47,7 @@ data class OGSynthSong(
      * or a note uses beats while [bpm] is not positive.
      */
     fun requireValid() {
+        require(tracks.all { it.pan in -1f..1f }) { "track pan must be in -1..1, got ${tracks.map { it.pan }}" }
         require(tracks.all { it.sampleRate == sampleRate }) {
             "all tracks must share one sampleRate, got ${tracks.map { it.sampleRate }.distinct()}"
         }
@@ -87,7 +89,7 @@ data class OGSynthSong(
             gainStep = 1f / (STEM_FADE_SEC * song.sampleRate)
             song.tracks.forEachIndexed { k, t ->
                 gains[k] = if (t.intensity <= 0f) 1f else 0f
-                pans[k] = t.pan.coerceIn(-1f, 1f)
+                pans[k] = t.pan
             }
         }
 
@@ -120,9 +122,9 @@ data class OGSynthSong(
         }
 
         /** Stereo mixdown that honours each track's [OGSynthTrack.pan]; used by live playback. */
-        override fun readStereo(out: FloatArray): Int {
+        override fun readStereo(out: FloatArray, mono: FloatArray): Int {
             applyIntensity()
-            return mixer.readStereo(out)
+            return mixer.readStereo(out, mono)
         }
 
         private companion object {

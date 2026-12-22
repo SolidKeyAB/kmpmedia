@@ -19,9 +19,9 @@ internal fun ogSoftClip(x: Float): Float {
 }
 
 /**
- * Constant-ish **balance** pan law shared by every stereo placement in the synth (a voice's [pan],
- * a song track's [OGSynthTrack.pan]): the centre plays the sound unchanged in both channels, and
- * moving off-centre attenuates only the far channel. `pan` is `-1` (left) .. `0` (centre) .. `1`
+ * **Balance** pan law shared by every stereo placement in the synth (a voice's [pan], a song track's
+ * [OGSynthTrack.pan]): the centre plays the sound unchanged in both channels, and moving off-centre
+ * attenuates only the far channel, so a hard-panned sound carries about 3 dB less power than centred. `pan` is `-1` (left) .. `0` (centre) .. `1`
  * (right). Having one definition keeps the per-voice and per-track images identical.
  */
 internal fun ogLeftGain(volume: Float, pan: Float) = volume * minOf(1f, 1f - pan)
@@ -34,15 +34,17 @@ internal fun ogRightGain(volume: Float, pan: Float) = volume * minOf(1f, 1f + pa
  *
  * When a voice's source is an [OGStereoSource], [OGSynthEngine] reads it with [readStereo] and applies
  * only volume (and the voice's own [OGSynthVoice.pan] as a master balance on top); the per-part
- * placement is the source's own. Consumers that only need mono — the reactive meters and the offline
+ * placement is the source's own. The reverb send is fed from the pre-pan mono sum, so a part's reverb
+ * level does not depend on where it is panned. Consumers that only need mono — the reactive meters and the offline
  * mixdown — keep calling [OGAudioSource.read], which sums every part to centre as before.
  */
 interface OGStereoSource : OGAudioSource {
     /**
-     * Write up to `out.size / 2` interleaved stereo frames (`L, R, L, R, …`) into [out] and return the
-     * number of frames written (`0` if none this call). Non-blocking, like [OGAudioSource.read].
+     * Write up to `mono.size` interleaved stereo frames (`L, R, L, R, …`) into [out]
+     * (`2 * mono.size` floats) and the same frames' **pre-pan** mono sum into [mono]. Return the number
+     * of frames written (`0` if none this call). Non-blocking, like [OGAudioSource.read].
      */
-    fun readStereo(out: FloatArray): Int
+    fun readStereo(out: FloatArray, mono: FloatArray): Int
 }
 
 /**
@@ -73,17 +75,20 @@ internal class OGSynthMixer(private val sources: List<OGAudioSource>) {
     }
 
     /**
-     * Like [read] but places each source at its [pans] position into interleaved stereo [out]
-     * (`2 * frames` floats), with the same stem [gains] ramp as the mono path.
+     * Like [read] but also places each source at its [pans] position into interleaved stereo [out]
+     * (`2 * mono.size` floats), with the same stem [gains] ramp. [mono] gets the pre-pan sum ([read]).
      */
-    fun readStereo(out: FloatArray): Int {
+    fun readStereo(out: FloatArray, mono: FloatArray): Int {
         out.fill(0f)
-        return mix(out.size / 2) { k, n ->
+        mono.fill(0f)
+        return mix(mono.size) { k, n ->
             val gl = ogLeftGain(1f, pans[k])
             val gr = ogRightGain(1f, pans[k])
             for (i in 0 until n) {
-                out[2 * i] += temp[i] * gl
-                out[2 * i + 1] += temp[i] * gr
+                val s = temp[i]
+                mono[i] += s
+                out[2 * i] += s * gl
+                out[2 * i + 1] += s * gr
             }
         }
     }

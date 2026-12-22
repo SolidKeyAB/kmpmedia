@@ -43,7 +43,9 @@ class OGSynthVoice internal constructor(
 
     /**
      * Stereo position `-1` (left) .. `0` (centre) .. `1` (right). Balance law: the centre plays the
-     * sound unchanged in both channels; moving off-centre attenuates the far channel only.
+     * sound unchanged in both channels; moving off-centre attenuates the far channel only. For an
+     * [OGStereoSource] (a song with panned tracks) this is a master balance on top of the source's own
+     * placement: `pan = 1` silences the left channel, including a hard-left track.
      */
     @Volatile
     var pan: Float = pan.coerceIn(-1f, 1f)
@@ -77,22 +79,16 @@ class OGSynthVoice internal constructor(
     private var sendGain = this.volume * this.reverb
 
     /**
-     * Scratch for a stereo source's interleaved output (`2 * BLOCK_FRAMES`), allocated once off the
-     * audio thread. Empty for a mono source, which uses the shared mono [mixInto] scratch instead.
-     */
-    private val stereoScratch: FloatArray =
-        if (source is OGStereoSource) FloatArray(OGSynthEngine.BLOCK_FRAMES * 2) else FloatArray(0)
-
-    /**
      * Add this voice's next `scratch.size` frames into the interleaved stereo [mix]
      * (`2 * scratch.size` floats) and its reverb send into mono [send], ramping the gains to the
      * current [volume]/[pan]/[reverb]. Returns `false` once the voice is finished and should be dropped.
      *
      * A mono [source] is read into [scratch] and placed by this voice's [pan]. An [OGStereoSource] is
-     * read already placed (its parts carry their own pan) into [stereoScratch]; the voice's [pan] then
-     * acts as a master balance on top, and the reverb send is the mono fold of the two channels.
+     * read already placed (its parts carry their own pan) into [stereoScratch] (`2 * scratch.size`),
+     * with its pre-pan mono sum in [scratch]; the voice's [pan] then acts as a master balance on top.
+     * Either way the reverb send is fed from the pre-pan mono signal in [scratch].
      */
-    internal fun mixInto(mix: FloatArray, send: FloatArray, scratch: FloatArray): Boolean {
+    internal fun mixInto(mix: FloatArray, send: FloatArray, scratch: FloatArray, stereoScratch: FloatArray): Boolean {
         when (state.load()) {
             FINISHED -> return false
             RELEASE_REQUESTED -> if (!releaseApplied) { (source as OGReleasable).noteOff(); releaseApplied = true }
@@ -102,8 +98,7 @@ class OGSynthVoice internal constructor(
         val stereo = source is OGStereoSource
         val n: Int
         if (stereo) {
-            for (i in 0 until frames * 2) stereoScratch[i] = 0f
-            n = (source as OGStereoSource).readStereo(stereoScratch)
+            n = (source as OGStereoSource).readStereo(stereoScratch, scratch)
         } else {
             scratch.fill(0f)
             n = source.read(scratch)
@@ -120,11 +115,12 @@ class OGSynthVoice internal constructor(
         var gr = gainR
         var gs = sendGain
         for (i in 0 until n) {
-            var sL = if (stereo) stereoScratch[2 * i] else scratch[i]
-            var sR = if (stereo) stereoScratch[2 * i + 1] else sL
+            var m = scratch[i]
+            var sL = if (stereo) stereoScratch[2 * i] else m
+            var sR = if (stereo) stereoScratch[2 * i + 1] else m
             if (fadeRemaining >= 0) {
                 val f = fadeRemaining.toFloat() / DECLICK_SAMPLES
-                sL *= f; sR *= f
+                m *= f; sL *= f; sR *= f
                 if (fadeRemaining > 0) fadeRemaining--
             }
             gl += stepL
@@ -132,7 +128,7 @@ class OGSynthVoice internal constructor(
             gs += stepSend
             mix[2 * i] += sL * gl
             mix[2 * i + 1] += sR * gr
-            if (gs != 0f) send[i] += (sL + sR) * 0.5f * gs
+            if (gs != 0f) send[i] += m * gs
         }
         gainL = targetL
         gainR = targetR
@@ -174,6 +170,7 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
 
     private val voices = AtomicReference<List<OGSynthVoice>>(emptyList())
     private val scratch = FloatArray(BLOCK_FRAMES)
+    private val stereoScratch = FloatArray(BLOCK_FRAMES * 2)
     private val sfx = FloatArray(BLOCK_FRAMES * 2)
     private val music = FloatArray(BLOCK_FRAMES * 2)
     private val send = FloatArray(BLOCK_FRAMES)
@@ -269,7 +266,7 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
         for (k in current.indices) {   // index loop: no iterator allocation on the audio thread
             val voice = current[k]
             if (voice.isPlaying) anyVoice = true
-            voice.mixInto(if (voice.bus == OGSynthBus.MUSIC) music else sfx, send, scratch)
+            voice.mixInto(if (voice.bus == OGSynthBus.MUSIC) music else sfx, send, scratch, stereoScratch)
         }
         drainFrames = if (anyVoice) limiter.lookahead else drainFrames - BLOCK_FRAMES
 

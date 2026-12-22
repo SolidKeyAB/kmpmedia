@@ -12,7 +12,13 @@ All notable changes to **KMPMedia** are documented here. The format follows
   with a single pan. The voice's own `pan` now works as a master balance on top. The mono mixdown
   (`OGSynthSong.render()`, reactive meters) ignores track pan and is unchanged.
 - `OGStereoSource`: an `OGAudioSource` that can also read itself as interleaved stereo (`readStereo`).
-  `OGSynthSong.Player` implements it.
+  `OGSynthSong.Player` implements it. Its reverb send uses the pre-pan mono sum, so a track's reverb
+  doesn't change with its pan.
+
+### Changed (binary)
+- `OGSynthTrack` gained a constructor parameter, so its JVM constructor and `copy` signatures changed.
+  The change is source-compatible, but code compiled against 1.66.0 that builds an `OGSynthTrack` must
+  be recompiled. `OGSynthSong` now refuses a track `pan` outside `-1..1` (including NaN).
 
 ## [1.66.0] — 2026-12-20
 
