@@ -6,6 +6,10 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.67.0] — 2026-12-23
+
+> **Stereo synth songs.** Each track of an `OGSynthSong` can sit at its own place in the stereo field.
+
 ### Added
 - `OGSynthTrack.pan` (`-1` left .. `1` right) places each track of an `OGSynthSong` in the stereo
   field during live playback (`OGSynthPlayer.playSong`). Before this, a song played as one mono voice
