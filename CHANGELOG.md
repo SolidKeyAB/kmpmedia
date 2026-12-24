@@ -19,8 +19,7 @@ All notable changes to **KMPMedia** are documented here. The format follows
 - `drawOGCloud(pitchDeg)` / `OGCloudView(pitchDeg)`: view angle for clouds, +/-45 degrees (0 = side view,
   as before). Looking down, the far layers stand taller and the front layers lighten (sunlit tops);
   looking up, the near layers rise toward the far ones (the stack levels out) and every layer darkens
-  toward `shadeColor`. The tallest layer always fills the box and no layer passes it, at any pitch
-  and for any layer count. Pass one value to every
+  toward `shadeColor`. The tallest layer fills the box at any pitch and for any layer count. Pass one value to every
   cloud in a scene. It shifts layer heights and tone only; it does not draw a visible base or top plane.
 - `OGClouds`: JSON codec, model prompt and presets `CUMULUS`, `BANK`, `STORM_CANOPY`, `FOG_BANK`
   (data only; any knob combination is a valid cloud).

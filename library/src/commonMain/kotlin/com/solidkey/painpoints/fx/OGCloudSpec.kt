@@ -24,7 +24,7 @@ import kotlin.math.sqrt
  * [OGClouds]; new ones need no library change.
  *
  * **How it stays 60fps.** A fixed [CLOUD_COLS]-column height profile per layer: at most 4 path fills
- * per frame, no gradients, no `saveLayer`, no per-frame allocation (see [OGCloudScratch]).
+ * per frame, no gradients, no `saveLayer`, no paths or arrays allocated per frame (see [OGCloudScratch]).
  */
 @kotlinx.serialization.Serializable
 data class OGCloudSpec(
@@ -60,7 +60,7 @@ data class OGCloudSpec(
         envelope = envelope.finiteOr(1f).coerceIn(0f, 1f),
         layers = layers.coerceIn(1, MAX_CLOUD_LAYERS),
         billow = billow.finiteOr(0.7f).coerceIn(0f, 1f),
-        lumps = lumps.finiteOr(5f).coerceIn(0.5f, 32f),
+        lumps = lumps.finiteOr(5f).coerceIn(0.5f, MAX_CLOUD_LUMPS.toFloat()),
         detail = detail.coerceIn(1, MAX_CLOUD_DETAIL),
         churn = churn.finiteOr(0f).coerceIn(0f, 10f),
         drift = drift.finiteOr(0f).coerceIn(-10f, 10f),
@@ -78,6 +78,9 @@ data class OGCloudSpec(
  * columns per bump at the default lumps and detail, so the smallest arcs still read round.
  */
 const val CLOUD_COLS = 128
+
+/** Upper bound of [OGCloudSpec.lumps]. */
+const val MAX_CLOUD_LUMPS = 32
 
 /** Upper bound of [OGCloudSpec.layers]. */
 const val MAX_CLOUD_LAYERS = 4
@@ -137,8 +140,8 @@ internal fun cloudPitchSpan(pitchDeg: Float): Float =
 
 /**
  * How far [layer]'s edge moves away from the cloud's base at [pitchDeg], as a fraction of its height.
- * Looking down (positive pitch) the far layers rise on screen above the near ones; looking up they sink below
- * them. The fill still reaches the base. [hangs] flips "away from the base" to downward for a top-anchored cloud. The lowest layer stays on the
+ * Looking down (positive pitch) the far layers move away from the base; looking up the near ones do
+ * ([cloudEdgeHeight] turns this into each layer's height). The fill still reaches the base. [hangs] flips "away from the base" to downward for a top-anchored cloud. The lowest layer stays on the
  * base, so the result is `0..cloudPitchSpan(pitchDeg)`.
  */
 internal fun cloudLayerLift(layer: Int, layers: Int, pitchDeg: Float, hangs: Boolean): Float {
@@ -151,7 +154,7 @@ internal fun cloudLayerLift(layer: Int, layers: Int, pitchDeg: Float, hangs: Boo
 /**
  * The height, in pixels, [layer]'s profile is scaled to in a box [h] tall at [pitchDeg]. Each layer's
  * nominal peak is `cloudLayerScale * base + lift`; `base` is the largest height for which no layer's peak
- * passes [h], so the tallest layer always fills the box whichever way the cloud is viewed. At pitch `0`
+ * passes [h], so the tallest layer fills the box whichever way the cloud is viewed. At pitch `0`
  * this is exactly [h] for every layer. Scaling the whole outline (not shifting it) keeps its ends on the base.
  */
 internal fun cloudEdgeHeight(layer: Int, layers: Int, pitchDeg: Float, hangs: Boolean, h: Float): Float {
@@ -187,8 +190,8 @@ private fun sampleProfile(profile: FloatArray, u: Float): Float {
     return profile[i] + (profile[i + 1] - profile[i]) * f
 }
 
-/** Most arcs one octave can need: [OGCloudSpec.lumps] up to 32, doubled per further octave, plus the 2 neighbours each side and rounding. */
-private const val MAX_OCTAVE_ARCS = (32 shl (MAX_CLOUD_DETAIL - 1)) + 6
+/** Most arcs one octave can need: [OGCloudSpec.lumps] up to [MAX_CLOUD_LUMPS], doubled per further octave, plus the 2 neighbours each side and rounding. */
+private const val MAX_OCTAVE_ARCS = (MAX_CLOUD_LUMPS shl (MAX_CLOUD_DETAIL - 1)) + 6
 
 /**
  * Working memory for [cloudProfile]: the previous octave's outline and the current octave's arcs. Each arc

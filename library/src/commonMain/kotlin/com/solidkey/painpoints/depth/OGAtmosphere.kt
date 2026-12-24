@@ -114,7 +114,8 @@ fun OGAtmosphereView(
     modifier: Modifier = Modifier,
 ) {
     val colors = remember(spec) { spec.resolveColors() }
-    val timeSec = cloudClockSec(spec.cloudCount > 0 && spec.cloud?.isMoving == true)
+    val moving = remember(spec) { spec.cloudCount > 0 && spec.cloud?.isMoving == true }
+    val timeSec = cloudClockSec(moving)
     Canvas(modifier.clipToBounds()) { drawOGAtmosphereFrame(spec, colors, timeSec.value) }
 }
 

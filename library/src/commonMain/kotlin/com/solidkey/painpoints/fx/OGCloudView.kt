@@ -32,7 +32,8 @@ fun OGCloudView(
     pitchDeg: Float = 0f,
 ) {
     val scratch = remember { OGCloudScratch() }
-    val timeSec = cloudClockSec(spec.isMoving, playing)
+    val moving = remember(spec) { spec.isMoving }
+    val timeSec = cloudClockSec(moving, playing)
     Canvas(modifier.clipToBounds()) {
         drawOGCloud(spec, timeSec.value, Rect(0f, 0f, size.width, size.height), scratch, pitchDeg = pitchDeg)
     }
@@ -96,7 +97,7 @@ class OGCloudScratch {
  * [pitchDeg] is the view angle: `0` is straight from the side, positive looks down onto the cloud and
  * negative looks up at it, clamped to +/-[MAX_CLOUD_PITCH_DEG]. Pitch changes the layer heights (looking
  * down the far layers stand taller behind the near ones; looking up the near layers rise toward the far
- * ones, so the stack levels out), the tallest layer always fills [bounds] and no layer passes it, and it shifts the shading: sunlit tops looking down, a
+ * ones, so the stack levels out), the tallest layer fills [bounds], and it shifts the shading: sunlit tops looking down, a
  * shadowed underside looking up (toward [OGCloudSpec.shadeColor], whatever its tone). It changes heights and
  * tone only; no base or top plane is drawn.
  * Pass the same value to every cloud in a scene so they share one camera.
@@ -132,13 +133,12 @@ fun DrawScope.drawOGCloud(
         path.reset()
         path.moveTo(bounds.left, base)
         var px = bounds.left
-        // A pitched layer can be scaled taller than the box; capping keeps an arc's overshoot inside [bounds].
-        var py = base + dir * minOf(profile[0] * edgeH, h)
+        var py = base + dir * profile[0] * edgeH
         path.lineTo(px, py)
         // Quadratic segments through the midpoints: each sample is a control point, so the edge is smooth.
         for (i in 1..CLOUD_COLS) {
             val x = bounds.left + i * dx
-            val y = base + dir * minOf(profile[i] * edgeH, h)
+            val y = base + dir * profile[i] * edgeH
             path.quadraticTo(px, py, (px + x) * 0.5f, (py + y) * 0.5f)
             px = x; py = y
         }
