@@ -31,6 +31,17 @@ All notable changes to **KMPMedia** are documented here. The format follows
   clock only when a set cloud actually moves.
 - `drawOGCloud(seedOffset = …)` so a field of clouds can share one spec and one scratch while each
   looks different.
+- `OGParticleColumn` + `OGParticleSpec.column`: a **vortex column**. Particles are sucked onto a vertical
+  funnel and orbit it, seen side-on, with far-side particles shrunk and dimmed (`depth`). It is a force on
+  the velocity (a spring toward the axis plus a limit-cycle pull onto the funnel wall), so gravity, wind,
+  drag and turbulence still apply. The tornado / dust-devil / waterspout look. `null` (default) = off,
+  output unchanged. Also accepted in AI-authored `.particles` JSON.
+- `OGEvents.Tornado(...)`: a tile-anchored natural-disaster effect beside `Thunder` / `Earthquake` /
+  `Flood` (same signature: `targetX/Y`, `tileWidth/Height`, `durationMs`, `seed`, `tileContent`, `onDone`).
+  A storm canopy gathers, a tapered, swaying funnel descends out of it and touches down on the tile,
+  a ground dust ring kicks up, debris is sucked in and orbits the funnel (`OGParticleColumn`), the tile
+  is ripped off and spun up into the vortex, and the funnel ropes back up into the cloud.
+  Not yet tuned on a device.
 
 ## [1.67.0] — 2026-12-23
 
