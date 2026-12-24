@@ -526,7 +526,9 @@ object OGSynths {
           "fmIndex":       <(0): FM brightness; 1-5 rich, >8 harsh>,
           "fmIndexEnd":    <(-1): FM brightness at the end (falling = ringing bell); -1 = constant>,
           "drive":         <0..1 (0): soft saturation; adds overtones so bass is heard on phone speakers>,
-          "noiseSeed":     <int (0): different NOISE texture>
+          "noiseSeed":     <int (0): different NOISE texture>,
+          "unison":        <1..7 (1): detuned copies of the oscillator summed into one thick tone; not for NOISE>,
+          "detuneCents":   <cents (0): half-width of the unison spread; 5-15 warm chorus, 20-40 supersaw>
         }
 
         Guidelines:
@@ -543,6 +545,7 @@ object OGSynths {
         - With a filter, NOISE colour comes from cutoff (not frequency); HIGHPASS NOISE = spray, hiss, hi-hat
         - Bells / chimes / crystals: SINE + fmRatio 1.4-3.5, fmIndex 3-6 → fmIndexEnd 0, envCurve=EXP
         - Bass that must be heard on phones: drive 0.3-0.6 on the low SINE/SAW layer
+        - Warm pad / supersaw: SAW + unison 3-7 + detuneCents 8-25 (+ LOWPASS to soften) instead of stacking layers
 
         Output JSON only, no prose, no fences.
 
@@ -571,7 +574,8 @@ object OGSynths {
               "sweepCurve": "LINEAR"|"EXP", "sweepMs": <ms or -1>, "envCurve": "LINEAR"|"EXP",
               "filter": "NONE"|"LOWPASS"|"HIGHPASS"|"BANDPASS", "cutoff": <Hz>, "cutoffEnd": <Hz or -1>,
               "resonance": <0..1>, "filterLfoRate": <Hz>, "filterLfoDepth": <0..1>,
-              "fmRatio": <0=off>, "fmIndex": <0..10>, "fmIndexEnd": <or -1>, "drive": <0..1>
+              "fmRatio": <0=off>, "fmIndex": <0..10>, "fmIndexEnd": <or -1>, "drive": <0..1>,
+              "unison": <1..7>, "detuneCents": <cents>
             }
           ]
         }

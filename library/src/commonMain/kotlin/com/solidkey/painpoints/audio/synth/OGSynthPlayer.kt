@@ -118,14 +118,20 @@ class OGSynthPlayer(val sampleRate: Int = ogDefaultOutputSampleRate()) {
         return playAt(OGSynthScene.Player(retuned), ogVariedVolume(volume, volumeVariation), pan, reverb, bus)
     }
 
-    /** Play [song] (MUSIC bus by default); [OGSynthVoice.release] lets the current notes ring out and stops the rest. */
+    /**
+     * Play [song] (MUSIC bus by default); [OGSynthVoice.release] lets the current notes ring out and
+     * stops the rest. The returned [OGSongVoice] also drives adaptive stems: raise its
+     * [OGSongVoice.intensity] as the game heats up and tracks with an [OGSynthTrack.intensity] fade in.
+     */
     fun playSong(
         song: OGSynthSong,
         volume: Float = 1f,
         pan: Float = 0f,
         reverb: Float = 0f,
         bus: OGSynthBus = OGSynthBus.MUSIC,
-    ): OGSynthVoice = playAt(OGSynthSong.Player(song.atSampleRate(sampleRate)), volume, pan, reverb, bus)
+    ): OGSongVoice = wakeFor(
+        engine.start(OGSongVoice(OGSynthSong.Player(song.atSampleRate(sampleRate)), volume, pan, bus, reverb), sampleRate),
+    )
 
     /**
      * Play a decoded clip ([OGAudioDecoder.decode]) through the mixer with the same knobs as [play]:
@@ -175,10 +181,14 @@ class OGSynthPlayer(val sampleRate: Int = ogDefaultOutputSampleRate()) {
         engine.clear()
     }
 
-    private fun playAt(source: OGAudioSource, volume: Float, pan: Float, reverb: Float, bus: OGSynthBus): OGSynthVoice {
-        val voice = engine.start(source, sampleRate, volume, pan, bus, reverb)
-        // Without a running output nothing would ever consume the voice, so end it rather than
-        // leave a handle that claims to be playing.
+    private fun playAt(source: OGAudioSource, volume: Float, pan: Float, reverb: Float, bus: OGSynthBus): OGSynthVoice =
+        wakeFor(engine.start(source, sampleRate, volume, pan, bus, reverb))
+
+    /**
+     * Wake the output for a just-started [voice]. Without a running output nothing would ever consume
+     * the voice, so end it rather than leave a handle that claims to be playing.
+     */
+    private fun <V : OGSynthVoice> wakeFor(voice: V): V {
         if (!output.wake()) engine.clear()
         return voice
     }

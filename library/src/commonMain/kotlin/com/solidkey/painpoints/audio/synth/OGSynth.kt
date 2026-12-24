@@ -23,7 +23,7 @@ import kotlin.math.tanh
  * the start, or [noteOff] to begin the release phase now (the way to end an infinite spec cleanly).
  * For one-shot rendering prefer [render], which is stateless (creates its own engine).
  *
- * Signal chain per sample: oscillator (optional FM) → drive → filter → envelope × tremolo × amplitude
+ * Signal chain per sample: oscillator (optional FM, optional detuned unison) → drive → filter → envelope × tremolo × amplitude
  * → soft limiter. SQUARE and SAW are band-limited with PolyBLEP. NOISE without a [OGSynthSpec.filter]
  * is white noise through a one-pole low-pass whose cutoff is the current frequency (60 Hz = rumble,
  * 5 kHz = hiss); with a filter it is white noise through that filter, level-normalised to the same RMS.
@@ -72,6 +72,22 @@ class OGSynth(val spec: OGSynthSpec, private val seedSalt: Int = 0) : OGAudioSou
     private var releaseStart = specReleaseStart
     private var phase = 0.0
     private var modPhase = 0.0
+
+    /** Unison voice count (1 = the single-oscillator path, unchanged). NOISE has no pitch, so no unison. */
+    private val voices: Int = if (spec.waveform == OGWaveform.NOISE) 1 else spec.unison.coerceIn(1, MAX_UNISON)
+    /** Per-voice frequency ratio `2^(cents/1200)`, spread evenly across ±[OGSynthSpec.detuneCents]. */
+    private val voiceRatio = DoubleArray(voices) { k ->
+        if (voices == 1) 1.0 else 2.0.pow(spec.detuneCents * (2.0 * k / (voices - 1) - 1.0) / 1200.0)
+    }
+    /**
+     * Per-voice start phase from a hash of the seed and voice index. Not linear in the index: evenly
+     * detuned voices with evenly spaced phases would all realign periodically into a loud pulse.
+     */
+    private val voiceStart = DoubleArray(voices) { k -> if (voices == 1) 0.0 else TWO_PI * hash01(noiseSeed, k) }
+    private val voicePhase = voiceStart.copyOf()
+    private val voiceModPhase = DoubleArray(voices)
+    /** Equal-power sum: uncorrelated voices add in power, so `1/√N` keeps the loudness of one voice. */
+    private val unisonGain = 1.0 / sqrt(voices.toDouble())
     private var noiseState = 0.0
     private var noiseCutoff = -1.0
     private var noiseAlpha = 0.0
@@ -91,6 +107,7 @@ class OGSynth(val spec: OGSynthSpec, private val seedSalt: Int = 0) : OGAudioSou
     fun reset() {
         delayLeft = delaySamples
         samplePos = 0L; phase = 0.0; modPhase = 0.0; noiseState = 0.0; ic1 = 0.0; ic2 = 0.0
+        voiceStart.copyInto(voicePhase); voiceModPhase.fill(0.0)
         totalSamples = specTotalSamples; releaseStart = specReleaseStart
     }
 
@@ -164,25 +181,52 @@ class OGSynth(val spec: OGSynthSpec, private val seedSalt: Int = 0) : OGAudioSou
 
     private fun oscillator(sample: Long, progress: Double): Double {
         val freq = sweep(spec.frequency.toDouble(), spec.frequencyEnd.toDouble(), progress)
-        // Phase accumulator (wrapped) — continuous through pitch sweeps, no clicks, no precision drift.
-        phase = (phase + TWO_PI * freq / sampleRate) % TWO_PI
+        if (spec.waveform == OGWaveform.NOISE) {
+            return if (filterOn) whiteNoise(sample) * filterNoiseGain else filteredNoise(sample, freq)
+        }
+        if (voices == 1) {
+            // Phase accumulator (wrapped) — continuous through pitch sweeps, no clicks, no precision drift.
+            phase = (phase + TWO_PI * freq / sampleRate) % TWO_PI
+            if (fmOn) modPhase = (modPhase + TWO_PI * freq * spec.fmRatio / sampleRate) % TWO_PI
+            return wave(phase, modPhase, freq, progress)
+        }
+        var sum = 0.0
+        for (k in 0 until voices) {
+            val f = freq * voiceRatio[k]
+            voicePhase[k] = (voicePhase[k] + TWO_PI * f / sampleRate) % TWO_PI
+            if (fmOn) voiceModPhase[k] = (voiceModPhase[k] + TWO_PI * f * spec.fmRatio / sampleRate) % TWO_PI
+            sum += wave(voicePhase[k], voiceModPhase[k], f, progress)
+        }
+        return sum * unisonGain
+    }
+
+    /** One band-limited oscillator sample at [phase] (radians) and [freq] Hz; [modPhase] drives FM. */
+    private fun wave(phase: Double, modPhase: Double, freq: Double, progress: Double): Double {
         val t = phase / TWO_PI                       // 0..1 position in the cycle
         val dt = (freq / sampleRate).coerceIn(0.0, 0.5)
         return when (spec.waveform) {
-            OGWaveform.SINE   -> if (fmOn) fm(freq, progress) else sin(phase)
+            OGWaveform.SINE   -> if (fmOn) fm(phase, modPhase, progress) else sin(phase)
             OGWaveform.SQUARE -> (if (t < 0.5) 1.0 else -1.0) + polyBlep(t, dt) - polyBlep((t + 0.5) % 1.0, dt)
             OGWaveform.SAW    -> 2.0 * t - 1.0 - polyBlep(t, dt)
-            OGWaveform.NOISE  -> if (filterOn) whiteNoise(sample) * filterNoiseGain else filteredNoise(sample, freq)
+            OGWaveform.NOISE  -> 0.0 // handled in [oscillator]
         }
     }
 
-    /** 2-operator phase modulation: a sine modulator at `freq × fmRatio` bends the carrier's phase. */
-    private fun fm(freq: Double, progress: Double): Double {
-        modPhase = (modPhase + TWO_PI * freq * spec.fmRatio / sampleRate) % TWO_PI
+    /** 2-operator phase modulation: a sine modulator at `freq × fmRatio` ([modPhase]) bends the carrier's phase. */
+    private fun fm(phase: Double, modPhase: Double, progress: Double): Double {
         val index = if (spec.fmIndexEnd >= 0f && progress >= 0.0) {
             spec.fmIndex + (spec.fmIndexEnd - spec.fmIndex) * progress
         } else spec.fmIndex.toDouble()
         return sin(phase + index * sin(modPhase))
+    }
+
+    /** Deterministic hash of ([seed], [k]) to `[0, 1)` (no RNG object, same on every platform). */
+    private fun hash01(seed: Long, k: Int): Double {
+        var x = ((seed * NOISE_SEED_STRIDE + k * 0x9E3779B1L + 0x632BE5ABL) * 2654435761L) and 0x7fffffffL
+        x = x xor (x shr 15)
+        x = (x * 1274126177L) and 0x7fffffffL
+        x = x xor (x shr 13)
+        return x.toDouble() / 0x80000000L
     }
 
     /**
@@ -302,5 +346,7 @@ class OGSynth(val spec: OGSynthSpec, private val seedSalt: Int = 0) : OGAudioSou
         val EXP_END = exp(-EXP_K)
         /** Seeds jump far apart in the hash input so their sequences never overlap in practice. */
         const val NOISE_SEED_STRIDE = 1_000_003_573L
+        /** Unison voice cap: CPU per sounding note scales with the voice count. */
+        const val MAX_UNISON = 7
     }
 }

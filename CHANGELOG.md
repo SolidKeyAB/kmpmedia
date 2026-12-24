@@ -6,6 +6,21 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `OGSynthSpec.unison` (1..7) + `detuneCents`: detuned copies of the oscillator summed into one thick tone
+  (warm pad / supersaw) without stacking layers or tracks. Works everywhere a spec plays (SFX, scenes,
+  song track `instrument`). Voices sit evenly across ±`detuneCents`, start at deterministic hashed phases
+  (no periodic realignment pulse) and are summed at `1/√N`, so loudness matches one voice. NOISE ignores
+  it; `unison = 1` (default) renders exactly as before. Also in the synth AI prompt.
+- `OGSongVoice`: `OGSynthPlayer.playSong` now returns this `OGSynthVoice` subtype with a settable
+  `intensity`, so adaptive stems no longer need a hand-built `OGSynthSong.Player` (which also failed the
+  engine's sample-rate check unless the song was authored at the device rate).
+
+### Changed
+- `OGSynthVoice` is now `open` (constructor still internal). Source-compatible. On JVM/Android the
+  `playSong` return type is part of the method descriptor, so a binary compiled against 1.67.0 must be
+  rebuilt.
+
 ## [1.67.0] — 2026-12-23
 
 > **Stereo synth songs.** Each track of an `OGSynthSong` can sit at its own place in the stereo field.

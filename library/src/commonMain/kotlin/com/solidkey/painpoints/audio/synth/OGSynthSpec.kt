@@ -58,6 +58,11 @@ import kotlinx.serialization.Serializable
  * @property fmIndexEnd FM brightness at the end of the sound (a falling index = a ringing bell); < 0 = constant.
  * @property drive 0..1 soft saturation — adds overtones, so even a sub-bass is heard on phone speakers.
  * @property noiseSeed picks a different NOISE sequence; layers of one scene are already decorrelated.
+ * @property unison number of detuned copies of the oscillator, summed (1 = off, clamped `1..7`). Thickens a
+ *   tone into a warm pad / supersaw without duplicating layers or tracks. Ignored for NOISE.
+ * @property detuneCents total half-width of the unison spread in cents: the copies sit evenly from
+ *   `−detuneCents` to `+detuneCents` (5–15 = warm chorus, 20–40 = wide supersaw). Each copy starts at
+ *   its own deterministic phase; the sum is scaled by `1/√unison` so loudness matches a single voice.
  */
 @Serializable
 data class OGSynthSpec(
@@ -89,6 +94,8 @@ data class OGSynthSpec(
     val fmIndexEnd: Float = -1f,
     val drive: Float = 0f,
     val noiseSeed: Int = 0,
+    val unison: Int = 1,
+    val detuneCents: Float = 0f,
 )
 
 /** This spec re-targeted to [rate] Hz (it is procedural, so nothing is resampled). */
