@@ -1913,11 +1913,11 @@ object OGEvents {
                     burst = 0, emissionRate = 90f, maxParticles = 140,
                     x = cx, y = cy + tileHeight * 0.3f, spawnRadius = tileWidth * 1.2f,
                     angleDeg = 270f, spreadDeg = 60f,
-                    speed = 0.32f, speedJitter = 0.6f, gravityY = -0.14f, drag = 0.05f,
+                    speed = 0.45f, speedJitter = 0.6f, gravityY = -0.16f, drag = 0.05f,
                     turbulenceStrength = 0.3f,
                     lifetimeMs = 1800f, lifetimeJitter = 0.35f,
-                    startSize = 0.013f, endSize = 0.005f, sizeJitter = 0.7f,
-                    startColor = "#8D6E63", endColor = "#78909C", startAlpha = 0.95f, endAlpha = 0f,
+                    startSize = 0.018f, endSize = 0.007f, sizeJitter = 0.7f,
+                    startColor = "#5D4037", endColor = "#546E7A", startAlpha = 0.95f, endAlpha = 0f,
                     spinDeg = 620f, spinJitter = 1f, seed = seed,
                     column = OGParticleColumn(
                         axisX = cx, topY = 0f, bottomY = cy, topRadius = topRx, bottomRadius = tipRx,
@@ -1970,23 +1970,27 @@ object OGEvents {
                         fun radiusAt(u: Float) = topR * (1f - u) + tipR * u
 
                         if (tipU > 0.01f) {
-                            // Funnel body: a tapered, bending silhouette from the cloud base down to the tip.
+                            // Funnel body: a tapered, bending silhouette from the cloud base down to the tip. The
+                            // whole cone shape is stretched to the current reach, so a descending funnel always
+                            // ends in a narrow tip instead of a cut-off bucket. u = 0 cloud base … 1 tip.
+                            val reachY = tipU * tipY
                             body.reset()
                             val steps = 40
                             for (k in 0..steps) {
-                                val u = tipU * k / steps
+                                val u = k / steps.toFloat()
                                 val x = axisAt(u) - radiusAt(u)
-                                if (k == 0) body.moveTo(x, u * tipY) else body.lineTo(x, u * tipY)
+                                if (k == 0) body.moveTo(x, u * reachY) else body.lineTo(x, u * reachY)
                             }
                             for (k in steps downTo 0) {
-                                val u = tipU * k / steps
-                                body.lineTo(axisAt(u) + radiusAt(u), u * tipY)
+                                val u = k / steps.toFloat()
+                                body.lineTo(axisAt(u) + radiusAt(u), u * reachY)
                             }
                             body.close()
                             drawPath(body, bodyBrush, alpha = pres)
 
-                            // Spinning strands: wrap the body at staggered phases, alternating light / dark and
-                            // thick / thin, with a slight perspective tilt so they read as rings round a cone.
+                            // Spinning streaks: wrap the body at staggered phases with different pitches, so they
+                            // cross irregularly (wind-torn streaks, not a coil spring); a slight perspective tilt
+                            // makes them read as wrapping round a cone.
                             val phase = q * 9f * PI.toFloat()
                             val minSide = min(w, h)
                             for (s in 0 until TORNADO_STRANDS) {
@@ -1995,17 +1999,17 @@ object OGEvents {
                                 val sp = phase + s * (2f * PI.toFloat() / TORNADO_STRANDS)
                                 val ssteps = 56
                                 for (k in 0..ssteps) {
-                                    val u = tipU * k / ssteps
+                                    val u = k / ssteps.toFloat()
                                     val r = radiusAt(u)
-                                    val ang = u * 3.4f * 2f * PI.toFloat() + sp
+                                    val ang = u * (2.2f + 0.7f * (s % 3)) * 2f * PI.toFloat() + sp
                                     val x = axisAt(u) + cos(ang) * r
-                                    val y = u * tipY + sin(ang) * r * 0.22f
+                                    val y = u * reachY + sin(ang) * r * 0.22f
                                     if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
                                 }
                                 val light = s % 2 == 0
                                 drawPath(
                                     path,
-                                    color = if (light) Color(0x99CFD8DC) else Color(0x88455A64),
+                                    color = if (light) Color(0x55CFD8DC) else Color(0x66263238),
                                     alpha = pres,
                                     style = Stroke(width = minSide * (if (s % 3 == 0) 0.016f else 0.008f)),
                                 )
