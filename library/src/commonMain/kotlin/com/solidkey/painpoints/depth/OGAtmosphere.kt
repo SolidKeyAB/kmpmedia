@@ -95,7 +95,7 @@ class OGAtmosphereColors(
     val sun: Color, val sunGlow: Color,
     val fog: Color, val cloud: Color,
 ) {
-    /** Reused working memory for [OGAtmosphereSpec.cloud], so a frame allocates nothing. */
+    /** Reused working memory for [OGAtmosphereSpec.cloud], so a frame builds no paths or arrays (only one small `Rect` per cloud). */
     internal val cloudScratch = OGCloudScratch()
 }
 

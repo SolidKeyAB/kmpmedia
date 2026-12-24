@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 class OGCloudTest {
 
     private fun profile(spec: OGCloudSpec, layer: Int = 0, t: Float = 1.25f, seedOffset: Int = 0) =
-        FloatArray(CLOUD_COLS + 1).also { cloudProfile(spec.sanitized(), layer, t, 2.5f, it, FloatArray(CLOUD_COLS + 1), seedOffset) }
+        FloatArray(CLOUD_COLS + 1).also { cloudProfile(spec.sanitized(), layer, t, 2.5f, it, OGCloudProfileWork(), seedOffset) }
 
     @Test
     fun presets_exist_and_are_case_insensitive() {
@@ -153,7 +153,7 @@ class OGCloudTest {
         assertEquals(span, cloudLayerLift(0, 3, 30f, hangs = false), 1e-6f) // back rises
         assertEquals(0f, cloudLayerLift(2, 3, 30f, hangs = false))
         assertEquals(0f, cloudLayerLift(0, 3, -30f, hangs = false), 1e-6f)
-        assertEquals(span, cloudLayerLift(2, 3, -30f, hangs = false), 1e-6f) // front rises above the back
+        assertEquals(span, cloudLayerLift(2, 3, -30f, hangs = false), 1e-6f) // front rises
     }
 
     @Test
@@ -184,5 +184,49 @@ class OGCloudTest {
         assertTrue(cloudLayerShade(0, 3, -45f) > cloudLayerShade(0, 3, 0f)) // underside in shadow
         assertEquals(1f, cloudLayerShade(2, 3, -45f))
         assertEquals(0f, cloudLayerShade(0, 1, 30f))
+    }
+
+    @Test
+    fun zero_pitch_edge_height_is_exactly_the_box() {
+        for (layers in 1..MAX_CLOUD_LAYERS) for (l in 0 until layers) for (hangs in listOf(false, true)) {
+            assertEquals(120f, cloudEdgeHeight(l, layers, 0f, hangs, 120f), "layer $l of $layers")
+        }
+    }
+
+    @Test
+    fun tallest_layer_fills_the_box_and_none_passes_it_at_any_pitch() {
+        for (pitch in listOf(-45f, -30f, -10f, 10f, 30f, 45f)) for (hangs in listOf(false, true))
+            for (layers in 1..MAX_CLOUD_LAYERS) {
+                val peaks = (0 until layers).map { cloudLayerScale(it, layers) * cloudEdgeHeight(it, layers, pitch, hangs, 1f) }
+                assertEquals(1f, peaks.max(), 1e-5f, "pitch $pitch hangs $hangs layers $layers")
+            }
+    }
+
+    @Test
+    fun looking_up_the_near_layers_rise_toward_the_far_ones() {
+        fun peak(l: Int, pitch: Float) = cloudLayerScale(l, 3) * cloudEdgeHeight(l, 3, pitch, false, 1f)
+        assertTrue(peak(2, -45f) > peak(2, 0f) + 0.3f) // front rises from 0.4 toward the back
+        assertTrue(peak(2, 45f) < peak(2, 0f)) // looking down it sinks below the far layers
+        assertEquals(1f, peak(0, -45f), 1e-5f)
+    }
+
+    @Test
+    fun a_single_layer_cloud_keeps_its_full_height_both_ways() {
+        for (pitch in listOf(-45f, 45f)) for (hangs in listOf(false, true)) {
+            assertEquals(1f, cloudEdgeHeight(0, 1, pitch, hangs, 1f), 1e-5f, "pitch $pitch hangs $hangs")
+        }
+    }
+
+    @Test
+    fun the_densest_drifting_cloud_stays_in_range() {
+        val dense = OGCloudSpec(lumps = 32f, detail = MAX_CLOUD_DETAIL, drift = 3f, billow = 1f)
+        for (t in listOf(0f, 7.3f, 100f)) for (p in profile(dense, layer = 2, t = t)) assertTrue(p in 0f..1f)
+    }
+
+    @Test
+    fun invalid_churn_counts_as_still() {
+        assertFalse(OGCloudSpec(churn = Float.NaN, drift = 0f).isMoving)
+        assertFalse(OGCloudSpec(churn = -1f, drift = 0f).isMoving)
+        assertTrue(OGCloudSpec(churn = 0f, drift = 0.1f).isMoving)
     }
 }
