@@ -25,7 +25,7 @@ interface OGReleasable {
  * [volume] and [pan] can be changed while the sound plays (e.g. pan following a moving sprite, or a
  * fade); the audio thread ramps to the new value over one block so the change does not click.
  */
-class OGSynthVoice internal constructor(
+open class OGSynthVoice internal constructor(
     internal val source: OGAudioSource,
     volume: Float = 1f,
     pan: Float = 0f,
@@ -225,11 +225,13 @@ class OGSynthEngine(val sampleRate: Int = 44100, val maxVoices: Int = 32) {
         pan: Float = 0f,
         bus: OGSynthBus = OGSynthBus.SFX,
         reverb: Float = 0f,
-    ): OGSynthVoice {
+    ): OGSynthVoice = start(OGSynthVoice(source, volume, pan, bus, reverb), sourceRate)
+
+    /** Add a prebuilt [voice] (its source generated at [sourceRate] Hz) and return it; see the other overload. */
+    internal fun <V : OGSynthVoice> start(voice: V, sourceRate: Int): V {
         require(sourceRate == sampleRate) {
             "sound is at $sourceRate Hz but this player runs at $sampleRate Hz — author it at $sampleRate Hz"
         }
-        val voice = OGSynthVoice(source, volume, pan, bus, reverb)
         while (true) {
             val current = voices.load()
             val playing = current.filter { it.isPlaying }

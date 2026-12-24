@@ -137,3 +137,23 @@ data class OGSynthSong(
 internal fun OGSynthSong.atSampleRate(rate: Int): OGSynthSong =
     if (tracks.all { it.sampleRate == rate && (it.instrument?.sampleRate ?: rate) == rate }) this
     else copy(tracks = tracks.map { it.copy(sampleRate = rate, instrument = it.instrument?.atSampleRate(rate)) })
+
+/**
+ * Handle to a playing [OGSynthSong] (returned by [OGSynthPlayer.playSong]): everything an
+ * [OGSynthVoice] does, plus [intensity] for adaptive stems.
+ */
+class OGSongVoice internal constructor(
+    private val player: OGSynthSong.Player,
+    volume: Float,
+    pan: Float,
+    bus: OGSynthBus,
+    reverb: Float,
+) : OGSynthVoice(player, volume, pan, bus, reverb) {
+    /**
+     * How intense the music should be, `0..1` — any thread. Tracks whose [OGSynthTrack.intensity] is
+     * at or below it fade in (over ~0.6 s), the rest fade out. Same as [OGSynthSong.Player.intensity].
+     */
+    var intensity: Float
+        get() = player.intensity
+        set(value) { player.intensity = value }
+}
