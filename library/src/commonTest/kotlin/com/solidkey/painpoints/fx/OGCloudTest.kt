@@ -1,0 +1,116 @@
+package com.solidkey.painpoints.fx
+
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class OGCloudTest {
+
+    private fun profile(spec: OGCloudSpec, layer: Int = 0, t: Float = 1.25f) =
+        FloatArray(CLOUD_COLS + 1).also { cloudProfile(spec.sanitized(), layer, t, 2.5f, it, FloatArray(CLOUD_COLS + 1)) }
+
+    @Test
+    fun presets_exist_and_are_case_insensitive() {
+        for (n in listOf("cumulus", "bank", "storm-canopy", "fog-bank")) assertNotNull(OGClouds.preset(n), "preset $n")
+        assertNotNull(OGClouds.preset("CUMULUS"))
+        assertEquals(4, OGClouds.presets.size)
+    }
+
+    @Test
+    fun codec_round_trips_every_preset() {
+        for (p in OGClouds.presets.values) assertEquals(p, OGClouds.decodeSpec(OGClouds.encode(p)))
+    }
+
+    @Test
+    fun default_spec_encodes_to_empty_object() {
+        assertEquals("{}", OGClouds.encode(OGCloudSpec()))
+    }
+
+    @Test
+    fun decode_tolerates_prose_and_partial_json() {
+        val s = OGClouds.decodeSpec("here you go: {\"anchor\":\"top\",\"layers\":2,\"unknown\":1} done")
+        assertEquals("top", s.anchor)
+        assertEquals(2, s.layers)
+        assertNull(OGClouds.decodeSpecOrNull("no json at all"))
+    }
+
+    @Test
+    fun sanitized_clamps_and_normalizes() {
+        val s = OGCloudSpec(
+            anchor = " TOP ", envelope = 9f, layers = 99, billow = -1f, lumps = 1000f, detail = 0,
+            churn = Float.NaN, drift = Float.POSITIVE_INFINITY, opacity = 3f,
+        ).sanitized()
+        assertEquals(OGCloudSpec.ANCHOR_TOP, s.anchor)
+        assertEquals(1f, s.envelope)
+        assertEquals(MAX_CLOUD_LAYERS, s.layers)
+        assertEquals(0f, s.billow)
+        assertEquals(32f, s.lumps)
+        assertEquals(1, s.detail)
+        assertEquals(MAX_CLOUD_DETAIL, OGCloudSpec(detail = 99).sanitized().detail)
+        assertEquals(0f, s.churn)
+        assertEquals(0f, s.drift)
+        assertEquals(1f, s.opacity)
+        assertEquals(OGCloudSpec.ANCHOR_BOTTOM, OGCloudSpec(anchor = "sideways").sanitized().anchor)
+    }
+
+    @Test
+    fun profile_is_deterministic_and_seed_dependent() {
+        assertContentEquals(profile(OGClouds.CUMULUS), profile(OGClouds.CUMULUS))
+        assertFalse(profile(OGClouds.CUMULUS).contentEquals(profile(OGClouds.CUMULUS.copy(seed = 99))))
+    }
+
+    @Test
+    fun profile_stays_finite_and_in_range_for_extremes() {
+        val extremes = listOf(
+            OGCloudSpec(billow = 1f, lumps = 32f, detail = 4, layers = 4, churn = 10f, drift = -10f),
+            OGCloudSpec(billow = 0f, envelope = 0f),
+            OGCloudSpec(lumps = 0.5f, envelope = 1f, anchor = "top"),
+        )
+        for (spec in extremes) for (layer in 0 until spec.sanitized().layers) for (t in listOf(0f, 3.7f, 10_000f)) {
+            for (v in profile(spec, layer, t)) assertTrue(v.isFinite() && v in 0f..1f, "$spec layer=$layer t=$t v=$v")
+        }
+    }
+
+    @Test
+    fun front_layers_are_never_taller_than_their_step_allows() {
+        val spec = OGClouds.CUMULUS
+        for (layer in 1 until spec.layers) {
+            val cap = cloudLayerScale(layer, spec.layers)
+            for (v in profile(spec, layer)) assertTrue(v <= cap + 1e-6f, "layer $layer v=$v cap=$cap")
+        }
+    }
+
+    @Test
+    fun layer_scale_runs_from_full_at_the_back_to_forty_percent_at_the_front() {
+        assertEquals(1f, cloudLayerScale(0, 1))
+        for (n in 2..MAX_CLOUD_LAYERS) {
+            assertEquals(1f, cloudLayerScale(0, n))
+            assertEquals(0.4f, cloudLayerScale(n - 1, n), 1e-6f)
+        }
+    }
+
+    @Test
+    fun envelope_one_tapers_to_zero_at_the_edges_and_bank_does_not() {
+        val dome = profile(OGCloudSpec(envelope = 1f))
+        assertTrue(dome.first() < 1e-3f && dome.last() < 1e-3f, "dome edges ${dome.first()} ${dome.last()}")
+        val bank = profile(OGCloudSpec(envelope = 0f, billow = 0f))
+        assertTrue(bank.all { it == 1f }, "flat bank with no billow fills the height")
+    }
+
+    @Test
+    fun zero_billow_gives_a_smooth_noise_free_outline() {
+        val a = profile(OGCloudSpec(billow = 0f, seed = 1))
+        val b = profile(OGCloudSpec(billow = 0f, seed = 2))
+        assertContentEquals(a, b)
+    }
+
+    @Test
+    fun still_cloud_does_not_change_over_time() {
+        val still = OGCloudSpec(churn = 0f, drift = 0f)
+        assertContentEquals(profile(still, t = 0f), profile(still, t = 42f))
+    }
+}

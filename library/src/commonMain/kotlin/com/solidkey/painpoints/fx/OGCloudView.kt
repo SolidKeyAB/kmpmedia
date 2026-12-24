@@ -1,0 +1,121 @@
+package com.solidkey.painpoints.fx
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
+import com.solidkey.painpoints.ai.toSpecColor
+
+/**
+ * Draw and run an [spec]'s **cloud**, filling this composable's bounds. Set [playing] to `false` to
+ * freeze it. A cloud with no [OGCloudSpec.churn] and no [OGCloudSpec.drift] runs no frame loop at all.
+ *
+ * Overlay it in a `Box`; it is transparent outside the silhouettes. For several clouds or a cloud
+ * inside a larger scene, call [drawOGCloud] from your own `Canvas` instead.
+ */
+@Composable
+fun OGCloudView(
+    spec: OGCloudSpec,
+    modifier: Modifier = Modifier,
+    playing: Boolean = true,
+) {
+    val scratch = remember { OGCloudScratch() }
+    val moving = spec.churn != 0f || spec.drift != 0f
+    var elapsed by remember(spec) { mutableStateOf(0f) }
+    LaunchedEffect(spec, playing, moving) {
+        if (!playing || !moving) return@LaunchedEffect
+        val start = withFrameMillis { it } - elapsed.toLong()
+        while (true) withFrameMillis { elapsed = (it - start).toFloat() }
+    }
+    Canvas(modifier.clipToBounds()) {
+        drawOGCloud(spec, elapsed / 1000f, Rect(0f, 0f, size.width, size.height), scratch)
+    }
+}
+
+/**
+ * Caller-owned working memory for [drawOGCloud]: one reusable [Path] and height profile per layer,
+ * plus the sanitized spec and resolved colours of the last spec drawn. Keep one per cloud you draw
+ * (`remember { OGCloudScratch() }`) so a frame allocates nothing.
+ */
+class OGCloudScratch {
+    internal val paths = Array(MAX_CLOUD_LAYERS) { Path() }
+    internal val profiles = Array(MAX_CLOUD_LAYERS) { FloatArray(CLOUD_COLS + 1) }
+    internal val work = FloatArray(CLOUD_COLS + 1)
+    private var source: OGCloudSpec? = null
+    internal var spec: OGCloudSpec = OGCloudSpec().sanitized()
+        private set
+    internal var litColor: Color = Color.White
+        private set
+    internal var shadeColor: Color = Color.Gray
+        private set
+
+    /** Re-sanitize and re-resolve colours only when the spec changes. */
+    internal fun prepare(next: OGCloudSpec) {
+        if (next === source || next == source) return
+        source = next
+        spec = next.sanitized()
+        litColor = spec.color.toSpecColor() ?: Color.White
+        shadeColor = spec.shadeColor.toSpecColor() ?: litColor
+    }
+}
+
+/**
+ * Draw one frame of [spec]'s cloud at [timeSec] into [bounds] of the current [DrawScope]. With anchor
+ * `"bottom"` the flat base sits on `bounds.bottom` and the lumps rise up to `bounds.top`; with `"top"`
+ * the base is `bounds.top` and the lumps hang down. [alpha] multiplies [OGCloudSpec.opacity] (for
+ * fading a cloud in and out). Each layer is faded separately, so overlapping layers show through each
+ * other while translucent.
+ *
+ * Cost: [OGCloudSpec.layers] path fills (at most 4), no gradients, no allocation with a reused [scratch].
+ */
+fun DrawScope.drawOGCloud(
+    spec: OGCloudSpec,
+    timeSec: Float,
+    bounds: Rect,
+    scratch: OGCloudScratch,
+    alpha: Float = 1f,
+) {
+    if (bounds.width <= 0f || bounds.height <= 0f) return
+    scratch.prepare(spec)
+    val s = scratch.spec
+    val a = (s.opacity * alpha).coerceIn(0f, 1f)
+    if (a <= 0f) return
+    val hangs = s.anchor == OGCloudSpec.ANCHOR_TOP
+    val base = if (hangs) bounds.top else bounds.bottom
+    val dir = if (hangs) 1f else -1f
+    val h = bounds.height
+    val dx = bounds.width / CLOUD_COLS
+    for (layer in 0 until s.layers) {
+        val profile = scratch.profiles[layer]
+        cloudProfile(s, layer, timeSec, bounds.width / h, profile, scratch.work)
+        val path = scratch.paths[layer]
+        path.reset()
+        path.moveTo(bounds.left, base)
+        var px = bounds.left
+        var py = base + dir * profile[0] * h
+        path.lineTo(px, py)
+        // Quadratic segments through the midpoints: each sample is a control point, so the edge is smooth.
+        for (i in 1..CLOUD_COLS) {
+            val x = bounds.left + i * dx
+            val y = base + dir * profile[i] * h
+            path.quadraticTo(px, py, (px + x) * 0.5f, (py + y) * 0.5f)
+            px = x; py = y
+        }
+        path.lineTo(px, py)
+        path.lineTo(bounds.right, base)
+        path.close()
+        val t = if (s.layers == 1) 0f else layer.toFloat() / (s.layers - 1)
+        drawPath(path, lerp(scratch.litColor, scratch.shadeColor, t), alpha = a)
+    }
+}
