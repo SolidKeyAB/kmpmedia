@@ -133,4 +133,56 @@ class OGCloudTest {
         val still = OGCloudSpec(churn = 0f, drift = 0f)
         assertContentEquals(profile(still, t = 0f), profile(still, t = 42f))
     }
+
+    @Test
+    fun zero_pitch_is_the_side_view() {
+        assertEquals(0f, cloudPitchSpan(0f))
+        for (l in 0 until 3) {
+            assertEquals(0f, cloudLayerLift(l, 3, 0f, hangs = false))
+            assertEquals(0f, cloudLayerLift(l, 3, 0f, hangs = true))
+        }
+        assertEquals(0f, cloudLayerShade(0, 3, 0f))
+        assertEquals(0.5f, cloudLayerShade(1, 3, 0f))
+        assertEquals(1f, cloudLayerShade(2, 3, 0f))
+    }
+
+    @Test
+    fun looking_down_lifts_far_layers_and_looking_up_lifts_near_ones() {
+        val span = cloudPitchSpan(30f)
+        assertEquals(0.25f, span, 1e-5f) // 0.5 * sin(30)
+        assertEquals(span, cloudLayerLift(0, 3, 30f, hangs = false), 1e-6f) // back rises
+        assertEquals(0f, cloudLayerLift(2, 3, 30f, hangs = false))
+        assertEquals(0f, cloudLayerLift(0, 3, -30f, hangs = false), 1e-6f)
+        assertEquals(span, cloudLayerLift(2, 3, -30f, hangs = false), 1e-6f) // front rises above the back
+    }
+
+    @Test
+    fun a_hanging_cloud_flips_the_lift_and_stays_in_bounds() {
+        for (pitch in listOf(-45f, -20f, 20f, 45f)) for (hangs in listOf(false, true)) {
+            val span = cloudPitchSpan(pitch)
+            val lifts = (0 until 4).map { cloudLayerLift(it, 4, pitch, hangs) }
+            assertEquals(0f, lifts.min(), 1e-6f, "lowest layer stays on the base")
+            assertEquals(span, lifts.max(), 1e-6f)
+        }
+        // Looking down at a hanging cloud, the near (front) layer is the one that moves away from the base.
+        assertEquals(0f, cloudLayerLift(0, 3, 30f, hangs = true), 1e-6f)
+        assertEquals(cloudPitchSpan(30f), cloudLayerLift(2, 3, 30f, hangs = true), 1e-6f)
+    }
+
+    @Test
+    fun pitch_is_clamped_and_sanitized() {
+        assertEquals(cloudPitchSpan(45f), cloudPitchSpan(90f))
+        assertEquals(cloudPitchSpan(45f), cloudPitchSpan(-90f))
+        assertEquals(0f, cloudPitchSpan(Float.NaN))
+        assertEquals(0f, cloudLayerLift(0, 3, Float.NaN, hangs = false))
+    }
+
+    @Test
+    fun pitch_shading_lightens_looking_down_and_darkens_looking_up() {
+        assertEquals(0.4f, cloudLayerShade(2, 3, 45f), 1e-6f) // tops sunlit, layers still apart
+        assertTrue(cloudLayerShade(2, 3, 20f) < cloudLayerShade(2, 3, 0f))
+        assertTrue(cloudLayerShade(0, 3, -45f) > cloudLayerShade(0, 3, 0f)) // underside in shadow
+        assertEquals(1f, cloudLayerShade(2, 3, -45f))
+        assertEquals(0f, cloudLayerShade(0, 1, 30f))
+    }
 }

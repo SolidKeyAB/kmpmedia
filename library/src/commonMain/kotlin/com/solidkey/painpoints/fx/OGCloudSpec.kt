@@ -112,6 +112,53 @@ private fun halfPow(n: Int): Float { var v = 1f; repeat(n) { v *= 0.5f }; return
 internal fun cloudLayerScale(layer: Int, layers: Int): Float =
     if (layers <= 1) 1f else 1f - (1f - FRONT_LAYER_SCALE) * layer / (layers - 1)
 
+/** Largest view pitch a cloud honours, in degrees either way; beyond it a side-view silhouette stops reading as a cloud. */
+const val MAX_CLOUD_PITCH_DEG = 45f
+
+/** Front-to-back depth of a cloud, as a fraction of its height: how far its layers spread apart at a 90 degree pitch. */
+private const val CLOUD_DEPTH = 0.5f
+
+/** How far a fully looked-up-at cloud's layers darken toward the shade colour (the underside in shadow). */
+private const val UNDERSIDE_SHADE = 0.6f
+
+/** How far a fully looked-down-at cloud's front layers lighten toward the lit colour; below 1 so layers stay apart. */
+private const val TOP_LIGHT = 0.6f
+
+/** [pitchDeg] clamped to the supported range, as a signed fraction `-1..1` of [MAX_CLOUD_PITCH_DEG]. */
+private fun pitchFraction(pitchDeg: Float): Float =
+    (pitchDeg.finiteOr(0f) / MAX_CLOUD_PITCH_DEG).coerceIn(-1f, 1f)
+
+/**
+ * The share of a cloud's height its layers spread apart over at [pitchDeg]: `CLOUD_DEPTH * |sin(pitch)|`.
+ * Layer heights shrink by the same share so the whole stack still fits its bounds.
+ */
+internal fun cloudPitchSpan(pitchDeg: Float): Float =
+    CLOUD_DEPTH * abs(sin(pitchFraction(pitchDeg) * MAX_CLOUD_PITCH_DEG * PI.toFloat() / 180f))
+
+/**
+ * How far [layer]'s edge moves away from the cloud's base at [pitchDeg], as a fraction of its height.
+ * Looking down (positive pitch) the far layers rise on screen above the near ones; looking up they sink below
+ * them. The fill still reaches the base. [hangs] flips "away from the base" to downward for a top-anchored cloud. The lowest layer stays on the
+ * base, so the result is `0..cloudPitchSpan(pitchDeg)`.
+ */
+internal fun cloudLayerLift(layer: Int, layers: Int, pitchDeg: Float, hangs: Boolean): Float {
+    val depth = if (layers <= 1) 0f else 1f - layer.toFloat() / (layers - 1) // 1 = back, 0 = front
+    val span = cloudPitchSpan(pitchDeg)
+    val tilt = if (pitchFraction(pitchDeg) < 0f != hangs) -span else span
+    return tilt * depth - minOf(0f, tilt)
+}
+
+/**
+ * Where [layer]'s fill sits between the lit (`0`) and shade (`1`) colours at [pitchDeg]. Side on, the back
+ * layer is lit and the front one shaded. Looking down shows sunlit tops, so the front layers lighten toward
+ * lit (never all the way, so the layers still read apart); looking up shows the shadowed underside, so every layer darkens toward shade.
+ */
+internal fun cloudLayerShade(layer: Int, layers: Int, pitchDeg: Float): Float {
+    val t = if (layers <= 1) 0f else layer.toFloat() / (layers - 1)
+    val p = pitchFraction(pitchDeg)
+    return if (p >= 0f) t * (1f - p * TOP_LIGHT) else t + (1f - t) * -p * UNDERSIDE_SHADE
+}
+
 /** The bank-to-dome envelope `0..1` at `u`: `1` everywhere for a bank, `sin(PI u)` for a dome. */
 private fun cloudEnvelope(u: Float, envelope: Float): Float {
     val dome = sin(PI.toFloat() * u.coerceIn(0f, 1f)).coerceAtLeast(0f)
