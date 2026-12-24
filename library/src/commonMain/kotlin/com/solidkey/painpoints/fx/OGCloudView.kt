@@ -19,6 +19,7 @@ import com.solidkey.painpoints.ai.toSpecColor
 /**
  * Draw and run an [spec]'s **cloud**, filling this composable's bounds. Set [playing] to `false` to
  * freeze it. A cloud with no [OGCloudSpec.churn] and no [OGCloudSpec.drift] runs no frame loop at all.
+ * [pitchDeg] is the view angle, as in [drawOGCloud].
  *
  * Overlay it in a `Box`; it is transparent outside the silhouettes. For several clouds or a cloud
  * inside a larger scene, call [drawOGCloud] from your own `Canvas` instead.
@@ -28,11 +29,12 @@ fun OGCloudView(
     spec: OGCloudSpec,
     modifier: Modifier = Modifier,
     playing: Boolean = true,
+    pitchDeg: Float = 0f,
 ) {
     val scratch = remember { OGCloudScratch() }
     val timeSec = cloudClockSec(spec.isMoving, playing)
     Canvas(modifier.clipToBounds()) {
-        drawOGCloud(spec, timeSec.value, Rect(0f, 0f, size.width, size.height), scratch)
+        drawOGCloud(spec, timeSec.value, Rect(0f, 0f, size.width, size.height), scratch, pitchDeg = pitchDeg)
     }
 }
 
@@ -88,8 +90,16 @@ class OGCloudScratch {
  * `"bottom"` the flat base sits on `bounds.bottom` and the lumps rise up to `bounds.top`; with `"top"`
  * the base is `bounds.top` and the lumps hang down. [alpha] multiplies [OGCloudSpec.opacity] (for
  * fading a cloud in and out). [seedOffset] is added to [OGCloudSpec.seed], so a
- * field of clouds can share one spec (and one [scratch]) while each looks different. Each layer is faded separately, so overlapping layers show through each
- * other while translucent.
+ * field of clouds can share one spec (and one [scratch]) while each looks different. Each layer is faded
+ * separately, so overlapping layers show through each other while translucent.
+ *
+ * [pitchDeg] is the view angle: `0` is straight from the side, positive looks down onto the cloud and
+ * negative looks up at it, clamped to +/-[MAX_CLOUD_PITCH_DEG]. Pitch spreads the layers apart in height
+ * (looking down the far layers stand taller behind the near ones, looking up the near layers loom over
+ * the far ones), keeps the tallest within [bounds], and shifts the shading: sunlit tops looking down, a
+ * shadowed underside looking up (toward [OGCloudSpec.shadeColor], whatever its tone). It changes heights and
+ * tone only; no base or top plane is drawn.
+ * Pass the same value to every cloud in a scene so they share one camera.
  *
  * Cost: [OGCloudSpec.layers] path fills (at most 4), no gradients. With a reused [scratch] it builds no
  * paths, arrays or colours per frame; the only per-call object is the [bounds] `Rect` the caller passes.
@@ -101,6 +111,7 @@ fun DrawScope.drawOGCloud(
     scratch: OGCloudScratch,
     alpha: Float = 1f,
     seedOffset: Int = 0,
+    pitchDeg: Float = 0f,
 ) {
     if (bounds.width <= 0f || bounds.height <= 0f) return
     scratch.prepare(spec)
@@ -112,26 +123,31 @@ fun DrawScope.drawOGCloud(
     val dir = if (hangs) 1f else -1f
     val h = bounds.height
     val dx = bounds.width / CLOUD_COLS
+    val layerH = h * (1f - cloudPitchSpan(pitchDeg))
     for (layer in 0 until s.layers) {
         val profile = scratch.profiles[layer]
-        cloudProfile(s, layer, timeSec, bounds.width / h, profile, scratch.work, seedOffset)
+        // Pitch makes a layer taller by its lift at its peak, scaling its whole outline, so its ends still meet
+        // the base (no floating layer, no slab). Arcs are laid out for that height, so they stay round.
+        val lift = cloudLayerLift(layer, s.layers, pitchDeg, hangs) * h
+        val edgeH = layerH + lift / cloudLayerScale(layer, s.layers)
+        cloudProfile(s, layer, timeSec, bounds.width / edgeH, profile, scratch.work, seedOffset)
         val path = scratch.paths[layer]
         path.reset()
         path.moveTo(bounds.left, base)
         var px = bounds.left
-        var py = base + dir * profile[0] * h
+        var py = base + dir * profile[0] * edgeH
         path.lineTo(px, py)
         // Quadratic segments through the midpoints: each sample is a control point, so the edge is smooth.
         for (i in 1..CLOUD_COLS) {
             val x = bounds.left + i * dx
-            val y = base + dir * profile[i] * h
+            val y = base + dir * profile[i] * edgeH
             path.quadraticTo(px, py, (px + x) * 0.5f, (py + y) * 0.5f)
             px = x; py = y
         }
         path.lineTo(px, py)
         path.lineTo(bounds.right, base)
         path.close()
-        val t = if (s.layers == 1) 0f else layer.toFloat() / (s.layers - 1)
+        val t = cloudLayerShade(layer, s.layers, pitchDeg)
         drawPath(path, lerp(scratch.litColor, scratch.shadeColor, t), alpha = a)
     }
 }

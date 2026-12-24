@@ -15,6 +15,10 @@ All notable changes to **KMPMedia** are documented here. The format follows
   `drawOGCloud` draws into any `Rect` of your own `Canvas` with a reused `OGCloudScratch`.
   Cost: at most 4 path fills per frame, no gradients, no allocation. A cloud with no churn and no
   drift runs no frame loop.
+- `drawOGCloud(pitchDeg)` / `OGCloudView(pitchDeg)`: view angle for clouds, +/-45 degrees (0 = side view,
+  as before). Looking down, the far layers stand taller and the front layers lighten (sunlit tops);
+  looking up, the near layers loom and every layer darkens toward `shadeColor`. Pass one value to every
+  cloud in a scene. It shifts layer heights and tone only; it does not draw a visible base or top plane.
 - `OGClouds`: JSON codec, model prompt and presets `CUMULUS`, `BANK`, `STORM_CANOPY`, `FOG_BANK`
   (data only; any knob combination is a valid cloud).
 - Opt-in shaped clouds in the sky backdrops: `OGAtmosphereSpec.cloud` and `OGScrollLayer.cloud`
