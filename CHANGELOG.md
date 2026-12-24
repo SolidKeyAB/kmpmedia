@@ -17,6 +17,14 @@ All notable changes to **KMPMedia** are documented here. The format follows
   drift runs no frame loop.
 - `OGClouds`: JSON codec, model prompt and presets `CUMULUS`, `BANK`, `STORM_CANOPY`, `FOG_BANK`
   (data only; any knob combination is a valid cloud).
+- Opt-in shaped clouds in the sky backdrops: `OGAtmosphereSpec.cloud` and `OGScrollLayer.cloud`
+  (for a `CLOUDS` layer). `null` (default) keeps today's flat ovals with identical output. Set, the
+  clouds sit at the same seeded spots, each with its own seed offset, using the spec's own colours
+  (in `OGAtmosphere` they draw in front of the sun). `drawOGAtmosphereFrame` and
+  `drawOGScrollDepthFrame` take an optional `timeSec` for cloud churn and drift; the views run a frame
+  clock only when a set cloud actually moves.
+- `drawOGCloud(seedOffset = …)` so a field of clouds can share one spec and one scratch while each
+  looks different.
 
 ## [1.67.0] — 2026-12-23
 

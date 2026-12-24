@@ -11,6 +11,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.fx.OGCloudScratch
+import com.solidkey.painpoints.fx.OGCloudSpec
+import com.solidkey.painpoints.fx.cloudClockSec
+import com.solidkey.painpoints.fx.isMoving
+import com.solidkey.painpoints.fx.drawOGCloud
 import kotlinx.serialization.Serializable
 
 /**
@@ -45,6 +50,14 @@ data class OGAtmosphereSpec(
     val cloudColor: String = "#18FFFFFF",
     /** Seed for deterministic cloud placement. */
     val cloudSeed: Long = 42L,
+    /**
+     * Opt-in shaped clouds. `null` (default) draws [cloudCount] flat oval wisps in [cloudColor], as
+     * before. Set, it draws [cloudCount] clouds of this spec at the same seeded spots instead (each with
+     * its own seed offset, so they differ), in front of the sun, using the spec's own colours. Each
+     * cloud fills a 2.5:1 box, so pick a dome (`envelope` near 1, e.g. `OGClouds.CUMULUS`); a bank
+     * (`envelope` 0) fills its box edge to edge and reads as a slab.
+     */
+    val cloud: OGCloudSpec? = null,
 )
 
 /** Ready-made atmosphere presets. */
@@ -81,7 +94,10 @@ class OGAtmosphereColors(
     val skyTop: Color, val skyHorizon: Color,
     val sun: Color, val sunGlow: Color,
     val fog: Color, val cloud: Color,
-)
+) {
+    /** Reused working memory for [OGAtmosphereSpec.cloud], so a frame allocates nothing. */
+    internal val cloudScratch = OGCloudScratch()
+}
 
 fun OGAtmosphereSpec.resolveColors() = OGAtmosphereColors(
     skyTop    = skyTopColor.toSpecColor()     ?: Color(0xFF050A14.toInt()),
@@ -98,10 +114,15 @@ fun OGAtmosphereView(
     modifier: Modifier = Modifier,
 ) {
     val colors = remember(spec) { spec.resolveColors() }
-    Canvas(modifier.clipToBounds()) { drawOGAtmosphereFrame(spec, colors) }
+    val timeSec = cloudClockSec(spec.cloudCount > 0 && spec.cloud?.isMoving == true)
+    Canvas(modifier.clipToBounds()) { drawOGAtmosphereFrame(spec, colors, timeSec.value) }
 }
 
-fun DrawScope.drawOGAtmosphereFrame(spec: OGAtmosphereSpec, colors: OGAtmosphereColors) {
+/**
+ * Draw one atmosphere frame. [timeSec] only animates an [OGAtmosphereSpec.cloud] (its churn and
+ * drift); without one the frame is static and the same as before that field existed.
+ */
+fun DrawScope.drawOGAtmosphereFrame(spec: OGAtmosphereSpec, colors: OGAtmosphereColors, timeSec: Float = 0f) {
     val w        = size.width
     val h        = size.height
     val skyBottom = h * spec.horizonFraction
@@ -116,7 +137,7 @@ fun DrawScope.drawOGAtmosphereFrame(spec: OGAtmosphereSpec, colors: OGAtmosphere
     )
 
     // Cloud wisps (deterministic)
-    if (spec.cloudCount > 0) {
+    if (spec.cloud == null && spec.cloudCount > 0) {
         for (i in 0 until spec.cloudCount) {
             val cx = atmosphereRng(i, spec.cloudSeed, 0) * w
             val cy = atmosphereRng(i, spec.cloudSeed, 1) * skyBottom * 0.65f
@@ -139,6 +160,16 @@ fun DrawScope.drawOGAtmosphereFrame(spec: OGAtmosphereSpec, colors: OGAtmosphere
             radius = r * 3.5f, center = Offset(sunX, sunY),
         )
         drawCircle(color = colors.sun, radius = r, center = Offset(sunX, sunY))
+    }
+
+    // Opt-in shaped clouds, at the wisps' seeded spots, in front of the sun.
+    if (spec.cloud != null) {
+        for (i in 0 until spec.cloudCount) {
+            val cx = atmosphereRng(i, spec.cloudSeed, 0) * w
+            val cy = atmosphereRng(i, spec.cloudSeed, 1) * skyBottom * 0.65f
+            val rw = (atmosphereRng(i, spec.cloudSeed, 2) * 0.12f + 0.06f) * w
+            drawOGCloud(spec.cloud, timeSec, cloudRect(cx, cy, rw), colors.cloudScratch, seedOffset = i)
+        }
     }
 
     // Fog band straddling the horizon

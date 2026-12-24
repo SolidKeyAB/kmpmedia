@@ -3,10 +3,9 @@ package com.solidkey.painpoints.fx
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -31,17 +30,30 @@ fun OGCloudView(
     playing: Boolean = true,
 ) {
     val scratch = remember { OGCloudScratch() }
-    val moving = spec.churn != 0f || spec.drift != 0f
-    var elapsed by remember(spec) { mutableStateOf(0f) }
-    LaunchedEffect(spec, playing, moving) {
-        if (!playing || !moving) return@LaunchedEffect
-        val start = withFrameMillis { it } - elapsed.toLong()
-        while (true) withFrameMillis { elapsed = (it - start).toFloat() }
-    }
+    val timeSec = cloudClockSec(spec.isMoving, playing)
     Canvas(modifier.clipToBounds()) {
-        drawOGCloud(spec, elapsed / 1000f, Rect(0f, 0f, size.width, size.height), scratch)
+        drawOGCloud(spec, timeSec.value, Rect(0f, 0f, size.width, size.height), scratch)
     }
 }
+
+/**
+ * Seconds a cloud animation has been running, for animating churn and drift. Stays put and runs no
+ * frame loop unless [moving] and [playing], so a still cloud costs nothing per frame. Resumes from
+ * where it stopped.
+ */
+@Composable
+internal fun cloudClockSec(moving: Boolean, playing: Boolean = true): State<Float> {
+    val elapsed = remember { mutableStateOf(0f) }
+    LaunchedEffect(moving, playing) {
+        if (!moving || !playing) return@LaunchedEffect
+        val start = withFrameMillis { it } - (elapsed.value * 1000f).toLong()
+        while (true) withFrameMillis { elapsed.value = (it - start) / 1000f }
+    }
+    return elapsed
+}
+
+/** Whether [this] cloud changes over time (has churn or drift). */
+internal val OGCloudSpec.isMoving: Boolean get() = churn != 0f || drift != 0f
 
 /**
  * Caller-owned working memory for [drawOGCloud]: one reusable [Path] and height profile per layer,
@@ -49,7 +61,8 @@ fun OGCloudView(
  * (`remember { OGCloudScratch() }`) so a frame allocates nothing.
  */
 class OGCloudScratch {
-    internal val paths = Array(MAX_CLOUD_LAYERS) { Path() }
+    // Lazy, so a scratch can be created where no graphics backend exists (unit tests, resolve steps).
+    internal val paths by lazy { Array(MAX_CLOUD_LAYERS) { Path() } }
     internal val profiles = Array(MAX_CLOUD_LAYERS) { FloatArray(CLOUD_COLS + 1) }
     internal val work = FloatArray(CLOUD_COLS + 1)
     private var source: OGCloudSpec? = null
@@ -74,10 +87,12 @@ class OGCloudScratch {
  * Draw one frame of [spec]'s cloud at [timeSec] into [bounds] of the current [DrawScope]. With anchor
  * `"bottom"` the flat base sits on `bounds.bottom` and the lumps rise up to `bounds.top`; with `"top"`
  * the base is `bounds.top` and the lumps hang down. [alpha] multiplies [OGCloudSpec.opacity] (for
- * fading a cloud in and out). Each layer is faded separately, so overlapping layers show through each
+ * fading a cloud in and out). [seedOffset] is added to [OGCloudSpec.seed], so a
+ * field of clouds can share one spec (and one [scratch]) while each looks different. Each layer is faded separately, so overlapping layers show through each
  * other while translucent.
  *
- * Cost: [OGCloudSpec.layers] path fills (at most 4), no gradients, no allocation with a reused [scratch].
+ * Cost: [OGCloudSpec.layers] path fills (at most 4), no gradients. With a reused [scratch] it builds no
+ * paths, arrays or colours per frame; the only per-call object is the [bounds] `Rect` the caller passes.
  */
 fun DrawScope.drawOGCloud(
     spec: OGCloudSpec,
@@ -85,6 +100,7 @@ fun DrawScope.drawOGCloud(
     bounds: Rect,
     scratch: OGCloudScratch,
     alpha: Float = 1f,
+    seedOffset: Int = 0,
 ) {
     if (bounds.width <= 0f || bounds.height <= 0f) return
     scratch.prepare(spec)
@@ -98,7 +114,7 @@ fun DrawScope.drawOGCloud(
     val dx = bounds.width / CLOUD_COLS
     for (layer in 0 until s.layers) {
         val profile = scratch.profiles[layer]
-        cloudProfile(s, layer, timeSec, bounds.width / h, profile, scratch.work)
+        cloudProfile(s, layer, timeSec, bounds.width / h, profile, scratch.work, seedOffset)
         val path = scratch.paths[layer]
         path.reset()
         path.moveTo(bounds.left, base)

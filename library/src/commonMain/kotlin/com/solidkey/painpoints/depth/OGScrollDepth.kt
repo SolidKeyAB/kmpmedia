@@ -17,6 +17,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.fx.OGCloudScratch
+import com.solidkey.painpoints.fx.OGCloudSpec
+import com.solidkey.painpoints.fx.cloudClockSec
+import com.solidkey.painpoints.fx.drawOGCloud
+import com.solidkey.painpoints.fx.isMoving
 import kotlinx.serialization.Serializable
 
 /**
@@ -46,6 +51,10 @@ enum class OGScrollLayerStyle {
  *   Use `1f` for a full-height layer (sky), `0.4f` for a mid-height silhouette band.
  * @param density Element count — hills, trees, stars, or clouds per tile.
  * @param seed Deterministic seed for shape placement.
+ * @param cloud Opt-in shaped clouds for a [OGScrollLayerStyle.CLOUDS] layer. `null` (default) draws
+ *   flat ovals in [primaryColor], as before. Set, it draws clouds of this spec at the same seeded spots
+ *   instead (each with its own seed offset), using the spec's own colours. Each cloud fills a 2.5:1
+ *   box, so pick a dome (`envelope` near 1); a bank fills its box edge to edge. Ignored by other styles.
  */
 @Serializable
 data class OGScrollLayer(
@@ -56,6 +65,7 @@ data class OGScrollLayer(
     val secondaryColor: String = "#1A331A",
     val density: Int = 8,
     val seed: Long = 42L,
+    val cloud: OGCloudSpec? = null,
 )
 
 /**
@@ -108,7 +118,10 @@ object OGScrollDepths {
     )
 }
 
-class OGScrollLayerColors(val primary: Color, val secondary: Color)
+class OGScrollLayerColors(val primary: Color, val secondary: Color) {
+    /** Reused working memory for [OGScrollLayer.cloud], so a frame allocates nothing. */
+    internal val cloudScratch = OGCloudScratch()
+}
 
 fun OGScrollLayer.resolveColors() = OGScrollLayerColors(
     primary   = primaryColor.toSpecColor()   ?: Color(0xFF112211.toInt()),
@@ -122,6 +135,10 @@ fun OGScrollDepthView(
     playing: Boolean = true,
 ) {
     val layerColors = remember(spec) { spec.layers.map { it.resolveColors() } }
+    val cloudsMove = remember(spec) {
+        spec.layers.any { it.style == OGScrollLayerStyle.CLOUDS && it.cloud?.isMoving == true }
+    }
+    val timeSec = cloudClockSec(cloudsMove, playing)
     var scrollX by remember { mutableStateOf(0f) }
     LaunchedEffect(spec, playing) {
         if (!playing) return@LaunchedEffect
@@ -133,14 +150,19 @@ fun OGScrollDepthView(
         }
     }
     Canvas(modifier.clipToBounds()) {
-        drawOGScrollDepthFrame(spec, layerColors, scrollX)
+        drawOGScrollDepthFrame(spec, layerColors, scrollX, timeSec.value)
     }
 }
 
+/**
+ * Draw one scroll-depth frame. [timeSec] only animates [OGScrollLayer.cloud] clouds (their churn and
+ * drift); without them it has no effect.
+ */
 fun DrawScope.drawOGScrollDepthFrame(
     spec: OGScrollDepthSpec,
     layerColors: List<OGScrollLayerColors>,
     scrollX: Float,
+    timeSec: Float = 0f,
 ) {
     val w = size.width
     val h = size.height
@@ -152,7 +174,7 @@ fun DrawScope.drawOGScrollDepthFrame(
         val layerScroll = scrollX * (1f - layer.depth.coerceIn(0f, 1f))
         val bandH      = h * layer.verticalFraction.coerceIn(0f, 1f)
         val bandTop    = h - bandH
-        drawOGScrollLayer(layer, colors, layerScroll, w, h, bandH, bandTop)
+        drawOGScrollLayer(layer, colors, layerScroll, w, h, bandH, bandTop, timeSec)
     }
 }
 
@@ -162,6 +184,7 @@ private fun DrawScope.drawOGScrollLayer(
     scrollX: Float,
     w: Float, h: Float,
     bandH: Float, bandTop: Float,
+    timeSec: Float,
 ) {
     when (layer.style) {
         OGScrollLayerStyle.SOLID ->
@@ -172,7 +195,7 @@ private fun DrawScope.drawOGScrollLayer(
                 topLeft = Offset.Zero, size = Size(w, h),
             )
         OGScrollLayerStyle.STARS  -> drawLayerStars(layer, colors, scrollX, w, h)
-        OGScrollLayerStyle.CLOUDS -> drawLayerClouds(layer, colors, scrollX, w, h)
+        OGScrollLayerStyle.CLOUDS -> drawLayerClouds(layer, colors, scrollX, w, h, timeSec)
         OGScrollLayerStyle.SILHOUETTE_HILLS -> drawLayerHills(layer, colors, scrollX, w, h, bandH, bandTop)
         OGScrollLayerStyle.SILHOUETTE_TREES -> drawLayerTrees(layer, colors, scrollX, w, h, bandH, bandTop)
     }
@@ -197,7 +220,7 @@ private fun DrawScope.drawLayerStars(
 }
 
 private fun DrawScope.drawLayerClouds(
-    layer: OGScrollLayer, colors: OGScrollLayerColors, scrollX: Float, w: Float, h: Float,
+    layer: OGScrollLayer, colors: OGScrollLayerColors, scrollX: Float, w: Float, h: Float, timeSec: Float,
 ) {
     val n = layer.density
     for (i in 0 until n) {
@@ -208,7 +231,12 @@ private fun DrawScope.drawLayerClouds(
         for (t in -1..1) {
             val cx = baseX + t * w - scrollX % w
             if (cx >= -rw && cx <= w + rw) {
-                drawOval(colors.primary, topLeft = Offset(cx - rw, cy - rh), size = Size(rw * 2f, rh * 2f))
+                val cloud = layer.cloud
+                if (cloud == null) {
+                    drawOval(colors.primary, topLeft = Offset(cx - rw, cy - rh), size = Size(rw * 2f, rh * 2f))
+                } else {
+                    drawOGCloud(cloud, timeSec, cloudRect(cx, cy, rw), colors.cloudScratch, seedOffset = i)
+                }
             }
         }
     }

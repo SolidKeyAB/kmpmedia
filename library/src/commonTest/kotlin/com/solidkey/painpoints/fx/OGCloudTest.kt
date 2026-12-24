@@ -10,8 +10,8 @@ import kotlin.test.assertTrue
 
 class OGCloudTest {
 
-    private fun profile(spec: OGCloudSpec, layer: Int = 0, t: Float = 1.25f) =
-        FloatArray(CLOUD_COLS + 1).also { cloudProfile(spec.sanitized(), layer, t, 2.5f, it, FloatArray(CLOUD_COLS + 1)) }
+    private fun profile(spec: OGCloudSpec, layer: Int = 0, t: Float = 1.25f, seedOffset: Int = 0) =
+        FloatArray(CLOUD_COLS + 1).also { cloudProfile(spec.sanitized(), layer, t, 2.5f, it, FloatArray(CLOUD_COLS + 1), seedOffset) }
 
     @Test
     fun presets_exist_and_are_case_insensitive() {
@@ -61,6 +61,26 @@ class OGCloudTest {
     fun profile_is_deterministic_and_seed_dependent() {
         assertContentEquals(profile(OGClouds.CUMULUS), profile(OGClouds.CUMULUS))
         assertFalse(profile(OGClouds.CUMULUS).contentEquals(profile(OGClouds.CUMULUS.copy(seed = 99))))
+    }
+
+    @Test
+    fun seed_offset_adds_to_the_seed() {
+        assertContentEquals(profile(OGClouds.CUMULUS.copy(seed = 8), seedOffset = 0), profile(OGClouds.CUMULUS.copy(seed = 5), seedOffset = 3))
+        assertFalse(profile(OGClouds.CUMULUS, seedOffset = 0).contentEquals(profile(OGClouds.CUMULUS, seedOffset = 1)))
+    }
+
+    @Test
+    fun neighbouring_seeds_are_not_shifted_copies() {
+        // With a linear seed offset, seed n+1 was nearly seed n slid sideways; hashing spreads them apart.
+        val a = profile(OGClouds.BANK.copy(seed = 1))
+        val b = profile(OGClouds.BANK.copy(seed = 2))
+        var best = Float.MAX_VALUE
+        for (shift in -12..12) {
+            var d = 0f; var n = 0
+            for (i in 0..CLOUD_COLS) { val k = i + shift; if (k in 0..CLOUD_COLS) { d += kotlin.math.abs(a[i] - b[k]); n++ } }
+            best = minOf(best, d / n)
+        }
+        assertTrue(best > 0.01f, "closest shifted match differs by only $best")
     }
 
     @Test
