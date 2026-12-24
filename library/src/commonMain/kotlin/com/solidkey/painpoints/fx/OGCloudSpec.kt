@@ -129,7 +129,7 @@ private fun sampleProfile(profile: FloatArray, u: Float): Float {
 /**
  * Fill [out] (size `>= CLOUD_COLS + 1`) with [layer]'s height profile at [timeSec], as fractions `0..1`
  * of the cloud's height. [aspect] is the bounds' width / height, so bumps stay round in pixels. [prev]
- * is working memory of the same size. Pure and deterministic: the same inputs always give the same
+ * is working memory of the same size; [seedOffset] is added to the spec's seed. Pure and deterministic: the same inputs always give the same
  * profile on every platform. Expects a [OGCloudSpec.sanitized] spec.
  *
  * The edge is a union of circular arcs, which gives rounded tops with sharp creases between them (a
@@ -140,11 +140,14 @@ private fun sampleProfile(profile: FloatArray, u: Float): Float {
  * slides the arcs sideways. Every layer uses the same arcs shifted by [LAYER_PHASE], so the shading
  * follows the bumps. [OGCloudSpec.billow] blends from the smooth envelope (`0`) to the full bumpy outline (`1`).
  */
-internal fun cloudProfile(spec: OGCloudSpec, layer: Int, timeSec: Float, aspect: Float, out: FloatArray, prev: FloatArray) {
+internal fun cloudProfile(
+    spec: OGCloudSpec, layer: Int, timeSec: Float, aspect: Float, out: FloatArray, prev: FloatArray, seedOffset: Int = 0,
+) {
     val layerScale = cloudLayerScale(layer, spec.layers)
     val shift = spec.drift * timeSec * (1f + 0.3f * layer) + layer * LAYER_PHASE / spec.lumps
     val y = timeSec * spec.churn
-    val seedOff = spec.seed * 0.137f
+    // Hashed, so neighbouring seeds land far apart in the noise field instead of giving shifted copies.
+    val seedOff = OGFxMath.hash01(spec.seed + seedOffset, 7919) * 997f
     // The arcs' centre line is the floor, so a gap between two arcs is a deep crease, never a hole.
     val ry0 = BIG_ARC * aspect / spec.lumps
     val reserve = POKE * ry0 * (1f - halfPow(spec.detail - 1))
