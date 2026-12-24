@@ -6,6 +6,18 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `OGCloudSpec` + `drawOGCloud` + `OGCloudView`: side-view clouds as plain data. 1 to 4 solid layers
+  stacked back to front, each edge a union of round arcs in a few size levels over a flat base, so
+  tops are rounded with sharp creases between them. Composable knobs instead of fixed forms: `anchor`
+  (grow up from a base, or hang down from the top), `envelope` (edge-to-edge bank .. single dome),
+  `layers`, `billow`, `lumps`, `detail`, colours, `churn`, `drift`, `opacity`, `seed`.
+  `drawOGCloud` draws into any `Rect` of your own `Canvas` with a reused `OGCloudScratch`.
+  Cost: at most 4 path fills per frame, no gradients, no allocation. A cloud with no churn and no
+  drift runs no frame loop.
+- `OGClouds`: JSON codec, model prompt and presets `CUMULUS`, `BANK`, `STORM_CANOPY`, `FOG_BANK`
+  (data only; any knob combination is a valid cloud).
+
 ## [1.67.0] — 2026-12-23
 
 > **Stereo synth songs.** Each track of an `OGSynthSong` can sit at its own place in the stereo field.
