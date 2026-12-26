@@ -6,6 +6,11 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.68.0] — 2026-12-26
+
+> **Clouds and a tornado.** Shaped side-view clouds with a view angle, an opt-in cloud look for the sky
+> backdrops, a vortex-column particle field, and a tornado tile event.
+
 ### Added
 - `OGCloudSpec` + `drawOGCloud` + `OGCloudView`: side-view clouds as plain data. 1 to 4 solid layers
   stacked back to front, each edge a union of round arcs in a few size levels over a flat base, so
@@ -42,6 +47,12 @@ All notable changes to **KMPMedia** are documented here. The format follows
   a ground dust ring kicks up, debris is sucked in and orbits the funnel (`OGParticleColumn`), the tile
   is ripped off and spun up into the vortex, and the funnel ropes back up into the cloud.
   Not yet tuned on a device.
+
+### Changed (binary)
+- `OGAtmosphereSpec` and `OGScrollLayer` gained a `cloud` parameter and `OGParticleSpec` gained `column`,
+  so their JVM constructor and `copy` signatures changed. `drawOGAtmosphereFrame` and
+  `drawOGScrollDepthFrame` gained an optional `timeSec`, so their old signatures are gone. All of this is
+  source-compatible, but code compiled against 1.67.0 that calls any of these must be recompiled.
 
 ### Internal
 - Public-API guard. The binary-compatibility-validator records the whole public API (Android, plus
