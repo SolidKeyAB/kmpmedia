@@ -22,6 +22,7 @@ plugins {
     alias(libs.plugins.kotlinSerialization)  // Serialization must come before Compose (if needed)
     alias(libs.plugins.compose.multiplatform)// Compose must be applied before compose.compiler
     alias(libs.plugins.compose.compiler)     // Compiler plugin (should be after compose.multiplatform)
+    alias(libs.plugins.binaryCompatibilityValidator) // apiCheck: fails on an accidental public-API break
     id("maven-publish")
     id("com.vanniktech.maven.publish") version "0.29.0"
 }
@@ -175,6 +176,15 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
+    }
+}
+
+// Public-API guard: `apiDump` records the API in library/api/, `apiCheck` (part of `check`, run in CI)
+// fails when it changes without a re-dump. Klib targets (iOS, wasm) are covered too.
+@OptIn(kotlinx.validation.ExperimentalBCVApi::class)
+apiValidation {
+    klib {
+        enabled = true
     }
 }
 
