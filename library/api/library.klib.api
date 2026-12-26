@@ -680,6 +680,10 @@ abstract interface com.solidkey.painpoints.audio.synth/OGReleasable { // com.sol
     abstract fun noteOff() // com.solidkey.painpoints.audio.synth/OGReleasable.noteOff|noteOff(){}[0]
 }
 
+abstract interface com.solidkey.painpoints.audio.synth/OGStereoSource : com.solidkey.painpoints.audio.reactive/OGAudioSource { // com.solidkey.painpoints.audio.synth/OGStereoSource|null[0]
+    abstract fun readStereo(kotlin/FloatArray, kotlin/FloatArray): kotlin/Int // com.solidkey.painpoints.audio.synth/OGStereoSource.readStereo|readStereo(kotlin.FloatArray;kotlin.FloatArray){}[0]
+}
+
 abstract interface com.solidkey.painpoints.image.history/OGTransformationHistoryHelper { // com.solidkey.painpoints.image.history/OGTransformationHistoryHelper|null[0]
     abstract fun canRedo(): kotlin/Boolean // com.solidkey.painpoints.image.history/OGTransformationHistoryHelper.canRedo|canRedo(){}[0]
     abstract fun canUndo(): kotlin/Boolean // com.solidkey.painpoints.image.history/OGTransformationHistoryHelper.canUndo|canUndo(){}[0]
@@ -2785,7 +2789,7 @@ final class com.solidkey.painpoints.audio.synth/OGSynthSong { // com.solidkey.pa
     final fun requireValid() // com.solidkey.painpoints.audio.synth/OGSynthSong.requireValid|requireValid(){}[0]
     final fun toString(): kotlin/String // com.solidkey.painpoints.audio.synth/OGSynthSong.toString|toString(){}[0]
 
-    final class Player : com.solidkey.painpoints.audio.reactive/OGAudioSource, com.solidkey.painpoints.audio.synth/OGReleasable { // com.solidkey.painpoints.audio.synth/OGSynthSong.Player|null[0]
+    final class Player : com.solidkey.painpoints.audio.synth/OGReleasable, com.solidkey.painpoints.audio.synth/OGStereoSource { // com.solidkey.painpoints.audio.synth/OGSynthSong.Player|null[0]
         constructor <init>(com.solidkey.painpoints.audio.synth/OGSynthSong) // com.solidkey.painpoints.audio.synth/OGSynthSong.Player.<init>|<init>(com.solidkey.painpoints.audio.synth.OGSynthSong){}[0]
 
         final val isDone // com.solidkey.painpoints.audio.synth/OGSynthSong.Player.isDone|{}isDone[0]
@@ -2801,6 +2805,7 @@ final class com.solidkey.painpoints.audio.synth/OGSynthSong { // com.solidkey.pa
 
         final fun noteOff() // com.solidkey.painpoints.audio.synth/OGSynthSong.Player.noteOff|noteOff(){}[0]
         final fun read(kotlin/FloatArray): kotlin/Int // com.solidkey.painpoints.audio.synth/OGSynthSong.Player.read|read(kotlin.FloatArray){}[0]
+        final fun readStereo(kotlin/FloatArray, kotlin/FloatArray): kotlin/Int // com.solidkey.painpoints.audio.synth/OGSynthSong.Player.readStereo|readStereo(kotlin.FloatArray;kotlin.FloatArray){}[0]
         final fun reset() // com.solidkey.painpoints.audio.synth/OGSynthSong.Player.reset|reset(){}[0]
     }
 
@@ -2930,7 +2935,7 @@ final class com.solidkey.painpoints.audio.synth/OGSynthSpec { // com.solidkey.pa
 }
 
 final class com.solidkey.painpoints.audio.synth/OGSynthTrack { // com.solidkey.painpoints.audio.synth/OGSynthTrack|null[0]
-    constructor <init>(kotlin/String? = ..., com.solidkey.painpoints.audio.synth/OGWaveform = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin.collections/List<com.solidkey.painpoints.audio.synth/OGSynthNote> = ..., kotlin/Int = ..., com.solidkey.painpoints.audio.synth/OGSynthSpec? = ..., kotlin/Boolean = ..., kotlin/Float = ...) // com.solidkey.painpoints.audio.synth/OGSynthTrack.<init>|<init>(kotlin.String?;com.solidkey.painpoints.audio.synth.OGWaveform;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.collections.List<com.solidkey.painpoints.audio.synth.OGSynthNote>;kotlin.Int;com.solidkey.painpoints.audio.synth.OGSynthSpec?;kotlin.Boolean;kotlin.Float){}[0]
+    constructor <init>(kotlin/String? = ..., com.solidkey.painpoints.audio.synth/OGWaveform = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin.collections/List<com.solidkey.painpoints.audio.synth/OGSynthNote> = ..., kotlin/Int = ..., com.solidkey.painpoints.audio.synth/OGSynthSpec? = ..., kotlin/Boolean = ..., kotlin/Float = ..., kotlin/Float = ...) // com.solidkey.painpoints.audio.synth/OGSynthTrack.<init>|<init>(kotlin.String?;com.solidkey.painpoints.audio.synth.OGWaveform;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.collections.List<com.solidkey.painpoints.audio.synth.OGSynthNote>;kotlin.Int;com.solidkey.painpoints.audio.synth.OGSynthSpec?;kotlin.Boolean;kotlin.Float;kotlin.Float){}[0]
 
     final val amplitude // com.solidkey.painpoints.audio.synth/OGSynthTrack.amplitude|{}amplitude[0]
         final fun <get-amplitude>(): kotlin/Float // com.solidkey.painpoints.audio.synth/OGSynthTrack.amplitude.<get-amplitude>|<get-amplitude>(){}[0]
@@ -2946,6 +2951,8 @@ final class com.solidkey.painpoints.audio.synth/OGSynthTrack { // com.solidkey.p
         final fun <get-name>(): kotlin/String? // com.solidkey.painpoints.audio.synth/OGSynthTrack.name.<get-name>|<get-name>(){}[0]
     final val notes // com.solidkey.painpoints.audio.synth/OGSynthTrack.notes|{}notes[0]
         final fun <get-notes>(): kotlin.collections/List<com.solidkey.painpoints.audio.synth/OGSynthNote> // com.solidkey.painpoints.audio.synth/OGSynthTrack.notes.<get-notes>|<get-notes>(){}[0]
+    final val pan // com.solidkey.painpoints.audio.synth/OGSynthTrack.pan|{}pan[0]
+        final fun <get-pan>(): kotlin/Float // com.solidkey.painpoints.audio.synth/OGSynthTrack.pan.<get-pan>|<get-pan>(){}[0]
     final val releaseMs // com.solidkey.painpoints.audio.synth/OGSynthTrack.releaseMs|{}releaseMs[0]
         final fun <get-releaseMs>(): kotlin/Float // com.solidkey.painpoints.audio.synth/OGSynthTrack.releaseMs.<get-releaseMs>|<get-releaseMs>(){}[0]
     final val ringOut // com.solidkey.painpoints.audio.synth/OGSynthTrack.ringOut|{}ringOut[0]
@@ -2961,6 +2968,7 @@ final class com.solidkey.painpoints.audio.synth/OGSynthTrack { // com.solidkey.p
     final fun component10(): com.solidkey.painpoints.audio.synth/OGSynthSpec? // com.solidkey.painpoints.audio.synth/OGSynthTrack.component10|component10(){}[0]
     final fun component11(): kotlin/Boolean // com.solidkey.painpoints.audio.synth/OGSynthTrack.component11|component11(){}[0]
     final fun component12(): kotlin/Float // com.solidkey.painpoints.audio.synth/OGSynthTrack.component12|component12(){}[0]
+    final fun component13(): kotlin/Float // com.solidkey.painpoints.audio.synth/OGSynthTrack.component13|component13(){}[0]
     final fun component2(): com.solidkey.painpoints.audio.synth/OGWaveform // com.solidkey.painpoints.audio.synth/OGSynthTrack.component2|component2(){}[0]
     final fun component3(): kotlin/Float // com.solidkey.painpoints.audio.synth/OGSynthTrack.component3|component3(){}[0]
     final fun component4(): kotlin/Float // com.solidkey.painpoints.audio.synth/OGSynthTrack.component4|component4(){}[0]
@@ -2969,7 +2977,7 @@ final class com.solidkey.painpoints.audio.synth/OGSynthTrack { // com.solidkey.p
     final fun component7(): kotlin/Float // com.solidkey.painpoints.audio.synth/OGSynthTrack.component7|component7(){}[0]
     final fun component8(): kotlin.collections/List<com.solidkey.painpoints.audio.synth/OGSynthNote> // com.solidkey.painpoints.audio.synth/OGSynthTrack.component8|component8(){}[0]
     final fun component9(): kotlin/Int // com.solidkey.painpoints.audio.synth/OGSynthTrack.component9|component9(){}[0]
-    final fun copy(kotlin/String? = ..., com.solidkey.painpoints.audio.synth/OGWaveform = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin.collections/List<com.solidkey.painpoints.audio.synth/OGSynthNote> = ..., kotlin/Int = ..., com.solidkey.painpoints.audio.synth/OGSynthSpec? = ..., kotlin/Boolean = ..., kotlin/Float = ...): com.solidkey.painpoints.audio.synth/OGSynthTrack // com.solidkey.painpoints.audio.synth/OGSynthTrack.copy|copy(kotlin.String?;com.solidkey.painpoints.audio.synth.OGWaveform;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.collections.List<com.solidkey.painpoints.audio.synth.OGSynthNote>;kotlin.Int;com.solidkey.painpoints.audio.synth.OGSynthSpec?;kotlin.Boolean;kotlin.Float){}[0]
+    final fun copy(kotlin/String? = ..., com.solidkey.painpoints.audio.synth/OGWaveform = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin.collections/List<com.solidkey.painpoints.audio.synth/OGSynthNote> = ..., kotlin/Int = ..., com.solidkey.painpoints.audio.synth/OGSynthSpec? = ..., kotlin/Boolean = ..., kotlin/Float = ..., kotlin/Float = ...): com.solidkey.painpoints.audio.synth/OGSynthTrack // com.solidkey.painpoints.audio.synth/OGSynthTrack.copy|copy(kotlin.String?;com.solidkey.painpoints.audio.synth.OGWaveform;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.collections.List<com.solidkey.painpoints.audio.synth.OGSynthNote>;kotlin.Int;com.solidkey.painpoints.audio.synth.OGSynthSpec?;kotlin.Boolean;kotlin.Float;kotlin.Float){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.audio.synth/OGSynthTrack.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.solidkey.painpoints.audio.synth/OGSynthTrack.hashCode|hashCode(){}[0]
     final fun render(kotlin/Float = ...): kotlin/FloatArray // com.solidkey.painpoints.audio.synth/OGSynthTrack.render|render(kotlin.Float){}[0]
@@ -3488,8 +3496,10 @@ final class com.solidkey.painpoints.depth/OGAtmosphereColors { // com.solidkey.p
 }
 
 final class com.solidkey.painpoints.depth/OGAtmosphereSpec { // com.solidkey.painpoints.depth/OGAtmosphereSpec|null[0]
-    constructor <init>(kotlin/String? = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/String = ..., kotlin/Long = ...) // com.solidkey.painpoints.depth/OGAtmosphereSpec.<init>|<init>(kotlin.String?;kotlin.Float;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.String;kotlin.String;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Boolean;kotlin.String;kotlin.Float;kotlin.Int;kotlin.String;kotlin.Long){}[0]
+    constructor <init>(kotlin/String? = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/String = ..., kotlin/Long = ..., com.solidkey.painpoints.fx/OGCloudSpec? = ...) // com.solidkey.painpoints.depth/OGAtmosphereSpec.<init>|<init>(kotlin.String?;kotlin.Float;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.String;kotlin.String;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Boolean;kotlin.String;kotlin.Float;kotlin.Int;kotlin.String;kotlin.Long;com.solidkey.painpoints.fx.OGCloudSpec?){}[0]
 
+    final val cloud // com.solidkey.painpoints.depth/OGAtmosphereSpec.cloud|{}cloud[0]
+        final fun <get-cloud>(): com.solidkey.painpoints.fx/OGCloudSpec? // com.solidkey.painpoints.depth/OGAtmosphereSpec.cloud.<get-cloud>|<get-cloud>(){}[0]
     final val cloudColor // com.solidkey.painpoints.depth/OGAtmosphereSpec.cloudColor|{}cloudColor[0]
         final fun <get-cloudColor>(): kotlin/String // com.solidkey.painpoints.depth/OGAtmosphereSpec.cloudColor.<get-cloudColor>|<get-cloudColor>(){}[0]
     final val cloudCount // com.solidkey.painpoints.depth/OGAtmosphereSpec.cloudCount|{}cloudCount[0]
@@ -3531,6 +3541,7 @@ final class com.solidkey.painpoints.depth/OGAtmosphereSpec { // com.solidkey.pai
     final fun component14(): kotlin/Int // com.solidkey.painpoints.depth/OGAtmosphereSpec.component14|component14(){}[0]
     final fun component15(): kotlin/String // com.solidkey.painpoints.depth/OGAtmosphereSpec.component15|component15(){}[0]
     final fun component16(): kotlin/Long // com.solidkey.painpoints.depth/OGAtmosphereSpec.component16|component16(){}[0]
+    final fun component17(): com.solidkey.painpoints.fx/OGCloudSpec? // com.solidkey.painpoints.depth/OGAtmosphereSpec.component17|component17(){}[0]
     final fun component2(): kotlin/Float // com.solidkey.painpoints.depth/OGAtmosphereSpec.component2|component2(){}[0]
     final fun component3(): kotlin/String // com.solidkey.painpoints.depth/OGAtmosphereSpec.component3|component3(){}[0]
     final fun component4(): kotlin/String // com.solidkey.painpoints.depth/OGAtmosphereSpec.component4|component4(){}[0]
@@ -3539,7 +3550,7 @@ final class com.solidkey.painpoints.depth/OGAtmosphereSpec { // com.solidkey.pai
     final fun component7(): kotlin/String // com.solidkey.painpoints.depth/OGAtmosphereSpec.component7|component7(){}[0]
     final fun component8(): kotlin/Float // com.solidkey.painpoints.depth/OGAtmosphereSpec.component8|component8(){}[0]
     final fun component9(): kotlin/Float // com.solidkey.painpoints.depth/OGAtmosphereSpec.component9|component9(){}[0]
-    final fun copy(kotlin/String? = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/String = ..., kotlin/Long = ...): com.solidkey.painpoints.depth/OGAtmosphereSpec // com.solidkey.painpoints.depth/OGAtmosphereSpec.copy|copy(kotlin.String?;kotlin.Float;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.String;kotlin.String;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Boolean;kotlin.String;kotlin.Float;kotlin.Int;kotlin.String;kotlin.Long){}[0]
+    final fun copy(kotlin/String? = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/String = ..., kotlin/Long = ..., com.solidkey.painpoints.fx/OGCloudSpec? = ...): com.solidkey.painpoints.depth/OGAtmosphereSpec // com.solidkey.painpoints.depth/OGAtmosphereSpec.copy|copy(kotlin.String?;kotlin.Float;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.String;kotlin.String;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Boolean;kotlin.String;kotlin.Float;kotlin.Int;kotlin.String;kotlin.Long;com.solidkey.painpoints.fx.OGCloudSpec?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.depth/OGAtmosphereSpec.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.solidkey.painpoints.depth/OGAtmosphereSpec.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.solidkey.painpoints.depth/OGAtmosphereSpec.toString|toString(){}[0]
@@ -4118,8 +4129,10 @@ final class com.solidkey.painpoints.depth/OGScrollDepthSpec { // com.solidkey.pa
 }
 
 final class com.solidkey.painpoints.depth/OGScrollLayer { // com.solidkey.painpoints.depth/OGScrollLayer|null[0]
-    constructor <init>(com.solidkey.painpoints.depth/OGScrollLayerStyle = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Int = ..., kotlin/Long = ...) // com.solidkey.painpoints.depth/OGScrollLayer.<init>|<init>(com.solidkey.painpoints.depth.OGScrollLayerStyle;kotlin.Float;kotlin.Float;kotlin.String;kotlin.String;kotlin.Int;kotlin.Long){}[0]
+    constructor <init>(com.solidkey.painpoints.depth/OGScrollLayerStyle = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Int = ..., kotlin/Long = ..., com.solidkey.painpoints.fx/OGCloudSpec? = ...) // com.solidkey.painpoints.depth/OGScrollLayer.<init>|<init>(com.solidkey.painpoints.depth.OGScrollLayerStyle;kotlin.Float;kotlin.Float;kotlin.String;kotlin.String;kotlin.Int;kotlin.Long;com.solidkey.painpoints.fx.OGCloudSpec?){}[0]
 
+    final val cloud // com.solidkey.painpoints.depth/OGScrollLayer.cloud|{}cloud[0]
+        final fun <get-cloud>(): com.solidkey.painpoints.fx/OGCloudSpec? // com.solidkey.painpoints.depth/OGScrollLayer.cloud.<get-cloud>|<get-cloud>(){}[0]
     final val density // com.solidkey.painpoints.depth/OGScrollLayer.density|{}density[0]
         final fun <get-density>(): kotlin/Int // com.solidkey.painpoints.depth/OGScrollLayer.density.<get-density>|<get-density>(){}[0]
     final val depth // com.solidkey.painpoints.depth/OGScrollLayer.depth|{}depth[0]
@@ -4142,7 +4155,8 @@ final class com.solidkey.painpoints.depth/OGScrollLayer { // com.solidkey.painpo
     final fun component5(): kotlin/String // com.solidkey.painpoints.depth/OGScrollLayer.component5|component5(){}[0]
     final fun component6(): kotlin/Int // com.solidkey.painpoints.depth/OGScrollLayer.component6|component6(){}[0]
     final fun component7(): kotlin/Long // com.solidkey.painpoints.depth/OGScrollLayer.component7|component7(){}[0]
-    final fun copy(com.solidkey.painpoints.depth/OGScrollLayerStyle = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Int = ..., kotlin/Long = ...): com.solidkey.painpoints.depth/OGScrollLayer // com.solidkey.painpoints.depth/OGScrollLayer.copy|copy(com.solidkey.painpoints.depth.OGScrollLayerStyle;kotlin.Float;kotlin.Float;kotlin.String;kotlin.String;kotlin.Int;kotlin.Long){}[0]
+    final fun component8(): com.solidkey.painpoints.fx/OGCloudSpec? // com.solidkey.painpoints.depth/OGScrollLayer.component8|component8(){}[0]
+    final fun copy(com.solidkey.painpoints.depth/OGScrollLayerStyle = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Int = ..., kotlin/Long = ..., com.solidkey.painpoints.fx/OGCloudSpec? = ...): com.solidkey.painpoints.depth/OGScrollLayer // com.solidkey.painpoints.depth/OGScrollLayer.copy|copy(com.solidkey.painpoints.depth.OGScrollLayerStyle;kotlin.Float;kotlin.Float;kotlin.String;kotlin.String;kotlin.Int;kotlin.Long;com.solidkey.painpoints.fx.OGCloudSpec?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.depth/OGScrollLayer.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.solidkey.painpoints.depth/OGScrollLayer.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.solidkey.painpoints.depth/OGScrollLayer.toString|toString(){}[0]
@@ -4285,6 +4299,78 @@ final class com.solidkey.painpoints.fx/OGAuroraSpec { // com.solidkey.painpoints
 
     final object Companion { // com.solidkey.painpoints.fx/OGAuroraSpec.Companion|null[0]
         final fun serializer(): kotlinx.serialization/KSerializer<com.solidkey.painpoints.fx/OGAuroraSpec> // com.solidkey.painpoints.fx/OGAuroraSpec.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.solidkey.painpoints.fx/OGCloudScratch { // com.solidkey.painpoints.fx/OGCloudScratch|null[0]
+    constructor <init>() // com.solidkey.painpoints.fx/OGCloudScratch.<init>|<init>(){}[0]
+}
+
+final class com.solidkey.painpoints.fx/OGCloudSpec { // com.solidkey.painpoints.fx/OGCloudSpec|null[0]
+    constructor <init>(kotlin/String? = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Int = ...) // com.solidkey.painpoints.fx/OGCloudSpec.<init>|<init>(kotlin.String?;kotlin.String;kotlin.Float;kotlin.String;kotlin.String;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int){}[0]
+
+    final val anchor // com.solidkey.painpoints.fx/OGCloudSpec.anchor|{}anchor[0]
+        final fun <get-anchor>(): kotlin/String // com.solidkey.painpoints.fx/OGCloudSpec.anchor.<get-anchor>|<get-anchor>(){}[0]
+    final val billow // com.solidkey.painpoints.fx/OGCloudSpec.billow|{}billow[0]
+        final fun <get-billow>(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.billow.<get-billow>|<get-billow>(){}[0]
+    final val churn // com.solidkey.painpoints.fx/OGCloudSpec.churn|{}churn[0]
+        final fun <get-churn>(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.churn.<get-churn>|<get-churn>(){}[0]
+    final val color // com.solidkey.painpoints.fx/OGCloudSpec.color|{}color[0]
+        final fun <get-color>(): kotlin/String // com.solidkey.painpoints.fx/OGCloudSpec.color.<get-color>|<get-color>(){}[0]
+    final val detail // com.solidkey.painpoints.fx/OGCloudSpec.detail|{}detail[0]
+        final fun <get-detail>(): kotlin/Int // com.solidkey.painpoints.fx/OGCloudSpec.detail.<get-detail>|<get-detail>(){}[0]
+    final val drift // com.solidkey.painpoints.fx/OGCloudSpec.drift|{}drift[0]
+        final fun <get-drift>(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.drift.<get-drift>|<get-drift>(){}[0]
+    final val envelope // com.solidkey.painpoints.fx/OGCloudSpec.envelope|{}envelope[0]
+        final fun <get-envelope>(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.envelope.<get-envelope>|<get-envelope>(){}[0]
+    final val layers // com.solidkey.painpoints.fx/OGCloudSpec.layers|{}layers[0]
+        final fun <get-layers>(): kotlin/Int // com.solidkey.painpoints.fx/OGCloudSpec.layers.<get-layers>|<get-layers>(){}[0]
+    final val lumps // com.solidkey.painpoints.fx/OGCloudSpec.lumps|{}lumps[0]
+        final fun <get-lumps>(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.lumps.<get-lumps>|<get-lumps>(){}[0]
+    final val name // com.solidkey.painpoints.fx/OGCloudSpec.name|{}name[0]
+        final fun <get-name>(): kotlin/String? // com.solidkey.painpoints.fx/OGCloudSpec.name.<get-name>|<get-name>(){}[0]
+    final val opacity // com.solidkey.painpoints.fx/OGCloudSpec.opacity|{}opacity[0]
+        final fun <get-opacity>(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.opacity.<get-opacity>|<get-opacity>(){}[0]
+    final val seed // com.solidkey.painpoints.fx/OGCloudSpec.seed|{}seed[0]
+        final fun <get-seed>(): kotlin/Int // com.solidkey.painpoints.fx/OGCloudSpec.seed.<get-seed>|<get-seed>(){}[0]
+    final val shadeColor // com.solidkey.painpoints.fx/OGCloudSpec.shadeColor|{}shadeColor[0]
+        final fun <get-shadeColor>(): kotlin/String // com.solidkey.painpoints.fx/OGCloudSpec.shadeColor.<get-shadeColor>|<get-shadeColor>(){}[0]
+
+    final fun component1(): kotlin/String? // com.solidkey.painpoints.fx/OGCloudSpec.component1|component1(){}[0]
+    final fun component10(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.component10|component10(){}[0]
+    final fun component11(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.component11|component11(){}[0]
+    final fun component12(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.component12|component12(){}[0]
+    final fun component13(): kotlin/Int // com.solidkey.painpoints.fx/OGCloudSpec.component13|component13(){}[0]
+    final fun component2(): kotlin/String // com.solidkey.painpoints.fx/OGCloudSpec.component2|component2(){}[0]
+    final fun component3(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.solidkey.painpoints.fx/OGCloudSpec.component4|component4(){}[0]
+    final fun component5(): kotlin/String // com.solidkey.painpoints.fx/OGCloudSpec.component5|component5(){}[0]
+    final fun component6(): kotlin/Int // com.solidkey.painpoints.fx/OGCloudSpec.component6|component6(){}[0]
+    final fun component7(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.component7|component7(){}[0]
+    final fun component8(): kotlin/Float // com.solidkey.painpoints.fx/OGCloudSpec.component8|component8(){}[0]
+    final fun component9(): kotlin/Int // com.solidkey.painpoints.fx/OGCloudSpec.component9|component9(){}[0]
+    final fun copy(kotlin/String? = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Int = ...): com.solidkey.painpoints.fx/OGCloudSpec // com.solidkey.painpoints.fx/OGCloudSpec.copy|copy(kotlin.String?;kotlin.String;kotlin.Float;kotlin.String;kotlin.String;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.fx/OGCloudSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.solidkey.painpoints.fx/OGCloudSpec.hashCode|hashCode(){}[0]
+    final fun sanitized(): com.solidkey.painpoints.fx/OGCloudSpec // com.solidkey.painpoints.fx/OGCloudSpec.sanitized|sanitized(){}[0]
+    final fun toString(): kotlin/String // com.solidkey.painpoints.fx/OGCloudSpec.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.solidkey.painpoints.fx/OGCloudSpec> { // com.solidkey.painpoints.fx/OGCloudSpec.$serializer|null[0]
+        final val descriptor // com.solidkey.painpoints.fx/OGCloudSpec.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.solidkey.painpoints.fx/OGCloudSpec.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.solidkey.painpoints.fx/OGCloudSpec.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.solidkey.painpoints.fx/OGCloudSpec // com.solidkey.painpoints.fx/OGCloudSpec.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.solidkey.painpoints.fx/OGCloudSpec) // com.solidkey.painpoints.fx/OGCloudSpec.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.solidkey.painpoints.fx.OGCloudSpec){}[0]
+    }
+
+    final object Companion { // com.solidkey.painpoints.fx/OGCloudSpec.Companion|null[0]
+        final const val ANCHOR_BOTTOM // com.solidkey.painpoints.fx/OGCloudSpec.Companion.ANCHOR_BOTTOM|{}ANCHOR_BOTTOM[0]
+            final fun <get-ANCHOR_BOTTOM>(): kotlin/String // com.solidkey.painpoints.fx/OGCloudSpec.Companion.ANCHOR_BOTTOM.<get-ANCHOR_BOTTOM>|<get-ANCHOR_BOTTOM>(){}[0]
+        final const val ANCHOR_TOP // com.solidkey.painpoints.fx/OGCloudSpec.Companion.ANCHOR_TOP|{}ANCHOR_TOP[0]
+            final fun <get-ANCHOR_TOP>(): kotlin/String // com.solidkey.painpoints.fx/OGCloudSpec.Companion.ANCHOR_TOP.<get-ANCHOR_TOP>|<get-ANCHOR_TOP>(){}[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.solidkey.painpoints.fx/OGCloudSpec> // com.solidkey.painpoints.fx/OGCloudSpec.Companion.serializer|serializer(){}[0]
     }
 }
 
@@ -8440,12 +8526,56 @@ final class com.solidkey.painpoints.noir/OGSpotlightSpec { // com.solidkey.painp
     }
 }
 
+final class com.solidkey.painpoints.particle/OGParticleColumn { // com.solidkey.painpoints.particle/OGParticleColumn|null[0]
+    constructor <init>(kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ...) // com.solidkey.painpoints.particle/OGParticleColumn.<init>|<init>(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+
+    final val axisX // com.solidkey.painpoints.particle/OGParticleColumn.axisX|{}axisX[0]
+        final fun <get-axisX>(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.axisX.<get-axisX>|<get-axisX>(){}[0]
+    final val bottomRadius // com.solidkey.painpoints.particle/OGParticleColumn.bottomRadius|{}bottomRadius[0]
+        final fun <get-bottomRadius>(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.bottomRadius.<get-bottomRadius>|<get-bottomRadius>(){}[0]
+    final val bottomY // com.solidkey.painpoints.particle/OGParticleColumn.bottomY|{}bottomY[0]
+        final fun <get-bottomY>(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.bottomY.<get-bottomY>|<get-bottomY>(){}[0]
+    final val depth // com.solidkey.painpoints.particle/OGParticleColumn.depth|{}depth[0]
+        final fun <get-depth>(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.depth.<get-depth>|<get-depth>(){}[0]
+    final val inflow // com.solidkey.painpoints.particle/OGParticleColumn.inflow|{}inflow[0]
+        final fun <get-inflow>(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.inflow.<get-inflow>|<get-inflow>(){}[0]
+    final val swirl // com.solidkey.painpoints.particle/OGParticleColumn.swirl|{}swirl[0]
+        final fun <get-swirl>(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.swirl.<get-swirl>|<get-swirl>(){}[0]
+    final val topRadius // com.solidkey.painpoints.particle/OGParticleColumn.topRadius|{}topRadius[0]
+        final fun <get-topRadius>(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.topRadius.<get-topRadius>|<get-topRadius>(){}[0]
+    final val topY // com.solidkey.painpoints.particle/OGParticleColumn.topY|{}topY[0]
+        final fun <get-topY>(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.topY.<get-topY>|<get-topY>(){}[0]
+
+    final fun component1(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.component1|component1(){}[0]
+    final fun component2(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.component2|component2(){}[0]
+    final fun component3(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.component3|component3(){}[0]
+    final fun component4(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.component4|component4(){}[0]
+    final fun component5(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.component5|component5(){}[0]
+    final fun component6(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.component6|component6(){}[0]
+    final fun component7(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.component7|component7(){}[0]
+    final fun component8(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleColumn.component8|component8(){}[0]
+    final fun copy(kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ...): com.solidkey.painpoints.particle/OGParticleColumn // com.solidkey.painpoints.particle/OGParticleColumn.copy|copy(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.particle/OGParticleColumn.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.solidkey.painpoints.particle/OGParticleColumn.hashCode|hashCode(){}[0]
+    final fun sanitized(): com.solidkey.painpoints.particle/OGParticleColumn // com.solidkey.painpoints.particle/OGParticleColumn.sanitized|sanitized(){}[0]
+    final fun toString(): kotlin/String // com.solidkey.painpoints.particle/OGParticleColumn.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.solidkey.painpoints.particle/OGParticleColumn> { // com.solidkey.painpoints.particle/OGParticleColumn.$serializer|null[0]
+        final val descriptor // com.solidkey.painpoints.particle/OGParticleColumn.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.solidkey.painpoints.particle/OGParticleColumn.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.solidkey.painpoints.particle/OGParticleColumn.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.solidkey.painpoints.particle/OGParticleColumn // com.solidkey.painpoints.particle/OGParticleColumn.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.solidkey.painpoints.particle/OGParticleColumn) // com.solidkey.painpoints.particle/OGParticleColumn.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.solidkey.painpoints.particle.OGParticleColumn){}[0]
+    }
+}
+
 final class com.solidkey.painpoints.particle/OGParticleEmitter { // com.solidkey.painpoints.particle/OGParticleEmitter|null[0]
     final fun burst(kotlin/Int, kotlin/Float, kotlin/Float) // com.solidkey.painpoints.particle/OGParticleEmitter.burst|burst(kotlin.Int;kotlin.Float;kotlin.Float){}[0]
 }
 
 final class com.solidkey.painpoints.particle/OGParticleSpec { // com.solidkey.painpoints.particle/OGParticleSpec|null[0]
-    constructor <init>(kotlin/String? = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/Int = ..., kotlin.collections/List<kotlin/String>? = ..., com.solidkey.painpoints.look/OGBlendMode = ..., kotlin/Float = ..., kotlin/Float = ...) // com.solidkey.painpoints.particle/OGParticleSpec.<init>|<init>(kotlin.String?;kotlin.Int;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.String;kotlin.String?;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.String;kotlin.Int;kotlin.collections.List<kotlin.String>?;com.solidkey.painpoints.look.OGBlendMode;kotlin.Float;kotlin.Float){}[0]
+    constructor <init>(kotlin/String? = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/Int = ..., kotlin.collections/List<kotlin/String>? = ..., com.solidkey.painpoints.look/OGBlendMode = ..., kotlin/Float = ..., kotlin/Float = ..., com.solidkey.painpoints.particle/OGParticleColumn? = ...) // com.solidkey.painpoints.particle/OGParticleSpec.<init>|<init>(kotlin.String?;kotlin.Int;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.String;kotlin.String?;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.String;kotlin.Int;kotlin.collections.List<kotlin.String>?;com.solidkey.painpoints.look.OGBlendMode;kotlin.Float;kotlin.Float;com.solidkey.painpoints.particle.OGParticleColumn?){}[0]
 
     final val angleDeg // com.solidkey.painpoints.particle/OGParticleSpec.angleDeg|{}angleDeg[0]
         final fun <get-angleDeg>(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleSpec.angleDeg.<get-angleDeg>|<get-angleDeg>(){}[0]
@@ -8455,6 +8585,8 @@ final class com.solidkey.painpoints.particle/OGParticleSpec { // com.solidkey.pa
         final fun <get-burst>(): kotlin/Int // com.solidkey.painpoints.particle/OGParticleSpec.burst.<get-burst>|<get-burst>(){}[0]
     final val colorRamp // com.solidkey.painpoints.particle/OGParticleSpec.colorRamp|{}colorRamp[0]
         final fun <get-colorRamp>(): kotlin.collections/List<kotlin/String>? // com.solidkey.painpoints.particle/OGParticleSpec.colorRamp.<get-colorRamp>|<get-colorRamp>(){}[0]
+    final val column // com.solidkey.painpoints.particle/OGParticleSpec.column|{}column[0]
+        final fun <get-column>(): com.solidkey.painpoints.particle/OGParticleColumn? // com.solidkey.painpoints.particle/OGParticleSpec.column.<get-column>|<get-column>(){}[0]
     final val drag // com.solidkey.painpoints.particle/OGParticleSpec.drag|{}drag[0]
         final fun <get-drag>(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleSpec.drag.<get-drag>|<get-drag>(){}[0]
     final val emissionRate // com.solidkey.painpoints.particle/OGParticleSpec.emissionRate|{}emissionRate[0]
@@ -8550,13 +8682,14 @@ final class com.solidkey.painpoints.particle/OGParticleSpec { // com.solidkey.pa
     final fun component34(): com.solidkey.painpoints.look/OGBlendMode // com.solidkey.painpoints.particle/OGParticleSpec.component34|component34(){}[0]
     final fun component35(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleSpec.component35|component35(){}[0]
     final fun component36(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleSpec.component36|component36(){}[0]
+    final fun component37(): com.solidkey.painpoints.particle/OGParticleColumn? // com.solidkey.painpoints.particle/OGParticleSpec.component37|component37(){}[0]
     final fun component4(): kotlin/Int // com.solidkey.painpoints.particle/OGParticleSpec.component4|component4(){}[0]
     final fun component5(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleSpec.component5|component5(){}[0]
     final fun component6(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleSpec.component6|component6(){}[0]
     final fun component7(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleSpec.component7|component7(){}[0]
     final fun component8(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleSpec.component8|component8(){}[0]
     final fun component9(): kotlin/Float // com.solidkey.painpoints.particle/OGParticleSpec.component9|component9(){}[0]
-    final fun copy(kotlin/String? = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/Int = ..., kotlin.collections/List<kotlin/String>? = ..., com.solidkey.painpoints.look/OGBlendMode = ..., kotlin/Float = ..., kotlin/Float = ...): com.solidkey.painpoints.particle/OGParticleSpec // com.solidkey.painpoints.particle/OGParticleSpec.copy|copy(kotlin.String?;kotlin.Int;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.String;kotlin.String?;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.String;kotlin.Int;kotlin.collections.List<kotlin.String>?;com.solidkey.painpoints.look.OGBlendMode;kotlin.Float;kotlin.Float){}[0]
+    final fun copy(kotlin/String? = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/Int = ..., kotlin.collections/List<kotlin/String>? = ..., com.solidkey.painpoints.look/OGBlendMode = ..., kotlin/Float = ..., kotlin/Float = ..., com.solidkey.painpoints.particle/OGParticleColumn? = ...): com.solidkey.painpoints.particle/OGParticleSpec // com.solidkey.painpoints.particle/OGParticleSpec.copy|copy(kotlin.String?;kotlin.Int;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.String;kotlin.String?;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.String;kotlin.Int;kotlin.collections.List<kotlin.String>?;com.solidkey.painpoints.look.OGBlendMode;kotlin.Float;kotlin.Float;com.solidkey.painpoints.particle.OGParticleColumn?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.particle/OGParticleSpec.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.solidkey.painpoints.particle/OGParticleSpec.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.solidkey.painpoints.particle/OGParticleSpec.toString|toString(){}[0]
@@ -10680,6 +10813,27 @@ final object com.solidkey.painpoints.fx/OGAurora { // com.solidkey.painpoints.fx
     final fun preset(kotlin/String): com.solidkey.painpoints.fx/OGAuroraSpec? // com.solidkey.painpoints.fx/OGAurora.preset|preset(kotlin.String){}[0]
 }
 
+final object com.solidkey.painpoints.fx/OGClouds { // com.solidkey.painpoints.fx/OGClouds|null[0]
+    final val BANK // com.solidkey.painpoints.fx/OGClouds.BANK|{}BANK[0]
+        final fun <get-BANK>(): com.solidkey.painpoints.fx/OGCloudSpec // com.solidkey.painpoints.fx/OGClouds.BANK.<get-BANK>|<get-BANK>(){}[0]
+    final val CUMULUS // com.solidkey.painpoints.fx/OGClouds.CUMULUS|{}CUMULUS[0]
+        final fun <get-CUMULUS>(): com.solidkey.painpoints.fx/OGCloudSpec // com.solidkey.painpoints.fx/OGClouds.CUMULUS.<get-CUMULUS>|<get-CUMULUS>(){}[0]
+    final val FOG_BANK // com.solidkey.painpoints.fx/OGClouds.FOG_BANK|{}FOG_BANK[0]
+        final fun <get-FOG_BANK>(): com.solidkey.painpoints.fx/OGCloudSpec // com.solidkey.painpoints.fx/OGClouds.FOG_BANK.<get-FOG_BANK>|<get-FOG_BANK>(){}[0]
+    final val STORM_CANOPY // com.solidkey.painpoints.fx/OGClouds.STORM_CANOPY|{}STORM_CANOPY[0]
+        final fun <get-STORM_CANOPY>(): com.solidkey.painpoints.fx/OGCloudSpec // com.solidkey.painpoints.fx/OGClouds.STORM_CANOPY.<get-STORM_CANOPY>|<get-STORM_CANOPY>(){}[0]
+    final val json // com.solidkey.painpoints.fx/OGClouds.json|{}json[0]
+        final fun <get-json>(): kotlinx.serialization.json/Json // com.solidkey.painpoints.fx/OGClouds.json.<get-json>|<get-json>(){}[0]
+    final val presets // com.solidkey.painpoints.fx/OGClouds.presets|{}presets[0]
+        final fun <get-presets>(): kotlin.collections/Map<kotlin/String, com.solidkey.painpoints.fx/OGCloudSpec> // com.solidkey.painpoints.fx/OGClouds.presets.<get-presets>|<get-presets>(){}[0]
+
+    final fun cloudPrompt(kotlin/String): kotlin/String // com.solidkey.painpoints.fx/OGClouds.cloudPrompt|cloudPrompt(kotlin.String){}[0]
+    final fun decodeSpec(kotlin/String): com.solidkey.painpoints.fx/OGCloudSpec // com.solidkey.painpoints.fx/OGClouds.decodeSpec|decodeSpec(kotlin.String){}[0]
+    final fun decodeSpecOrNull(kotlin/String): com.solidkey.painpoints.fx/OGCloudSpec? // com.solidkey.painpoints.fx/OGClouds.decodeSpecOrNull|decodeSpecOrNull(kotlin.String){}[0]
+    final fun encode(com.solidkey.painpoints.fx/OGCloudSpec): kotlin/String // com.solidkey.painpoints.fx/OGClouds.encode|encode(com.solidkey.painpoints.fx.OGCloudSpec){}[0]
+    final fun preset(kotlin/String): com.solidkey.painpoints.fx/OGCloudSpec? // com.solidkey.painpoints.fx/OGClouds.preset|preset(kotlin.String){}[0]
+}
+
 final object com.solidkey.painpoints.fx/OGCrack { // com.solidkey.painpoints.fx/OGCrack|null[0]
     final val GLASS // com.solidkey.painpoints.fx/OGCrack.GLASS|{}GLASS[0]
         final fun <get-GLASS>(): com.solidkey.painpoints.fx/OGCrackSpec // com.solidkey.painpoints.fx/OGCrack.GLASS.<get-GLASS>|<get-GLASS>(){}[0]
@@ -10753,6 +10907,7 @@ final object com.solidkey.painpoints.fx/OGEvents { // com.solidkey.painpoints.fx
     final fun Earthquake(androidx.compose.ui/Modifier?, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Boolean, kotlin/Long, kotlin/Int, kotlin/Boolean, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>?, kotlin/Function0<kotlin/Unit>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.fx/OGEvents.Earthquake|Earthquake(androidx.compose.ui.Modifier?;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Boolean;kotlin.Long;kotlin.Int;kotlin.Boolean;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
     final fun Flood(androidx.compose.ui/Modifier?, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Boolean, kotlin/Long, kotlin/Int, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>?, kotlin/Function0<kotlin/Unit>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.fx/OGEvents.Flood|Flood(androidx.compose.ui.Modifier?;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Boolean;kotlin.Long;kotlin.Int;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
     final fun Thunder(androidx.compose.ui/Modifier?, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Boolean, kotlin/Long, kotlin/Int, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>?, kotlin/Function0<kotlin/Unit>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.fx/OGEvents.Thunder|Thunder(androidx.compose.ui.Modifier?;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Boolean;kotlin.Long;kotlin.Int;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    final fun Tornado(androidx.compose.ui/Modifier?, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Boolean, kotlin/Long, kotlin/Int, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>?, kotlin/Function0<kotlin/Unit>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.fx/OGEvents.Tornado|Tornado(androidx.compose.ui.Modifier?;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Boolean;kotlin.Long;kotlin.Int;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
     final fun earthquakeStage(kotlin/Int = ..., kotlin/Int = ..., kotlin/Long = ..., kotlin/Int = ...): com.solidkey.painpoints.stage/OGStage // com.solidkey.painpoints.fx/OGEvents.earthquakeStage|earthquakeStage(kotlin.Int;kotlin.Int;kotlin.Long;kotlin.Int){}[0]
     final fun floodStage(kotlin/Int = ..., kotlin/Int = ..., kotlin/Long = ..., kotlin/Int = ...): com.solidkey.painpoints.stage/OGStage // com.solidkey.painpoints.fx/OGEvents.floodStage|floodStage(kotlin.Int;kotlin.Int;kotlin.Long;kotlin.Int){}[0]
     final fun gridTarget(kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Float = ...): kotlin/Pair<kotlin/Float, kotlin/Float> // com.solidkey.painpoints.fx/OGEvents.gridTarget|gridTarget(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Float){}[0]
@@ -11684,6 +11839,16 @@ final object com.solidkey.painpoints/PlatformUtils { // com.solidkey.painpoints/
         final fun <get-isIOS>(): kotlin/Boolean // com.solidkey.painpoints/PlatformUtils.isIOS.<get-isIOS>|<get-isIOS>(){}[0]
 }
 
+final const val com.solidkey.painpoints.fx/CLOUD_COLS // com.solidkey.painpoints.fx/CLOUD_COLS|{}CLOUD_COLS[0]
+    final fun <get-CLOUD_COLS>(): kotlin/Int // com.solidkey.painpoints.fx/CLOUD_COLS.<get-CLOUD_COLS>|<get-CLOUD_COLS>(){}[0]
+final const val com.solidkey.painpoints.fx/MAX_CLOUD_DETAIL // com.solidkey.painpoints.fx/MAX_CLOUD_DETAIL|{}MAX_CLOUD_DETAIL[0]
+    final fun <get-MAX_CLOUD_DETAIL>(): kotlin/Int // com.solidkey.painpoints.fx/MAX_CLOUD_DETAIL.<get-MAX_CLOUD_DETAIL>|<get-MAX_CLOUD_DETAIL>(){}[0]
+final const val com.solidkey.painpoints.fx/MAX_CLOUD_LAYERS // com.solidkey.painpoints.fx/MAX_CLOUD_LAYERS|{}MAX_CLOUD_LAYERS[0]
+    final fun <get-MAX_CLOUD_LAYERS>(): kotlin/Int // com.solidkey.painpoints.fx/MAX_CLOUD_LAYERS.<get-MAX_CLOUD_LAYERS>|<get-MAX_CLOUD_LAYERS>(){}[0]
+final const val com.solidkey.painpoints.fx/MAX_CLOUD_LUMPS // com.solidkey.painpoints.fx/MAX_CLOUD_LUMPS|{}MAX_CLOUD_LUMPS[0]
+    final fun <get-MAX_CLOUD_LUMPS>(): kotlin/Int // com.solidkey.painpoints.fx/MAX_CLOUD_LUMPS.<get-MAX_CLOUD_LUMPS>|<get-MAX_CLOUD_LUMPS>(){}[0]
+final const val com.solidkey.painpoints.fx/MAX_CLOUD_PITCH_DEG // com.solidkey.painpoints.fx/MAX_CLOUD_PITCH_DEG|{}MAX_CLOUD_PITCH_DEG[0]
+    final fun <get-MAX_CLOUD_PITCH_DEG>(): kotlin/Float // com.solidkey.painpoints.fx/MAX_CLOUD_PITCH_DEG.<get-MAX_CLOUD_PITCH_DEG>|<get-MAX_CLOUD_PITCH_DEG>(){}[0]
 final const val com.solidkey.painpoints.image.loading/SAMPLE_ANIMATED_SVG_FILE_NAME // com.solidkey.painpoints.image.loading/SAMPLE_ANIMATED_SVG_FILE_NAME|{}SAMPLE_ANIMATED_SVG_FILE_NAME[0]
     final fun <get-SAMPLE_ANIMATED_SVG_FILE_NAME>(): kotlin/String // com.solidkey.painpoints.image.loading/SAMPLE_ANIMATED_SVG_FILE_NAME.<get-SAMPLE_ANIMATED_SVG_FILE_NAME>|<get-SAMPLE_ANIMATED_SVG_FILE_NAME>(){}[0]
 final const val com.solidkey.painpoints.shape/OG_MORPH_SAMPLES // com.solidkey.painpoints.shape/OG_MORPH_SAMPLES|{}OG_MORPH_SAMPLES[0]
@@ -11860,6 +12025,11 @@ final val com.solidkey.painpoints.depth/com_solidkey_painpoints_depth_OGTreeLine
 final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAurora$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAurora$stableprop|#static{}com_solidkey_painpoints_fx_OGAurora$stableprop[0]
 final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAuroraSpec$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAuroraSpec$stableprop|#static{}com_solidkey_painpoints_fx_OGAuroraSpec$stableprop[0]
 final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAuroraSpec_$serializer$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAuroraSpec_$serializer$stableprop|#static{}com_solidkey_painpoints_fx_OGAuroraSpec_$serializer$stableprop[0]
+final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudProfileWork$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudProfileWork$stableprop|#static{}com_solidkey_painpoints_fx_OGCloudProfileWork$stableprop[0]
+final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudScratch$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudScratch$stableprop|#static{}com_solidkey_painpoints_fx_OGCloudScratch$stableprop[0]
+final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudSpec$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudSpec$stableprop|#static{}com_solidkey_painpoints_fx_OGCloudSpec$stableprop[0]
+final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudSpec_$serializer$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudSpec_$serializer$stableprop|#static{}com_solidkey_painpoints_fx_OGCloudSpec_$serializer$stableprop[0]
+final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGClouds$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGClouds$stableprop|#static{}com_solidkey_painpoints_fx_OGClouds$stableprop[0]
 final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrack$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrack$stableprop|#static{}com_solidkey_painpoints_fx_OGCrack$stableprop[0]
 final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrackArm$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrackArm$stableprop|#static{}com_solidkey_painpoints_fx_OGCrackArm$stableprop[0]
 final val com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrackPoint$stableprop // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrackPoint$stableprop|#static{}com_solidkey_painpoints_fx_OGCrackPoint$stableprop[0]
@@ -12094,6 +12264,8 @@ final val com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGGrainSpec_
 final val com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGNoir$stableprop // com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGNoir$stableprop|#static{}com_solidkey_painpoints_noir_OGNoir$stableprop[0]
 final val com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGSpotlightSpec$stableprop // com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGSpotlightSpec$stableprop|#static{}com_solidkey_painpoints_noir_OGSpotlightSpec$stableprop[0]
 final val com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGSpotlightSpec_$serializer$stableprop // com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGSpotlightSpec_$serializer$stableprop|#static{}com_solidkey_painpoints_noir_OGSpotlightSpec_$serializer$stableprop[0]
+final val com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleColumn$stableprop // com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleColumn$stableprop|#static{}com_solidkey_painpoints_particle_OGParticleColumn$stableprop[0]
+final val com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleColumn_$serializer$stableprop // com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleColumn_$serializer$stableprop|#static{}com_solidkey_painpoints_particle_OGParticleColumn_$serializer$stableprop[0]
 final val com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleEmitter$stableprop // com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleEmitter$stableprop|#static{}com_solidkey_painpoints_particle_OGParticleEmitter$stableprop[0]
 final val com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleRenderer$stableprop // com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleRenderer$stableprop|#static{}com_solidkey_painpoints_particle_OGParticleRenderer$stableprop[0]
 final val com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleSpec$stableprop // com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleSpec$stableprop|#static{}com_solidkey_painpoints_particle_OGParticleSpec$stableprop[0]
@@ -12250,13 +12422,14 @@ final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpo
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.control/draw3DReturnCoin(androidx.compose.ui.geometry/Offset, kotlin/Float, androidx.compose.ui.graphics/Color, kotlin/Boolean) // com.solidkey.painpoints.control/draw3DReturnCoin|draw3DReturnCoin@androidx.compose.ui.graphics.drawscope.DrawScope(androidx.compose.ui.geometry.Offset;kotlin.Float;androidx.compose.ui.graphics.Color;kotlin.Boolean){}[0]
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.control/draw3DScallopedMedallion(androidx.compose.ui.geometry/Offset, kotlin/Float, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Color, kotlin/Boolean, kotlin/Boolean) // com.solidkey.painpoints.control/draw3DScallopedMedallion|draw3DScallopedMedallion@androidx.compose.ui.graphics.drawscope.DrawScope(androidx.compose.ui.geometry.Offset;kotlin.Float;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color;kotlin.Boolean;kotlin.Boolean){}[0]
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.control/draw3DShuffleCoin(androidx.compose.ui.geometry/Offset, kotlin/Float, androidx.compose.ui.graphics/Color, kotlin/Boolean) // com.solidkey.painpoints.control/draw3DShuffleCoin|draw3DShuffleCoin@androidx.compose.ui.graphics.drawscope.DrawScope(androidx.compose.ui.geometry.Offset;kotlin.Float;androidx.compose.ui.graphics.Color;kotlin.Boolean){}[0]
-final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.depth/drawOGAtmosphereFrame(com.solidkey.painpoints.depth/OGAtmosphereSpec, com.solidkey.painpoints.depth/OGAtmosphereColors) // com.solidkey.painpoints.depth/drawOGAtmosphereFrame|drawOGAtmosphereFrame@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.depth.OGAtmosphereSpec;com.solidkey.painpoints.depth.OGAtmosphereColors){}[0]
+final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.depth/drawOGAtmosphereFrame(com.solidkey.painpoints.depth/OGAtmosphereSpec, com.solidkey.painpoints.depth/OGAtmosphereColors, kotlin/Float = ...) // com.solidkey.painpoints.depth/drawOGAtmosphereFrame|drawOGAtmosphereFrame@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.depth.OGAtmosphereSpec;com.solidkey.painpoints.depth.OGAtmosphereColors;kotlin.Float){}[0]
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.depth/drawOGBillboards(com.solidkey.painpoints.depth/OGBillboardSpec, com.solidkey.painpoints.depth/OGPerspectiveCamera, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float = ...) // com.solidkey.painpoints.depth/drawOGBillboards|drawOGBillboards@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.depth.OGBillboardSpec;com.solidkey.painpoints.depth.OGPerspectiveCamera;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.depth/drawOGCorridorFrame(com.solidkey.painpoints.depth/OGCorridorSpec, com.solidkey.painpoints.depth/OGCorridorColors, kotlin/Float) // com.solidkey.painpoints.depth/drawOGCorridorFrame|drawOGCorridorFrame@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.depth.OGCorridorSpec;com.solidkey.painpoints.depth.OGCorridorColors;kotlin.Float){}[0]
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.depth/drawOGInfinitePathFrame(com.solidkey.painpoints.depth/OGInfinitePathSpec, com.solidkey.painpoints.depth/OGInfinitePathColors, kotlin/Float) // com.solidkey.painpoints.depth/drawOGInfinitePathFrame|drawOGInfinitePathFrame@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.depth.OGInfinitePathSpec;com.solidkey.painpoints.depth.OGInfinitePathColors;kotlin.Float){}[0]
-final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.depth/drawOGScrollDepthFrame(com.solidkey.painpoints.depth/OGScrollDepthSpec, kotlin.collections/List<com.solidkey.painpoints.depth/OGScrollLayerColors>, kotlin/Float) // com.solidkey.painpoints.depth/drawOGScrollDepthFrame|drawOGScrollDepthFrame@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.depth.OGScrollDepthSpec;kotlin.collections.List<com.solidkey.painpoints.depth.OGScrollLayerColors>;kotlin.Float){}[0]
+final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.depth/drawOGScrollDepthFrame(com.solidkey.painpoints.depth/OGScrollDepthSpec, kotlin.collections/List<com.solidkey.painpoints.depth/OGScrollLayerColors>, kotlin/Float, kotlin/Float = ...) // com.solidkey.painpoints.depth/drawOGScrollDepthFrame|drawOGScrollDepthFrame@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.depth.OGScrollDepthSpec;kotlin.collections.List<com.solidkey.painpoints.depth.OGScrollLayerColors>;kotlin.Float;kotlin.Float){}[0]
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.fx/drawOGAuroraFrame(com.solidkey.painpoints.fx/OGAuroraSpec, kotlin/Float, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Color) // com.solidkey.painpoints.fx/drawOGAuroraFrame|drawOGAuroraFrame@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.fx.OGAuroraSpec;kotlin.Float;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color){}[0]
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.fx/drawOGBubbleFrame(kotlin/Float, kotlin/Float, kotlin/Float, androidx.compose.ui.graphics/Color, kotlin/Float, kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ...) // com.solidkey.painpoints.fx/drawOGBubbleFrame|drawOGBubbleFrame@androidx.compose.ui.graphics.drawscope.DrawScope(kotlin.Float;kotlin.Float;kotlin.Float;androidx.compose.ui.graphics.Color;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.fx/drawOGCloud(com.solidkey.painpoints.fx/OGCloudSpec, kotlin/Float, androidx.compose.ui.geometry/Rect, com.solidkey.painpoints.fx/OGCloudScratch, kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ...) // com.solidkey.painpoints.fx/drawOGCloud|drawOGCloud@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.fx.OGCloudSpec;kotlin.Float;androidx.compose.ui.geometry.Rect;com.solidkey.painpoints.fx.OGCloudScratch;kotlin.Float;kotlin.Int;kotlin.Float){}[0]
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.fx/drawOGCrackFrame(com.solidkey.painpoints.fx/OGCrackSpec, kotlin.collections/List<com.solidkey.painpoints.fx/OGCrackArm>, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float) // com.solidkey.painpoints.fx/drawOGCrackFrame|drawOGCrackFrame@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.fx.OGCrackSpec;kotlin.collections.List<com.solidkey.painpoints.fx.OGCrackArm>;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.fx/drawOGDebrisFrame(com.solidkey.painpoints.fx/OGDebrisSpec, kotlin.collections/List<com.solidkey.painpoints.fx/OGDebrisParticle>, kotlin/Float, kotlin/Float, kotlin/Float) // com.solidkey.painpoints.fx/drawOGDebrisFrame|drawOGDebrisFrame@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.fx.OGDebrisSpec;kotlin.collections.List<com.solidkey.painpoints.fx.OGDebrisParticle>;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
 final fun (androidx.compose.ui.graphics.drawscope/DrawScope).com.solidkey.painpoints.fx/drawOGFireflyFrame(com.solidkey.painpoints.fx/OGFireflySpec, com.solidkey.painpoints.fx/OGFireflyState, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Color) // com.solidkey.painpoints.fx/drawOGFireflyFrame|drawOGFireflyFrame@androidx.compose.ui.graphics.drawscope.DrawScope(com.solidkey.painpoints.fx.OGFireflySpec;com.solidkey.painpoints.fx.OGFireflyState;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color){}[0]
@@ -12545,6 +12718,7 @@ final fun com.solidkey.painpoints.depth/com_solidkey_painpoints_depth_OGTreeLine
 final fun com.solidkey.painpoints.depth/depthDistance(kotlin/Float, kotlin/Float): kotlin/Float // com.solidkey.painpoints.depth/depthDistance|depthDistance(kotlin.Float;kotlin.Float){}[0]
 final fun com.solidkey.painpoints.depth/parallaxShift(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float): kotlin/Float // com.solidkey.painpoints.depth/parallaxShift|parallaxShift(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
 final fun com.solidkey.painpoints.fx/OGAuroraView(com.solidkey.painpoints.fx/OGAuroraSpec, androidx.compose.ui/Modifier?, kotlin/Boolean, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.fx/OGAuroraView|OGAuroraView(com.solidkey.painpoints.fx.OGAuroraSpec;androidx.compose.ui.Modifier?;kotlin.Boolean;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.solidkey.painpoints.fx/OGCloudView(com.solidkey.painpoints.fx/OGCloudSpec, androidx.compose.ui/Modifier?, kotlin/Boolean, kotlin/Float, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.fx/OGCloudView|OGCloudView(com.solidkey.painpoints.fx.OGCloudSpec;androidx.compose.ui.Modifier?;kotlin.Boolean;kotlin.Float;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.fx/OGCrackView(com.solidkey.painpoints.fx/OGCrackSpec, androidx.compose.ui/Modifier?, kotlin/Float, kotlin/Float, kotlin/Float, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.fx/OGCrackView|OGCrackView(com.solidkey.painpoints.fx.OGCrackSpec;androidx.compose.ui.Modifier?;kotlin.Float;kotlin.Float;kotlin.Float;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.fx/OGDebrisView(com.solidkey.painpoints.fx/OGDebrisSpec, androidx.compose.ui/Modifier?, kotlin/Float, kotlin/Float, kotlin/Float, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.fx/OGDebrisView|OGDebrisView(com.solidkey.painpoints.fx.OGDebrisSpec;androidx.compose.ui.Modifier?;kotlin.Float;kotlin.Float;kotlin.Float;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.fx/OGDigitalRainView(com.solidkey.painpoints.fx/OGDigitalRainSpec, androidx.compose.ui/Modifier?, kotlin/Boolean, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.fx/OGDigitalRainView|OGDigitalRainView(com.solidkey.painpoints.fx.OGDigitalRainSpec;androidx.compose.ui.Modifier?;kotlin.Boolean;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
@@ -12565,6 +12739,11 @@ final fun com.solidkey.painpoints.fx/OGWaveView(com.solidkey.painpoints.fx/OGWav
 final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAurora$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAurora$stableprop_getter|com_solidkey_painpoints_fx_OGAurora$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAuroraSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAuroraSpec$stableprop_getter|com_solidkey_painpoints_fx_OGAuroraSpec$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAuroraSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGAuroraSpec_$serializer$stableprop_getter|com_solidkey_painpoints_fx_OGAuroraSpec_$serializer$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudProfileWork$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudProfileWork$stableprop_getter|com_solidkey_painpoints_fx_OGCloudProfileWork$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudScratch$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudScratch$stableprop_getter|com_solidkey_painpoints_fx_OGCloudScratch$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudSpec$stableprop_getter|com_solidkey_painpoints_fx_OGCloudSpec$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCloudSpec_$serializer$stableprop_getter|com_solidkey_painpoints_fx_OGCloudSpec_$serializer$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGClouds$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGClouds$stableprop_getter|com_solidkey_painpoints_fx_OGClouds$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrack$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrack$stableprop_getter|com_solidkey_painpoints_fx_OGCrack$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrackArm$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrackArm$stableprop_getter|com_solidkey_painpoints_fx_OGCrackArm$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrackPoint$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.fx/com_solidkey_painpoints_fx_OGCrackPoint$stableprop_getter|com_solidkey_painpoints_fx_OGCrackPoint$stableprop_getter(){}[0]
@@ -12892,6 +13071,8 @@ final fun com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGNoir$stabl
 final fun com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGSpotlightSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGSpotlightSpec$stableprop_getter|com_solidkey_painpoints_noir_OGSpotlightSpec$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGSpotlightSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.noir/com_solidkey_painpoints_noir_OGSpotlightSpec_$serializer$stableprop_getter|com_solidkey_painpoints_noir_OGSpotlightSpec_$serializer$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.particle/OGParticleView(com.solidkey.painpoints.particle/OGParticleSpec, androidx.compose.ui/Modifier?, kotlin/Boolean, com.solidkey.painpoints.particle/OGParticleEmitter?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.particle/OGParticleView|OGParticleView(com.solidkey.painpoints.particle.OGParticleSpec;androidx.compose.ui.Modifier?;kotlin.Boolean;com.solidkey.painpoints.particle.OGParticleEmitter?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleColumn$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleColumn$stableprop_getter|com_solidkey_painpoints_particle_OGParticleColumn$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleColumn_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleColumn_$serializer$stableprop_getter|com_solidkey_painpoints_particle_OGParticleColumn_$serializer$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleEmitter$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleEmitter$stableprop_getter|com_solidkey_painpoints_particle_OGParticleEmitter$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleRenderer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleRenderer$stableprop_getter|com_solidkey_painpoints_particle_OGParticleRenderer$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.particle/com_solidkey_painpoints_particle_OGParticleSpec$stableprop_getter|com_solidkey_painpoints_particle_OGParticleSpec$stableprop_getter(){}[0]
