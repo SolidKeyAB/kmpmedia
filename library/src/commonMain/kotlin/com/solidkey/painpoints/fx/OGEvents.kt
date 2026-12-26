@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -27,6 +28,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -56,6 +58,7 @@ import com.solidkey.painpoints.compositor.OGEasing
 import com.solidkey.painpoints.look.OGBlendMode
 import com.solidkey.painpoints.motion.OGSpring
 import com.solidkey.painpoints.motion.OGSpringSpec
+import com.solidkey.painpoints.particle.OGParticleColumn
 import com.solidkey.painpoints.particle.OGParticleSpec
 import com.solidkey.painpoints.particle.OGParticleView
 import com.solidkey.painpoints.particle.OGParticles
@@ -1860,6 +1863,230 @@ object OGEvents {
             OGParticleView(rainParticles, Modifier.fillMaxSize(), playing = playing)
         }
     }
+
+    /**
+     * **Tornado (竜巻)** — a storm canopy darkens the top of the view, a funnel snakes down out of it and
+     * touches down on the targeted tile, kicks up a ground dust ring, rips the tile off the board and
+     * spins it up into the vortex while debris is sucked in and orbits the funnel (an [OGParticleColumn]),
+     * then the funnel ropes back up into the cloud. Tile-anchored like [Thunder] / [Earthquake] /
+     * [Flood]: pass the struck tile's normalized centre ([targetX], [targetY]) and size ([tileWidth],
+     * [tileHeight]). [tileContent] is the tile face that gets sucked up (a default is drawn if null).
+     * [onDone] fires once after [durationMs].
+     */
+    @Composable
+    fun Tornado(
+        modifier: Modifier = Modifier,
+        targetX: Float = 0.5f,
+        targetY: Float = 0.5f,
+        tileWidth: Float = 0.125f,
+        tileHeight: Float = 0.125f,
+        playing: Boolean = true,
+        durationMs: Long = 2600L,
+        seed: Int = 42,
+        tileContent: (@Composable () -> Unit)? = null,
+        onDone: (() -> Unit)? = null,
+    ) {
+        val progress = remember(seed) { Animatable(0f) }
+        val cx = targetX
+        val cy = targetY
+
+        LaunchedEffect(seed, playing) {
+            if (!playing) return@LaunchedEffect
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(durationMs.toInt(), easing = LinearEasing))
+            onDone?.invoke()
+        }
+
+        BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
+            // Funnel radii in normalized x units, so the particle column matches the drawn funnel on any
+            // aspect ratio: the top flares to a fraction of the shorter side, the tip hugs the tile.
+            val shortOverW = (maxHeight / maxWidth).coerceAtMost(1f)
+            val topRx = TORNADO_TOP_R * shortOverW
+            val tipRx = tileWidth * TORNADO_TIP_R
+
+            // Debris (torn board fragments) spawns around the base, is sucked onto the funnel wall and
+            // orbits it while the updraft (negative gravity) carries it up; far-side bits shrink and dim.
+            val debris = remember(seed, cx, cy, topRx, tipRx) {
+                OGParticles.LEAVES.copy(
+                    name = "tornado_debris",
+                    shape = "triangle",
+                    burst = 0, emissionRate = 90f, maxParticles = 140,
+                    x = cx, y = cy + tileHeight * 0.3f, spawnRadius = tileWidth * 1.2f,
+                    angleDeg = 270f, spreadDeg = 60f,
+                    speed = 0.45f, speedJitter = 0.6f, gravityY = -0.16f, drag = 0.05f,
+                    turbulenceStrength = 0.3f,
+                    lifetimeMs = 1800f, lifetimeJitter = 0.35f,
+                    startSize = 0.018f, endSize = 0.007f, sizeJitter = 0.7f,
+                    startColor = "#5D4037", endColor = "#546E7A", startAlpha = 0.95f, endAlpha = 0f,
+                    spinDeg = 620f, spinJitter = 1f, seed = seed,
+                    column = OGParticleColumn(
+                        axisX = cx, topY = 0f, bottomY = cy, topRadius = topRx, bottomRadius = tipRx,
+                        swirl = 1.1f, inflow = 2.5f, depth = 0.6f,
+                    ),
+                )
+            }
+            // Ground dust: soft puffs kicked outward along the ground at the touchdown point, slowed fast by drag.
+            val dust = remember(seed, cx, cy) {
+                OGParticleSpec(
+                    name = "tornado_dust",
+                    emissionRate = 45f, maxParticles = 60,
+                    x = cx, y = cy + tileHeight * 0.45f, spawnRadius = tileWidth * 0.6f,
+                    angleDeg = 270f, spreadDeg = 170f, speed = 0.24f, speedJitter = 0.5f,
+                    gravityY = -0.03f, drag = 1.4f, turbulenceStrength = 0.4f,
+                    lifetimeMs = 900f, lifetimeJitter = 0.3f,
+                    startSize = 0.028f, endSize = 0.06f, sizeJitter = 0.4f,
+                    startColor = "#BCAAA4", endColor = "#D7CCC8", startAlpha = 0.5f, endAlpha = 0f,
+                    glow = 1f, seed = seed + 1,
+                )
+            }
+
+            val p = progress.value
+            // Timeline: canopy gathers → funnel descends → touchdown (~0.26) → grab → lift → rope-out.
+            val ground = tornadoGround(p) // funnel tip is on the ground
+
+            Spacer(
+                Modifier.fillMaxSize().drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val axisX = cx * w
+                    val tipY = cy * h
+                    val topR = topRx * w
+                    val tipR = tipRx * w
+                    val body = Path()
+                    val strands = Array(TORNADO_STRANDS) { Path() }
+                    val bodyBrush = Brush.verticalGradient(
+                        0f to Color(0xCC37474F), 0.6f to Color(0x99546E7A), 1f to Color(0x668D6E63),
+                        startY = 0f, endY = tipY,
+                    )
+                    onDrawBehind {
+                        val q = progress.value
+                        val pres = 1f - nfSmooth(0.9f, 1f, q)
+                        val cloud = nfSmooth(0f, 0.14f, q) * pres
+                        val tipU = nfSmooth(0.06f, 0.26f, q) * (1f - nfSmooth(0.84f, 0.98f, q))
+                        val sway = topR * 0.22f
+                        val swayPhase = q * 2f * PI.toFloat() * 1.6f
+                        // Axis bends at the top and stays pinned at the tip (u = 1) so the debris column lines up.
+                        fun axisAt(u: Float) = axisX + sway * (1f - u) * sin(swayPhase + u * 2.2f)
+                        fun radiusAt(u: Float) = topR * (1f - u) + tipR * u
+
+                        if (tipU > 0.01f) {
+                            // Funnel body: a tapered, bending silhouette from the cloud base down to the tip. The
+                            // whole cone shape is stretched to the current reach, so a descending funnel always
+                            // ends in a narrow tip instead of a cut-off bucket. u = 0 cloud base … 1 tip.
+                            val reachY = tipU * tipY
+                            body.reset()
+                            val steps = 40
+                            for (k in 0..steps) {
+                                val u = k / steps.toFloat()
+                                val x = axisAt(u) - radiusAt(u)
+                                if (k == 0) body.moveTo(x, u * reachY) else body.lineTo(x, u * reachY)
+                            }
+                            for (k in steps downTo 0) {
+                                val u = k / steps.toFloat()
+                                body.lineTo(axisAt(u) + radiusAt(u), u * reachY)
+                            }
+                            body.close()
+                            drawPath(body, bodyBrush, alpha = pres)
+
+                            // Spinning streaks: wrap the body at staggered phases with different pitches, so they
+                            // cross irregularly (wind-torn streaks, not a coil spring); a slight perspective tilt
+                            // makes them read as wrapping round a cone.
+                            val phase = q * 9f * PI.toFloat()
+                            val minSide = min(w, h)
+                            for (s in 0 until TORNADO_STRANDS) {
+                                val path = strands[s]
+                                path.reset()
+                                val sp = phase + s * (2f * PI.toFloat() / TORNADO_STRANDS)
+                                val ssteps = 56
+                                for (k in 0..ssteps) {
+                                    val u = k / ssteps.toFloat()
+                                    val r = radiusAt(u)
+                                    val ang = u * (2.2f + 0.7f * (s % 3)) * 2f * PI.toFloat() + sp
+                                    val x = axisAt(u) + cos(ang) * r
+                                    val y = u * reachY + sin(ang) * r * 0.22f
+                                    if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                val light = s % 2 == 0
+                                drawPath(
+                                    path,
+                                    color = if (light) Color(0x55CFD8DC) else Color(0x66263238),
+                                    alpha = pres,
+                                    style = Stroke(width = minSide * (if (s % 3 == 0) 0.016f else 0.008f)),
+                                )
+                            }
+                        }
+
+                        // Ground dust ring: two flattened rings spreading from the touchdown point.
+                        val gnd = tornadoGround(q)
+                        if (gnd > 0.01f) {
+                            for (ring in 0 until 2) {
+                                val t = ((q - 0.24f) * 2.2f + ring * 0.5f) % 1f
+                                if (t < 0f) continue
+                                val rr = tipR * 1.5f + t * topR * 1.1f
+                                drawOval(
+                                    color = Color(0xFFA1887F),
+                                    topLeft = Offset(axisX - rr, tipY + tipR * 0.6f - rr * 0.22f),
+                                    size = Size(rr * 2f, rr * 0.44f),
+                                    alpha = gnd * (1f - t) * 0.55f,
+                                    style = Stroke(width = min(w, h) * 0.012f * (1f - t * 0.6f)),
+                                )
+                            }
+                        }
+
+                        // Storm canopy: overlapping dark puffs along the top edge; the funnel hangs from it.
+                        if (cloud > 0.01f) {
+                            for (k in 0 until TORNADO_PUFFS) {
+                                val f = k / (TORNADO_PUFFS - 1f) - 0.5f
+                                val drift = sin(q * 2f * PI.toFloat() * 0.5f + k * 1.7f) * topR * 0.12f
+                                val pr = topR * (0.7f + 0.35f * ((k * 37) % 7) / 6f)
+                                drawCircle(
+                                    color = if (k % 2 == 0) Color(0xFF37474F) else Color(0xFF455A64),
+                                    radius = pr,
+                                    center = Offset(axisX + f * topR * 4.4f + drift, -pr * 0.35f + ((k * 13) % 5) * topR * 0.06f),
+                                    alpha = cloud * 0.6f,
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+
+            OGParticleView(debris, Modifier.fillMaxSize().graphicsLayer { alpha = ground }, playing = playing)
+            OGParticleView(dust, Modifier.fillMaxSize().graphicsLayer { alpha = ground }, playing = playing)
+
+            // ── The struck tile: a shudder as the funnel grabs it at touchdown, then it spirals up the
+            //    funnel and shrinks away into the vortex. ──
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val density = LocalDensity.current
+                val tW = maxWidth * tileWidth
+                val tH = maxHeight * tileHeight
+                val grabP = nfSmooth(0.26f, 0.38f, p)
+                val liftP = nfSmooth(0.38f, 0.88f, p)
+                val fade = 1f - nfSmooth(0.72f, 0.92f, p)
+                val shake = sin(p * 80f) * with(density) { 2.5.dp.toPx() } * grabP * (1f - liftP)
+                val riseY = -liftP * with(density) { (maxHeight * 0.55f).toPx() }
+                val swirlX = sin(liftP * 6f * PI.toFloat()) * with(density) { (maxWidth * 0.09f).toPx() } * liftP
+                if (fade > 0.004f) {
+                    Box(
+                        Modifier
+                            .offset(x = maxWidth * cx - tW / 2f, y = maxHeight * cy - tH / 2f)
+                            .width(tW).height(tH)
+                            .graphicsLayer {
+                                translationX = shake + swirlX
+                                translationY = riseY
+                                val sc = 1f - liftP * 0.72f
+                                scaleX = sc; scaleY = sc
+                                rotationZ = liftP * 760f + grabP * 20f
+                                alpha = fade
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (tileContent != null) tileContent() else DefaultTornadoTile()
+                    }
+                }
+            }
+        }
+    }
 }
 
 // ── Shared Animation Math Helpers ─────────────────────────────────────────────────────────────
@@ -1930,6 +2157,29 @@ private fun DefaultFloodTile() {
         androidx.compose.material3.Text("🌊", fontSize = 18.sp, color = Color(0xFF01579B))
     }
 }
+
+@Composable
+private fun DefaultTornadoTile() {
+    Box(
+        Modifier.fillMaxSize()
+            .clip(RoundedCornerShape(3.dp))
+            .background(Color(0xFFFAF7F0))
+            .border(1.dp, Color(0xFF607D8B), RoundedCornerShape(3.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Text("🌪", fontSize = 18.sp, color = Color(0xFF37474F))
+    }
+}
+
+// Tornado geometry: funnel top radius (fraction of the shorter side), tip radius (fraction of the tile
+// width), strand count, canopy puff count.
+private const val TORNADO_TOP_R = 0.19f
+private const val TORNADO_TIP_R = 0.42f
+private const val TORNADO_STRANDS = 6
+private const val TORNADO_PUFFS = 9
+
+/** Tornado envelope while the funnel tip is on the ground (touchdown → rope-out), from progress [p]. */
+private fun tornadoGround(p: Float): Float = nfSmooth(0.22f, 0.30f, p) * (1f - nfSmooth(0.80f, 0.94f, p))
 
 private fun nfSmooth(edge0: Float, edge1: Float, x: Float): Float {
     if (edge1 <= edge0) return if (x >= edge1) 1f else 0f

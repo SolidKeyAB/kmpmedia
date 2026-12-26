@@ -671,6 +671,7 @@ Every public entry point (composables, `Modifier.og*`, codec/preset objects, doc
 - `OGSpotlightSpec` — Scene spotlight — a dark scrim with a soft circular lit hole, optionally swinging.
 
 ### `com.solidkey.painpoints.particle`
+- `OGParticleColumn` — Vortex column: a vertical funnel that particles are drawn onto and orbit, seen from the side.
 - `OGParticleSpec` — The data-defined particle system: an emitter described as plain, serializable data — rate, lifetime, velocity cone, g…
 - `OGParticleSystem` — A live, compiled OGParticleSpec — a fixed-capacity particle simulation.
 - `OGParticleView()` — Draw and run a spec's particle system, filling this composable's bounds.

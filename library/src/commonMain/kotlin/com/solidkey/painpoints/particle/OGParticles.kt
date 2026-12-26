@@ -55,7 +55,10 @@ object OGParticles {
           spinDeg, spinJitter, shape ("circle"|"square"|"triangle"|"star"|"petal"|"teardrop"|"sparkle"), seed,
           colorRamp (list of 2+ colours evenly over life, replaces start/endColor — e.g. fire white→yellow→orange→smoke),
           blend ("normal"|"plus"|"screen"|...; "plus" = additive glow, overlaps brighten toward white),
-          glow (0..1 soft radial falloff on circles; 1 = fully soft), stretch (seconds of velocity streak on circles; 0.03..0.08 for sparks).
+          glow (0..1 soft radial falloff on circles; 1 = fully soft), stretch (seconds of velocity streak on circles; 0.03..0.08 for sparks),
+          column (vortex funnel particles are sucked onto and orbit, side view — tornado/dust devil; object
+            {axisX, topY, bottomY, topRadius, bottomRadius, swirl (rev/s, sign = direction), inflow (0..4), depth (0..1 far-side dim)};
+            pair with gravityY < 0 for the updraft and spawnRadius > 0; omit = off).
 
         Schema: {"name":"<short name>", ...fields...}
         Examples:

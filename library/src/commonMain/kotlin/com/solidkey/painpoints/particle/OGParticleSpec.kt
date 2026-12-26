@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import com.solidkey.painpoints.ai.toSpecColor
 import com.solidkey.painpoints.fx.OGFxNoise
 import com.solidkey.painpoints.look.OGBlendMode
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -132,6 +133,12 @@ data class OGParticleSpec(
      * `0.03..0.08`.
      */
     val stretch: Float = 0f,
+    /**
+     * **Vortex column**: particles are pulled onto a vertical funnel and orbit it, seen side-on, with
+     * far-side particles shrunk and dimmed (see [OGParticleColumn]). The tornado / dust-devil look.
+     * `null` (default) = off, byte-identical to the old integrator.
+     */
+    val column: OGParticleColumn? = null,
 ) {
     /** Build the live, reusable simulator for this spec. */
     fun toSystem(): OGParticleSystem = OGParticleSystem(this)
@@ -228,6 +235,10 @@ class OGParticleSystem(private val spec: OGParticleSpec) {
     private val hasWind = spec.wind != 0f || spec.windAmplitude != 0f
     /** Whether curl-noise turbulence is on — off (default) skips the field entirely. */
     private val hasTurb = spec.turbulenceStrength > 0f
+    /** The sanitized vortex column, or `null` when off. */
+    private val column: OGParticleColumn? = spec.column?.sanitized()
+    /** Column angular speed ω (rad/s); `0` when there is no column. */
+    private val colOmega: Float = column?.let { abs(it.swirl) * TWO_PI } ?: 0f
 
     init { reset() }
 
@@ -339,6 +350,19 @@ class OGParticleSystem(private val spec: OGParticleSpec) {
                 x[r] += cvx * k
                 y[r] += cvy * k
             }
+            if (column != null) {
+                // Side view of a circular orbit = a spring toward the axis, plus a limit-cycle damping
+                // that grows the swing amplitude A inside the funnel wall and shrinks it outside.
+                val dx = x[r] - column.axisX
+                val radius = columnRadius(column, y[r])
+                val vw = vx[r] / colOmega
+                val g = ((dx * dx + vw * vw) / (radius * radius) - 1f).coerceIn(-1f, 3f)
+                // Damping rate c (1/s): > 0 outside the wall (shrink), < 0 inside (grow). Shrinking is
+                // integrated implicitly so a strong pull can't overshoot and blow up at a long frame.
+                val c = 2f * column.inflow * g
+                val v = vx[r] - colOmega * colOmega * dx * dt
+                vx[r] = if (c >= 0f) v / (1f + c * dt) else v * (1f - c * dt)
+            }
             if (spec.drag > 0f) {
                 val damp = (1f - spec.drag * dt).coerceAtLeast(0f)
                 vx[r] *= damp; vy[r] *= damp
@@ -370,10 +394,30 @@ class OGParticleSystem(private val spec: OGParticleSpec) {
         for (i in from until to) {
             val f = (age[i] / life[i]).coerceIn(0f, 1f)
             life01[i] = f
-            size[i] = lerp(spec.startSize, spec.endSize, f) * sizeMul[i]
-            val ai = (lerp(alphaStart, alphaEnd, f) * 255f + 0.5f).toInt()
+            var sz = lerp(spec.startSize, spec.endSize, f) * sizeMul[i]
+            var alpha = lerp(alphaStart, alphaEnd, f)
+            if (column != null && column.depth > 0f) {
+                // sinθ of the orbit from the existing state (sinθ = −vx/(ωA)); the swirl sign picks
+                // which half of the orbit faces the viewer. back = 0 in front … depth at the far side.
+                val dx = x[i] - column.axisX
+                val vw = vx[i] / colOmega
+                val amp = sqrt(dx * dx + vw * vw)
+                val front = if (amp > 1e-6f) (-vw / amp).coerceIn(-1f, 1f) * (if (column.swirl < 0f) -1f else 1f) else 1f
+                val back = column.depth * (1f - front) * 0.5f
+                sz *= 1f - 0.5f * back
+                alpha *= 1f - back
+            }
+            size[i] = sz
+            val ai = (alpha * 255f + 0.5f).toInt()
             argb[i] = (ai shl 24) or (rgbAt(f) and 0x00FFFFFF)
         }
+    }
+
+    /** Funnel radius at height [py]: linear from top to bottom, held constant beyond either end. */
+    private fun columnRadius(c: OGParticleColumn, py: Float): Float {
+        val span = c.bottomY - c.topY
+        val u = if (span == 0f) 1f else ((py - c.topY) / span).coerceIn(0f, 1f)
+        return lerp(c.topRadius, c.bottomRadius, u)
     }
 
     /** The scalar noise potential P for curl noise — a slowly time-evolving fractal field. */
