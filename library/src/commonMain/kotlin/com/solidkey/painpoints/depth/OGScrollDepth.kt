@@ -119,7 +119,7 @@ object OGScrollDepths {
 }
 
 class OGScrollLayerColors(val primary: Color, val secondary: Color) {
-    /** Reused working memory for [OGScrollLayer.cloud], so a frame allocates nothing. */
+    /** Reused working memory for [OGScrollLayer.cloud], so a frame builds no paths or arrays (only one small `Rect` per cloud). */
     internal val cloudScratch = OGCloudScratch()
 }
 

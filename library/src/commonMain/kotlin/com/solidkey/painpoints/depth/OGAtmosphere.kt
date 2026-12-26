@@ -95,7 +95,7 @@ class OGAtmosphereColors(
     val sun: Color, val sunGlow: Color,
     val fog: Color, val cloud: Color,
 ) {
-    /** Reused working memory for [OGAtmosphereSpec.cloud], so a frame allocates nothing. */
+    /** Reused working memory for [OGAtmosphereSpec.cloud], so a frame builds no paths or arrays (only one small `Rect` per cloud). */
     internal val cloudScratch = OGCloudScratch()
 }
 
@@ -114,7 +114,8 @@ fun OGAtmosphereView(
     modifier: Modifier = Modifier,
 ) {
     val colors = remember(spec) { spec.resolveColors() }
-    val timeSec = cloudClockSec(spec.cloudCount > 0 && spec.cloud?.isMoving == true)
+    val moving = remember(spec) { spec.cloudCount > 0 && spec.cloud?.isMoving == true }
+    val timeSec = cloudClockSec(moving)
     Canvas(modifier.clipToBounds()) { drawOGAtmosphereFrame(spec, colors, timeSec.value) }
 }
 

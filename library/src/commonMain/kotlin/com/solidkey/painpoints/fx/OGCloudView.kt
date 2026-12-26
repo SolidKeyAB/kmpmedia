@@ -32,7 +32,8 @@ fun OGCloudView(
     pitchDeg: Float = 0f,
 ) {
     val scratch = remember { OGCloudScratch() }
-    val timeSec = cloudClockSec(spec.isMoving, playing)
+    val moving = remember(spec) { spec.isMoving }
+    val timeSec = cloudClockSec(moving, playing)
     Canvas(modifier.clipToBounds()) {
         drawOGCloud(spec, timeSec.value, Rect(0f, 0f, size.width, size.height), scratch, pitchDeg = pitchDeg)
     }
@@ -54,19 +55,19 @@ internal fun cloudClockSec(moving: Boolean, playing: Boolean = true): State<Floa
     return elapsed
 }
 
-/** Whether [this] cloud changes over time (has churn or drift). */
-internal val OGCloudSpec.isMoving: Boolean get() = churn != 0f || drift != 0f
+/** Whether [this] cloud changes over time (has churn or drift once sanitized, so NaN or negative churn counts as still). */
+internal val OGCloudSpec.isMoving: Boolean get() = sanitized().let { it.churn != 0f || it.drift != 0f }
 
 /**
  * Caller-owned working memory for [drawOGCloud]: one reusable [Path] and height profile per layer,
  * plus the sanitized spec and resolved colours of the last spec drawn. Keep one per cloud you draw
- * (`remember { OGCloudScratch() }`) so a frame allocates nothing.
+ * (`remember { OGCloudScratch() }`) so a frame builds no paths, arrays or colours.
  */
 class OGCloudScratch {
     // Lazy, so a scratch can be created where no graphics backend exists (unit tests, resolve steps).
     internal val paths by lazy { Array(MAX_CLOUD_LAYERS) { Path() } }
     internal val profiles = Array(MAX_CLOUD_LAYERS) { FloatArray(CLOUD_COLS + 1) }
-    internal val work = FloatArray(CLOUD_COLS + 1)
+    internal val work = OGCloudProfileWork()
     private var source: OGCloudSpec? = null
     internal var spec: OGCloudSpec = OGCloudSpec().sanitized()
         private set
@@ -94,9 +95,9 @@ class OGCloudScratch {
  * separately, so overlapping layers show through each other while translucent.
  *
  * [pitchDeg] is the view angle: `0` is straight from the side, positive looks down onto the cloud and
- * negative looks up at it, clamped to +/-[MAX_CLOUD_PITCH_DEG]. Pitch spreads the layers apart in height
- * (looking down the far layers stand taller behind the near ones, looking up the near layers loom over
- * the far ones), keeps the tallest within [bounds], and shifts the shading: sunlit tops looking down, a
+ * negative looks up at it, clamped to +/-[MAX_CLOUD_PITCH_DEG]. Pitch changes the layer heights (looking
+ * down the far layers stand taller behind the near ones; looking up the near layers rise toward the far
+ * ones, so the stack levels out), the tallest layer fills [bounds], and it shifts the shading: sunlit tops looking down, a
  * shadowed underside looking up (toward [OGCloudSpec.shadeColor], whatever its tone). It changes heights and
  * tone only; no base or top plane is drawn.
  * Pass the same value to every cloud in a scene so they share one camera.
@@ -123,13 +124,10 @@ fun DrawScope.drawOGCloud(
     val dir = if (hangs) 1f else -1f
     val h = bounds.height
     val dx = bounds.width / CLOUD_COLS
-    val layerH = h * (1f - cloudPitchSpan(pitchDeg))
     for (layer in 0 until s.layers) {
         val profile = scratch.profiles[layer]
-        // Pitch makes a layer taller by its lift at its peak, scaling its whole outline, so its ends still meet
-        // the base (no floating layer, no slab). Arcs are laid out for that height, so they stay round.
-        val lift = cloudLayerLift(layer, s.layers, pitchDeg, hangs) * h
-        val edgeH = layerH + lift / cloudLayerScale(layer, s.layers)
+        // Arcs are laid out for the layer's pitched height, so they stay round.
+        val edgeH = cloudEdgeHeight(layer, s.layers, pitchDeg, hangs, h)
         cloudProfile(s, layer, timeSec, bounds.width / edgeH, profile, scratch.work, seedOffset)
         val path = scratch.paths[layer]
         path.reset()

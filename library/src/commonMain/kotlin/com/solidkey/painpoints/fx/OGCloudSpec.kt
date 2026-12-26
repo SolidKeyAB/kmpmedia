@@ -24,7 +24,7 @@ import kotlin.math.sqrt
  * [OGClouds]; new ones need no library change.
  *
  * **How it stays 60fps.** A fixed [CLOUD_COLS]-column height profile per layer: at most 4 path fills
- * per frame, no gradients, no `saveLayer`, no per-frame allocation (see [OGCloudScratch]).
+ * per frame, no gradients, no `saveLayer`, no paths or arrays allocated per frame (see [OGCloudScratch]).
  */
 @kotlinx.serialization.Serializable
 data class OGCloudSpec(
@@ -60,7 +60,7 @@ data class OGCloudSpec(
         envelope = envelope.finiteOr(1f).coerceIn(0f, 1f),
         layers = layers.coerceIn(1, MAX_CLOUD_LAYERS),
         billow = billow.finiteOr(0.7f).coerceIn(0f, 1f),
-        lumps = lumps.finiteOr(5f).coerceIn(0.5f, 32f),
+        lumps = lumps.finiteOr(5f).coerceIn(0.5f, MAX_CLOUD_LUMPS.toFloat()),
         detail = detail.coerceIn(1, MAX_CLOUD_DETAIL),
         churn = churn.finiteOr(0f).coerceIn(0f, 10f),
         drift = drift.finiteOr(0f).coerceIn(-10f, 10f),
@@ -78,6 +78,9 @@ data class OGCloudSpec(
  * columns per bump at the default lumps and detail, so the smallest arcs still read round.
  */
 const val CLOUD_COLS = 128
+
+/** Upper bound of [OGCloudSpec.lumps]. */
+const val MAX_CLOUD_LUMPS = 32
 
 /** Upper bound of [OGCloudSpec.layers]. */
 const val MAX_CLOUD_LAYERS = 4
@@ -130,15 +133,15 @@ private fun pitchFraction(pitchDeg: Float): Float =
 
 /**
  * The share of a cloud's height its layers spread apart over at [pitchDeg]: `CLOUD_DEPTH * |sin(pitch)|`.
- * Layer heights shrink by the same share so the whole stack still fits its bounds.
+ * [cloudEdgeHeight] scales the layers so the whole stack still fits its bounds.
  */
 internal fun cloudPitchSpan(pitchDeg: Float): Float =
     CLOUD_DEPTH * abs(sin(pitchFraction(pitchDeg) * MAX_CLOUD_PITCH_DEG * PI.toFloat() / 180f))
 
 /**
  * How far [layer]'s edge moves away from the cloud's base at [pitchDeg], as a fraction of its height.
- * Looking down (positive pitch) the far layers rise on screen above the near ones; looking up they sink below
- * them. The fill still reaches the base. [hangs] flips "away from the base" to downward for a top-anchored cloud. The lowest layer stays on the
+ * Looking down (positive pitch) the far layers move away from the base; looking up the near ones do
+ * ([cloudEdgeHeight] turns this into each layer's height). The fill still reaches the base. [hangs] flips "away from the base" to downward for a top-anchored cloud. The lowest layer stays on the
  * base, so the result is `0..cloudPitchSpan(pitchDeg)`.
  */
 internal fun cloudLayerLift(layer: Int, layers: Int, pitchDeg: Float, hangs: Boolean): Float {
@@ -146,6 +149,20 @@ internal fun cloudLayerLift(layer: Int, layers: Int, pitchDeg: Float, hangs: Boo
     val span = cloudPitchSpan(pitchDeg)
     val tilt = if (pitchFraction(pitchDeg) < 0f != hangs) -span else span
     return tilt * depth - minOf(0f, tilt)
+}
+
+/**
+ * The height, in pixels, [layer]'s profile is scaled to in a box [h] tall at [pitchDeg]. Each layer's
+ * nominal peak is `cloudLayerScale * base + lift`; `base` is the largest height for which no layer's peak
+ * passes [h], so the tallest layer fills the box whichever way the cloud is viewed. At pitch `0`
+ * this is exactly [h] for every layer. Scaling the whole outline (not shifting it) keeps its ends on the base.
+ */
+internal fun cloudEdgeHeight(layer: Int, layers: Int, pitchDeg: Float, hangs: Boolean, h: Float): Float {
+    var base = Float.MAX_VALUE
+    for (l in 0 until layers) {
+        base = minOf(base, (1f - cloudLayerLift(l, layers, pitchDeg, hangs)) / cloudLayerScale(l, layers))
+    }
+    return h * (base + cloudLayerLift(layer, layers, pitchDeg, hangs) / cloudLayerScale(layer, layers))
 }
 
 /**
@@ -173,10 +190,25 @@ private fun sampleProfile(profile: FloatArray, u: Float): Float {
     return profile[i] + (profile[i + 1] - profile[i]) * f
 }
 
+/** Most arcs one octave can need: [OGCloudSpec.lumps] up to [MAX_CLOUD_LUMPS], doubled per further octave, plus the 2 neighbours each side and rounding. */
+private const val MAX_OCTAVE_ARCS = (MAX_CLOUD_LUMPS shl (MAX_CLOUD_DETAIL - 1)) + 6
+
+/**
+ * Working memory for [cloudProfile]: the previous octave's outline and the current octave's arcs. Each arc
+ * is computed once per octave, then every column only reads the few arcs near it.
+ */
+internal class OGCloudProfileWork {
+    internal val prev = FloatArray(CLOUD_COLS + 1)
+    internal val arcX = FloatArray(MAX_OCTAVE_ARCS)
+    internal val arcRx = FloatArray(MAX_OCTAVE_ARCS)
+    internal val arcRy = FloatArray(MAX_OCTAVE_ARCS)
+    internal val arcY = FloatArray(MAX_OCTAVE_ARCS)
+}
+
 /**
  * Fill [out] (size `>= CLOUD_COLS + 1`) with [layer]'s height profile at [timeSec], as fractions `0..1`
- * of the cloud's height. [aspect] is the bounds' width / height, so bumps stay round in pixels. [prev]
- * is working memory of the same size; [seedOffset] is added to the spec's seed. Pure and deterministic: the same inputs always give the same
+ * of the cloud's height. [aspect] is the bounds' width / height, so bumps stay round in pixels. [work]
+ * is reusable working memory; [seedOffset] is added to the spec's seed. Pure and deterministic: the same inputs always give the same
  * profile on every platform. Expects a [OGCloudSpec.sanitized] spec.
  *
  * The edge is a union of circular arcs, which gives rounded tops with sharp creases between them (a
@@ -186,10 +218,14 @@ private fun sampleProfile(profile: FloatArray, u: Float): Float {
  * placement jitter come from noise sampled per arc, moving with [OGCloudSpec.churn] over time; [OGCloudSpec.drift]
  * slides the arcs sideways. Every layer uses the same arcs shifted by [LAYER_PHASE], so the shading
  * follows the bumps. [OGCloudSpec.billow] blends from the smooth envelope (`0`) to the full bumpy outline (`1`).
+ *
+ * Cost per layer: one pass computing each octave's arcs (2 noise samples per arc, about 50 arcs at the
+ * defaults), then 5 arc tests per column per octave.
  */
 internal fun cloudProfile(
-    spec: OGCloudSpec, layer: Int, timeSec: Float, aspect: Float, out: FloatArray, prev: FloatArray, seedOffset: Int = 0,
+    spec: OGCloudSpec, layer: Int, timeSec: Float, aspect: Float, out: FloatArray, work: OGCloudProfileWork, seedOffset: Int = 0,
 ) {
+    val prev = work.prev
     val layerScale = cloudLayerScale(layer, spec.layers)
     val shift = spec.drift * timeSec * (1f + 0.3f * layer) + layer * LAYER_PHASE / spec.lumps
     val y = timeSec * spec.churn
@@ -203,29 +239,36 @@ internal fun cloudProfile(
     for (octave in 0 until spec.detail) {
         if (octave > 0) out.copyInto(prev, 0, 0, CLOUD_COLS + 1)
         val step = 1f / count
+        // Radius <= 0.85 step and jitter <= 0.15 step; the two nearest arcs each side of a column cover the skirts that matter.
+        val j0 = floor((0f - shift) / step).toInt() - 2
+        val j1 = minOf(floor((1f - shift) / step).toInt() + 2, j0 + MAX_OCTAVE_ARCS - 1)
+        for (j in j0..j1) {
+            val size = OGFxNoise.noise2(j * 0.731f + octave * 19.17f + seedOff, y)
+            val jitter = OGFxNoise.noise2(j * 0.419f + octave * 7.31f + 50f + seedOff, y)
+            val cx = (j + 0.5f + 0.15f * jitter) * step + shift
+            val env = cloudEnvelope(cx, spec.envelope)
+            // Arcs shrink where the envelope is low, so a dome tapers into small puffs at its sides.
+            val rx = step * (BIG_ARC + 0.2f * size) * (0.35f + 0.65f * env)
+            val ry = rx * aspect
+            val top = if (octave == 0) {
+                layerScale * env * (1f - TOP_SPREAD * (1f - size)) - reserve
+            } else {
+                sampleProfile(prev, cx) + POKE * ry
+            }
+            val k = j - j0
+            work.arcX[k] = cx; work.arcRx[k] = rx; work.arcRy[k] = ry; work.arcY[k] = top - ry
+        }
         for (i in 0..CLOUD_COLS) {
             val u = i.toFloat() / CLOUD_COLS
             val jc = floor((u - shift) / step).toInt()
             var h = out[i]
-            // Radius <= 0.85 step and jitter <= 0.15 step; the two nearest arcs each side cover the skirts that matter.
-            for (j in jc - 2..jc + 2) {
-                val size = OGFxNoise.noise2(j * 0.731f + octave * 19.17f + seedOff, y)
-                val jitter = OGFxNoise.noise2(j * 0.419f + octave * 7.31f + 50f + seedOff, y)
-                val cx = (j + 0.5f + 0.15f * jitter) * step + shift
-                val env = cloudEnvelope(cx, spec.envelope)
-                // Arcs shrink where the envelope is low, so a dome tapers into small puffs at its sides.
-                val rx = step * (BIG_ARC + 0.2f * size) * (0.35f + 0.65f * env)
-                val ry = rx * aspect
-                val top = if (octave == 0) {
-                    layerScale * env * (1f - TOP_SPREAD * (1f - size)) - reserve
-                } else {
-                    sampleProfile(prev, cx) + POKE * ry
-                }
-                val cy = top - ry
+            for (j in maxOf(jc - 2, j0)..minOf(jc + 2, j1)) {
+                val k = j - j0
+                val cx = work.arcX[k]; val rx = work.arcRx[k]; val ry = work.arcRy[k]; val cy = work.arcY[k]
                 val ax = abs(u - cx)
                 val arc = if (ax < rx) {
-                    val k = ax / rx
-                    cy + ry * sqrt(1f - k * k)
+                    val q = ax / rx
+                    cy + ry * sqrt(1f - q * q)
                 } else {
                     cy - (ax - rx) * SKIRT * aspect
                 }
