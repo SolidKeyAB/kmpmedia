@@ -9,6 +9,7 @@ import com.solidkey.painpoints.ai.toSpecColor
 import com.solidkey.painpoints.style.OGStyle
 import com.solidkey.painpoints.text.OGTextFont
 import com.solidkey.painpoints.text.OGTextOutline
+import com.solidkey.painpoints.text.buildFillPath
 import com.solidkey.painpoints.text.ogVectorizeText
 
 // ============================================================================================
@@ -72,14 +73,6 @@ internal fun DrawScope.drawOGStageTextFrame(
     val left = (boxW - textW) / 2f
     val top = (boxH - textH) / 2f
     val path = Path()
-    for (contour in outline.contours) {
-        val pts = res.style?.apply(contour, timeMs)?.outline ?: contour
-        if (pts.size < 2) continue
-        path.moveTo(left + pts[0].x * emPx, top + (pts[0].y - outline.topEm) * emPx)
-        for (i in 1 until pts.size) {
-            path.lineTo(left + pts[i].x * emPx, top + (pts[i].y - outline.topEm) * emPx)
-        }
-        path.close()
-    }
+    outline.buildFillPath(path, res.style, timeMs, emPx, left, top)
     drawPath(path, res.color, alpha = alpha, colorFilter = cf, blendMode = blend)
 }
