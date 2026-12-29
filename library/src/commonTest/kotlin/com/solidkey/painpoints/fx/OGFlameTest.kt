@@ -75,6 +75,15 @@ class OGFlameTest {
     }
 
     @Test
+    fun singleTongue_rootIsCentred_forAnySeed() {
+        for (seed in listOf(0, 1, 7, 42, 1234)) {
+            val t = flameTongues(OGFlame.CANDLE.copy(wind = 0f, sway = 0f, seed = seed).sanitized(), 0.5f)
+            assertEquals(1, t.size)
+            assertTrue(abs(t[0].spine.first().x - 0.5f) < 1e-4f, "candle root off-centre for seed $seed")
+        }
+    }
+
+    @Test
     fun wind_bends_the_tips_downwind() {
         val calm = flameTongues(OGFlame.CANDLE.copy(wind = 0f, sway = 0f).sanitized(), 0.5f)
         val windy = flameTongues(OGFlame.CANDLE.copy(wind = 0.3f, sway = 0f).sanitized(), 0.5f)
