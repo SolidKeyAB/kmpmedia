@@ -186,4 +186,31 @@ class OGStyleSpecTest {
         assertTrue(frame.outline.isEmpty())
         assertTrue(frame.pixels.isEmpty())
     }
+
+    // ── isAnimated ────────────────────────────────────────────────────────────────────────────
+
+    private fun style(ops: String) = OGStyles.decode("""{"ops":[$ops]}""")
+
+    @Test
+    fun isAnimated_onlyForTimeVaryingOps() {
+        assertTrue(style("""{"op":"roughen"},{"op":"boil","amplitude":0.01}""").isAnimated)
+        assertTrue(style("""{"op":"wave","amplitude":0.02,"speed":1}""").isAnimated)
+        assertFalse(style("""{"op":"roughen"},{"op":"smooth"},{"op":"subdivide"},{"op":"quantize"}""").isAnimated)
+        assertFalse(style("").isAnimated)
+    }
+
+    @Test
+    fun isAnimated_falseForZeroMotionAndAfterTerminalPixelate() {
+        assertFalse(style("""{"op":"boil","amplitude":0}""").isAnimated)
+        assertFalse(style("""{"op":"wave","amplitude":0.02,"speed":0}""").isAnimated)
+        assertFalse(style("""{"op":"wave","amplitude":0,"speed":1}""").isAnimated)
+        assertFalse(style("""{"op":"pixelate","resolution":8},{"op":"boil","amplitude":0.05}""").isAnimated)
+    }
+
+    @Test
+    fun isAnimated_staticStyleGivesSameFrameAtEveryTime() {
+        val s = style("""{"op":"subdivide","detail":3},{"op":"roughen","amplitude":0.05}""")
+        assertFalse(s.isAnimated)
+        assertEquals(s.apply(square, 0L).outline, s.apply(square, 98_765L).outline)
+    }
 }

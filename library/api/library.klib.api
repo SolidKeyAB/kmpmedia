@@ -9856,6 +9856,9 @@ final class com.solidkey.painpoints.style/OGBoil { // com.solidkey.painpoints.st
 }
 
 final class com.solidkey.painpoints.style/OGStyle { // com.solidkey.painpoints.style/OGStyle|null[0]
+    final val isAnimated // com.solidkey.painpoints.style/OGStyle.isAnimated|{}isAnimated[0]
+        final fun <get-isAnimated>(): kotlin/Boolean // com.solidkey.painpoints.style/OGStyle.isAnimated.<get-isAnimated>|<get-isAnimated>(){}[0]
+
     final fun apply(com.solidkey.painpoints.shape/OGPolygonShape, kotlin/Long): com.solidkey.painpoints.style/OGStyleFrame // com.solidkey.painpoints.style/OGStyle.apply|apply(com.solidkey.painpoints.shape.OGPolygonShape;kotlin.Long){}[0]
     final fun apply(kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint>, kotlin/Long): com.solidkey.painpoints.style/OGStyleFrame // com.solidkey.painpoints.style/OGStyle.apply|apply(kotlin.collections.List<com.solidkey.painpoints.shape.OGPoint>;kotlin.Long){}[0]
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -397,48 +398,57 @@ fun Modifier.ogSheen(sheen: OGSheenSpec, shape: Shape = RectangleShape): Modifie
 
 // ── Spot (scene spotlight / vignette) ───────────────────────────────────────────────────────────────
 
+/** The one or two radial brushes [spot] paints over a [size] area; both `null` when it draws nothing. */
+private class OGSpotBrushes(val dim: Brush?, val light: Brush?)
+
+private fun ogSpotBrushes(spot: OGSpotSpec, size: Size): OGSpotBrushes {
+    val s = spot.sanitized()
+    val w = size.width
+    val h = size.height
+    if (s.isIdentity || w <= 0f || h <= 0f) return OGSpotBrushes(null, null)
+    val center = Offset(s.x * w, s.y * h)
+    val r = (s.radius * max(w, h)).coerceAtLeast(1f)
+    val dim = if (s.dim > 0f) {
+        val dimColor = s.dimColor.toSpecColor() ?: Color.Black
+        Brush.radialGradient(
+            0f to dimColor.copy(alpha = 0f),
+            s.softness.coerceIn(0f, 0.999f) to dimColor.copy(alpha = 0f),
+            1f to dimColor.copy(alpha = s.dim),
+            center = center,
+            radius = r,
+        )
+    } else null
+    val lc = s.lightColor?.toSpecColor()
+    val light = if (lc != null && s.lightIntensity > 0f) {
+        Brush.radialGradient(
+            0f to lc.copy(alpha = s.lightIntensity),
+            1f to lc.copy(alpha = 0f),
+            center = center,
+            radius = r,
+        )
+    } else null
+    return OGSpotBrushes(dim, light)
+}
+
+private fun DrawScope.drawOGSpotBrushes(b: OGSpotBrushes) {
+    b.dim?.let { drawRect(brush = it) }
+    b.light?.let { drawRect(brush = it, blendMode = BlendMode.Screen) }
+}
+
 /**
  * Draw [spot] over the whole current draw area — a radial pool of attention: the surround dims toward
  * [OGSpotSpec.dimColor] while the pool centre stays clear (optionally warmed by [OGSpotSpec.lightColor]).
  * Call it AFTER the scene content (it's an overlay). One or two radial fills; nothing per-shape.
  */
-fun DrawScope.drawOGSpot(spot: OGSpotSpec) {
-    val s = spot.sanitized()
-    if (s.isIdentity) return
-    val w = size.width
-    val h = size.height
-    if (w <= 0f || h <= 0f) return
-    val center = Offset(s.x * w, s.y * h)
-    val r = (s.radius * max(w, h)).coerceAtLeast(1f)
-    if (s.dim > 0f) {
-        val dimColor = s.dimColor.toSpecColor() ?: Color.Black
-        drawRect(
-            brush = Brush.radialGradient(
-                0f to dimColor.copy(alpha = 0f),
-                s.softness.coerceIn(0f, 0.999f) to dimColor.copy(alpha = 0f),
-                1f to dimColor.copy(alpha = s.dim),
-                center = center,
-                radius = r,
-            ),
-        )
-    }
-    val lc = s.lightColor?.toSpecColor()
-    if (lc != null && s.lightIntensity > 0f) {
-        drawRect(
-            brush = Brush.radialGradient(
-                0f to lc.copy(alpha = s.lightIntensity),
-                1f to lc.copy(alpha = 0f),
-                center = center,
-                radius = r,
-            ),
-            blendMode = BlendMode.Screen,
-        )
-    }
-}
+fun DrawScope.drawOGSpot(spot: OGSpotSpec) = drawOGSpotBrushes(ogSpotBrushes(spot, size))
 
 /** Lay [spot]'s spotlight / vignette over this composable (drawn on top of its content). Put it on the
- *  container that holds the whole combination — a board, a scene, a card stack — to pull focus to one pool. */
-fun Modifier.ogSpot(spot: OGSpotSpec): Modifier = this.drawWithContent {
-    drawContent()
-    drawOGSpot(spot)
+ *  container that holds the whole combination — a board, a scene, a card stack — to pull focus to one pool.
+ *  The gradients are built once per size and spot, not on every draw. */
+fun Modifier.ogSpot(spot: OGSpotSpec): Modifier = this.drawWithCache {
+    val brushes = ogSpotBrushes(spot, size)
+    onDrawWithContent {
+        drawContent()
+        drawOGSpotBrushes(brushes)
+    }
 }

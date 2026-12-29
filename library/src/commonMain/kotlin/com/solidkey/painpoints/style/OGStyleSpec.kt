@@ -168,6 +168,21 @@ class OGStyle internal constructor(ops: List<OGStyleOp>) {
     }
 
     /**
+     * `true` when [apply]'s output depends on `timeMs`: a `boil` with a non-zero amplitude, or a
+     * `wave` with a non-zero amplitude and speed, before any terminal `pixelate`. A static style
+     * gives the same frame at every time, so a renderer can build it once and skip the frame clock.
+     */
+    val isAnimated: Boolean = run {
+        for (s in steps) when (s) {
+            is Step.Boil -> if (s.boil.amplitude > 0f) return@run true
+            is Step.Wave -> if (s.amplitude != 0f && s.speed != 0f) return@run true
+            is Step.Pixelate -> return@run false
+            else -> Unit
+        }
+        false
+    }
+
+    /**
      * Run [points] through the pipeline at [timeMs]; output units match the input. A `pixelate` step
      * is **terminal** — it produces the pixel fill and any later step is ignored, so "pixelate last"
      * is enforced rather than merely advised.

@@ -10764,6 +10764,7 @@ public final class com/solidkey/painpoints/style/OGStyle {
 	public static final field $stable I
 	public final fun apply (Lcom/solidkey/painpoints/shape/OGPolygonShape;J)Lcom/solidkey/painpoints/style/OGStyleFrame;
 	public final fun apply (Ljava/util/List;J)Lcom/solidkey/painpoints/style/OGStyleFrame;
+	public final fun isAnimated ()Z
 }
 
 public final class com/solidkey/painpoints/style/OGStyleFrame {

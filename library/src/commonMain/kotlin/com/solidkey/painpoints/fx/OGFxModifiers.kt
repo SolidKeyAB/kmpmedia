@@ -1,5 +1,6 @@
 package com.solidkey.painpoints.fx
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
@@ -49,17 +50,22 @@ fun Modifier.ogAfterImage(offsets: List<Offset>, maxAlpha: Float = 0.5f): Modifi
     // One DEDICATED pooled layer per ghost: a reused layer's `alpha` (a RenderNode property) is read at
     // rasterize time, so every ghost would otherwise rasterize at the same final alpha and the fade
     // would vanish. (Position via translate() is a per-draw canvas op, so it never needed this.)
+    val content = rememberGraphicsLayer()
     val pool = List(AFTER_IMAGE_MAX) { rememberGraphicsLayer() }
-    drawWithContent {
-        val n = offsets.size.coerceAtMost(AFTER_IMAGE_MAX)
-        // Farthest (faintest) first so the nearer ghosts layer on top.
-        for (i in n - 1 downTo 0) {
-            val layer = pool[i]
-            layer.record { this@drawWithContent.drawContent() }
-            layer.alpha = (maxAlpha * (1f - i / (offsets.size + 1f))).coerceIn(0f, 1f)
-            translate(offsets[i].x, offsets[i].y) { drawLayer(layer) }
+    remember(offsets, maxAlpha) {
+        Modifier.drawWithContent {
+            // Record the content ONCE; each ghost layer only references it.
+            content.record { this@drawWithContent.drawContent() }
+            val n = offsets.size.coerceAtMost(AFTER_IMAGE_MAX)
+            // Farthest (faintest) first so the nearer ghosts layer on top.
+            for (i in n - 1 downTo 0) {
+                val layer = pool[i]
+                layer.record { drawLayer(content) }
+                layer.alpha = (maxAlpha * (1f - i / (offsets.size + 1f))).coerceIn(0f, 1f)
+                translate(offsets[i].x, offsets[i].y) { drawLayer(layer) }
+            }
+            drawLayer(content) // the crisp current frame on top
         }
-        drawContent() // the crisp current frame on top
     }
 }
 
@@ -88,22 +94,28 @@ fun Modifier.ogGlow(
     // One DEDICATED pooled layer per pass. A GraphicsLayer's scale/alpha/blend are RenderNode properties
     // read at rasterize time, so a single reused layer drawn N times would rasterize every pass at the
     // LAST scale+alpha (a crisp redraw, no halo). One layer per pass keeps each pass's transform intact.
+    val content = rememberGraphicsLayer()
     val pool = List(6) { rememberGraphicsLayer() }
-    drawWithContent {
-        val p = passes.coerceIn(1, 6)
-        val tint = color?.let { ColorFilter.tint(it) }
-        for (k in 0 until p) {
-            val t = if (p == 1) 0f else k / (p - 1f)
-            val layer = pool[k]
-            layer.record { this@drawWithContent.drawContent() }
-            layer.blendMode = BlendMode.Plus
-            layer.colorFilter = tint
-            layer.alpha = (intensity * (1f - 0.6f * t)).coerceIn(0f, 1f)
-            val s = 1f + (radius - 1f) * (0.45f + 0.55f * t)
-            layer.scaleX = s; layer.scaleY = s
-            drawLayer(layer)
+    remember(color, radius, intensity, passes) {
+        Modifier.drawWithContent {
+            // Record the content ONCE; each pass layer only references it, so the content draws
+            // once per frame instead of once per pass.
+            content.record { this@drawWithContent.drawContent() }
+            val p = passes.coerceIn(1, 6)
+            val tint = color?.let { ColorFilter.tint(it) }
+            for (k in 0 until p) {
+                val t = if (p == 1) 0f else k / (p - 1f)
+                val layer = pool[k]
+                layer.record { drawLayer(content) }
+                layer.blendMode = BlendMode.Plus
+                layer.colorFilter = tint
+                layer.alpha = (intensity * (1f - 0.6f * t)).coerceIn(0f, 1f)
+                val s = 1f + (radius - 1f) * (0.45f + 0.55f * t)
+                layer.scaleX = s; layer.scaleY = s
+                drawLayer(layer)
+            }
+            drawLayer(content) // the crisp content on top
         }
-        drawContent() // the crisp content on top
     }
 }
 
