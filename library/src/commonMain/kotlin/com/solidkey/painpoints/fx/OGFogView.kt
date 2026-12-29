@@ -1,6 +1,6 @@
 package com.solidkey.painpoints.fx
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,13 +10,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.IntSize
 import com.solidkey.painpoints.ai.toSpecColor
+import kotlin.math.ceil
 import kotlin.math.min
 
 /**
@@ -45,10 +51,27 @@ fun OGFogView(
     }
 
     val puff = remember(s, color) { fogPuffBrush(color, s.softness) }
-    Canvas(modifier.clipToBounds()) {
-        drawOGFogFrame(s, elapsed / 1000f, color, puff)
-    }
+    // The haze is soft by nature, so it renders into an offscreen layer at 1/[FOG_DOWNSCALE] size and
+    // is scaled up when composited. Full-size, the puffs stacked several board-sized translucent
+    // gradient fills every frame; at 1/4 size that fill work drops ~16x for the same look.
+    val layer = rememberGraphicsLayer()
+    Spacer(
+        modifier.clipToBounds().drawBehind {
+            val lw = ceil(size.width / FOG_DOWNSCALE).toInt()
+            val lh = ceil(size.height / FOG_DOWNSCALE).toInt()
+            if (lw <= 0 || lh <= 0) return@drawBehind
+            layer.compositingStrategy = CompositingStrategy.Offscreen
+            layer.record(size = IntSize(lw, lh)) { drawOGFogFrame(s, elapsed / 1000f, color, puff) }
+            layer.pivotOffset = Offset.Zero
+            layer.scaleX = size.width / lw
+            layer.scaleY = size.height / lh
+            drawLayer(layer)
+        },
+    )
 }
+
+/** [OGFogView] renders at this fraction of its size and scales up; the haze has no detail to lose. */
+private const val FOG_DOWNSCALE = 4f
 
 /**
  * The soft puff sprite: a unit-radius radial gradient centred on the origin in [color] (opaque) that
