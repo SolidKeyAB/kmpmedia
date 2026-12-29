@@ -2,9 +2,6 @@ package com.solidkey.painpoints.puppet
 
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,16 +10,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.layout.ContentScale
 import com.solidkey.painpoints.image.loading.loadImageFromResource
 import kotlin.math.min
 
@@ -63,30 +60,30 @@ fun OGPuppetView(
         }
     }
 
-    val look01 = OGPuppetRig.effectiveLook(look, tSec)
-    val breathe = OGPuppetRig.figureBreathe(spec, tSec)
-    val float = OGPuppetRig.figureFloat(spec, tSec)
-    val lean = OGPuppetRig.figureLean(spec, look01)
-    val bend = OGPuppetRig.figureRotation(spec, tSec, look01)
-
-    Box(
-        modifier.graphicsLayer {
-            // Grounded puppets pivot about their feet and never lift; flying ones float in place.
-            transformOrigin = TransformOrigin(0.5f, if (spec.grounded) 1f else 0.5f)
-            translationX = lean * size.width
-            translationY = (float + pose.dy) * size.height
-            scaleX = breathe * pose.scale
-            scaleY = breathe * pose.scale
-            rotationZ = bend + pose.rot
-        },
-    ) {
-        // The still base (Fit: the frame fills the box, so each mover's pivot fraction lines up with the pixels).
-        base?.let {
-            Image(it, contentDescription = spec.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-        }
-        // Movers: one canvas, each sprite drawn through its rig transform (parents compose in, z = list order).
-        Canvas(Modifier.fillMaxSize()) {
-            val world = OGPuppetRig.worldTransforms(spec, tSec, look01, size.width, size.height)
+    // Everything time-varying is read and applied in the DRAW phase, in one Canvas. The clock read in draw
+    // only redraws; nothing about the node's layout or layer changes per frame. (A per-frame graphicsLayer
+    // transform here made Compose report a layout change every frame, which, with an accessibility service
+    // on, re-walked and re-sorted the app's whole semantics tree about every 100ms.)
+    val described = spec.name?.let { name -> modifier.semantics { contentDescription = name } } ?: modifier
+    Canvas(described) {
+        val t = tSec
+        val look01 = OGPuppetRig.effectiveLook(look, t)
+        val breathe = OGPuppetRig.figureBreathe(spec, t)
+        val float = OGPuppetRig.figureFloat(spec, t)
+        val lean = OGPuppetRig.figureLean(spec, look01)
+        val bend = OGPuppetRig.figureRotation(spec, t, look01)
+        // Grounded puppets pivot about their feet and never lift; flying ones float in place.
+        val pivot = Offset(size.width / 2f, if (spec.grounded) size.height else size.height / 2f)
+        val s = breathe * pose.scale
+        withTransform({
+            translate(lean * size.width, (float + pose.dy) * size.height)
+            rotate(bend + pose.rot, pivot)
+            scale(s, s, pivot)
+        }) {
+            // The still base (Fit, so each mover's pivot fraction lines up with the pixels), then the movers,
+            // each through its rig transform (parents compose in, z = list order).
+            base?.let { drawFit(it) }
+            val world = OGPuppetRig.worldTransforms(spec, t, look01, size.width, size.height)
             spec.parts.forEachIndexed { i, part ->
                 val painter = if (part.head && headPainter != null) headPainter else parts.getOrNull(i)
                 painter?.let { withTransform({ transform(world[i].toMatrix()) }) { drawFit(it) } }
