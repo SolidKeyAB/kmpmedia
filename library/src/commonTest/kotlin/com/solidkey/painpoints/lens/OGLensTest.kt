@@ -2,6 +2,7 @@ package com.solidkey.painpoints.lens
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -178,5 +179,24 @@ class OGLensTest {
         assertTrue(s.scale in 0.1f..3f)
         assertTrue(s.streakCount in 2..12)
         assertTrue(s.bokehCount in 0..10)
+    }
+
+    // ── Chroma view: clock gate + offset ──────────────────────────────────────
+
+    @Test
+    fun chroma_isPulsing_onlyWithPulseAndShift() {
+        assertTrue(OGLens.CHROMA_RETRO.sanitized().isPulsing)
+        assertFalse(OGChromaSpec(shift = 4f, pulse = 0f).sanitized().isPulsing)
+        assertFalse(OGChromaSpec(shift = 0f, pulse = 0.8f).sanitized().isPulsing)
+    }
+
+    @Test
+    fun chroma_offset_staticSpecIsTimeIndependent_pulsingSpecMoves() {
+        val still = OGChromaSpec(shift = 6f, angle = 0f, pulse = 0f).sanitized()
+        assertEquals(chromaOffset(still, 0f), chromaOffset(still, 3.7f))
+        assertEquals(6f, chromaOffset(still, 0f).x, 1e-5f)
+        assertEquals(0f, chromaOffset(still, 0f).y, 1e-5f)
+        val pulsing = OGLens.CHROMA_GLITCH.sanitized()
+        assertTrue(chromaOffset(pulsing, 0f) != chromaOffset(pulsing, 0.06f))
     }
 }

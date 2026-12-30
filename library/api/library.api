@@ -7139,6 +7139,7 @@ public final class com/solidkey/painpoints/lens/OGLensFlareSpec$Companion {
 public final class com/solidkey/painpoints/lens/OGLensModifiersKt {
 	public static final fun OGAnamorphicView (Lcom/solidkey/painpoints/lens/OGAnamorphicSpec;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
 	public static final fun OGChromaView (Lcom/solidkey/painpoints/lens/OGChromaSpec;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun OGChromaView (Lcom/solidkey/painpoints/lens/OGChromaSpec;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun OGLensFlareView (Lcom/solidkey/painpoints/lens/OGLensFlareSpec;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
 	public static final fun OGLightLeakView (Lcom/solidkey/painpoints/lens/OGLightLeakSpec;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
 	public static final fun ogAnamorphic (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/lens/OGAnamorphicSpec;F)Landroidx/compose/ui/Modifier;

@@ -1,9 +1,12 @@
 package com.solidkey.painpoints.lens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -85,6 +88,15 @@ private fun DrawScope.drawVignetteLayer(spec: OGVignetteSpec, color: Color) {
  * [timeSec] drives the pulsation. Use [OGChromaView] for self-animating behaviour.
  */
 fun Modifier.ogChroma(spec: OGChromaSpec, timeSec: Float = 0f): Modifier = composed {
+    // Keyed on the value, so an unchanged time keeps the same draw modifier across recompositions.
+    chromaLayers(spec, remember(timeSec) { { timeSec } })
+}
+
+/**
+ * The shared chroma draw: [timeSec] is read only in the draw phase, so a caller that passes a stable
+ * lambda over a clock state ([OGChromaView]) redraws on a tick without recomposing.
+ */
+private fun Modifier.chromaLayers(spec: OGChromaSpec, timeSec: () -> Float): Modifier = composed {
     // One layer per channel: a GraphicsLayer's colorFilter/blend are RenderNode properties read at
     // rasterize time, so each channel needs its own layer. The content itself is recorded ONCE into
     // [content] and the channel layers only reference it.
@@ -94,12 +106,8 @@ fun Modifier.ogChroma(spec: OGChromaSpec, timeSec: Float = 0f): Modifier = compo
     val bLayer = rememberGraphicsLayer()
     val s = remember(spec) { spec.sanitized() }
     remember(s, timeSec) {
-        val pulse = 1f - s.pulse * 0.5f + s.pulse * 0.5f * sin(timeSec * s.pulseSpeed * TAU)
-        val currentShift = s.shift * pulse
-        val angleRad = s.angle * PI.toFloat() / 180f
-        val dx = currentShift * cos(angleRad)
-        val dy = currentShift * sin(angleRad)
         Modifier.drawWithContent {
+            val offset = chromaOffset(s, timeSec())
             content.record { this@drawWithContent.drawContent() }
             rLayer.record { drawLayer(content) }
             gLayer.record { drawLayer(content) }
@@ -112,26 +120,69 @@ fun Modifier.ogChroma(spec: OGChromaSpec, timeSec: Float = 0f): Modifier = compo
             bLayer.colorFilter = BLUE_FILTER
             bLayer.blendMode = BlendMode.Plus
 
-            translate(-dx, -dy) { drawLayer(rLayer) }
+            translate(-offset.x, -offset.y) { drawLayer(rLayer) }
             drawLayer(gLayer)
-            translate(dx, dy) { drawLayer(bLayer) }
+            translate(offset.x, offset.y) { drawLayer(bLayer) }
         }
     }
 }
 
+/** The blue channel's offset (red gets its negative) for a **sanitized** [s] at [timeSec]. */
+internal fun chromaOffset(s: OGChromaSpec, timeSec: Float): Offset {
+    val pulse = 1f - s.pulse * 0.5f + s.pulse * 0.5f * sin(timeSec * s.pulseSpeed * TAU)
+    val currentShift = s.shift * pulse
+    val angleRad = s.angle * PI.toFloat() / 180f
+    return Offset(currentShift * cos(angleRad), currentShift * sin(angleRad))
+}
+
+/** `true` when this **sanitized** spec's separation changes over time (a pulse on a non-zero shift),
+ *  so [OGChromaView] runs a frame clock only then. */
+internal val OGChromaSpec.isPulsing: Boolean get() = pulse > 0f && shift > 0f
+
+/**
+ * **Self-animating chromatic aberration** over [content]: the R/G/B channels of whatever [content]
+ * draws are separated by [spec], pulsing on the view's own frame clock. Set [playing] to `false` to
+ * freeze. The clock runs only while the spec actually pulses ([OGChromaSpec.pulse] and
+ * [OGChromaSpec.shift] above zero) and is read only in the draw phase, so a tick redraws the layers
+ * without recomposing [content].
+ */
+@Composable
+fun OGChromaView(
+    spec: OGChromaSpec,
+    modifier: Modifier = Modifier,
+    playing: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val s = remember(spec) { spec.sanitized() }
+    val elapsedMs = remember(s) { mutableLongStateOf(0L) }
+    if (playing && s.isPulsing) {
+        LaunchedEffect(s) {
+            val start = withFrameMillis { it }
+            while (true) withFrameMillis { elapsedMs.longValue = it - start }
+        }
+    }
+    val timeSec = remember(elapsedMs) { { elapsedMs.longValue / 1000f } }
+    Box(modifier.clipToBounds().chromaLayers(s, timeSec)) { content() }
+}
+
+/**
+ * The original content-less form. It never rendered anything: chromatic aberration separates the
+ * channels of some content, and this overload had none (it applied the effect to an empty canvas).
+ * Use the overload with a `content` slot.
+ */
+@Deprecated(
+    "Never rendered anything: there is no content to separate. Pass the content to tint as the trailing lambda.",
+    ReplaceWith("OGChromaView(spec, modifier, playing) { }"),
+    level = DeprecationLevel.WARNING,
+)
 @Composable
 fun OGChromaView(
     spec: OGChromaSpec,
     modifier: Modifier = Modifier,
     playing: Boolean = true,
 ) {
-    var elapsed by remember(spec) { mutableStateOf(0f) }
-    LaunchedEffect(spec, playing) {
-        if (!playing) return@LaunchedEffect
-        val start = withFrameMillis { it }
-        while (true) withFrameMillis { elapsed = (it - start).toFloat() }
-    }
-    Canvas(modifier.clipToBounds().ogChroma(spec, elapsed / 1000f)) {}
+    // Same (empty) output and layout as before, without the frame clock it used to run for nothing.
+    Spacer(modifier)
 }
 
 private val RED_CHANNEL = ColorMatrix(floatArrayOf(
