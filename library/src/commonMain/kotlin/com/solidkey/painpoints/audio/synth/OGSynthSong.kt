@@ -127,6 +127,12 @@ data class OGSynthSong(
             return mixer.readStereo(out, mono)
         }
 
+        /** Advance by [frames] as [read] would (stem fades included), without synthesizing ([OGSynth.skip]). */
+        internal fun skip(frames: Int): Int {
+            applyIntensity()
+            return mixer.skip(frames)
+        }
+
         private companion object {
             const val STEM_FADE_SEC = 0.6f
         }

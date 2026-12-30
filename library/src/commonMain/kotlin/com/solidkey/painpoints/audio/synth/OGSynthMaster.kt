@@ -120,11 +120,22 @@ internal class OGSynthReverb(sampleRate: Int) {
         apL.forEach { it.clear() }; apR.forEach { it.clear() }
     }
 
+    /**
+     * `true` when the tail has died away: every value held in the room (all delay lines and the comb
+     * damping memories) is below [SILENCE]. With no more input it can then only keep fading, and what
+     * it still has to give stays below about −100 dBFS, so [clear]ing it changes nothing audible.
+     * Reads every delay line (a few thousand floats), so callers poll it, not run it per sample.
+     */
+    fun isDecayed(): Boolean =
+        combL.all { it.isBelow(SILENCE) } && combR.all { it.isBelow(SILENCE) } &&
+            apL.all { it.isBelow(SILENCE) } && apR.all { it.isBelow(SILENCE) }
+
     private class Comb(n: Int) {
         private val buf = FloatArray(n)
         private var pos = 0
         private var store = 0f
         fun clear() { buf.fill(0f); store = 0f }
+        fun isBelow(level: Float) = abs(store) < level && buf.all { abs(it) < level }
         fun tick(input: Float, feedback: Float, damp: Float): Float {
             val y = buf[pos]
             store = y * (1f - damp) + store * damp
@@ -138,6 +149,7 @@ internal class OGSynthReverb(sampleRate: Int) {
         private val buf = FloatArray(n)
         private var pos = 0
         fun clear() = buf.fill(0f)
+        fun isBelow(level: Float) = buf.all { abs(it) < level }
         fun tick(input: Float): Float {
             val b = buf[pos]
             buf[pos] = input + b * 0.5f
@@ -152,5 +164,7 @@ internal class OGSynthReverb(sampleRate: Int) {
         const val SPREAD = 23
         const val FIXED_GAIN = 0.015f
         const val WET = 3f
+        /** Level below which a value held in the room counts as gone (see [isDecayed]). */
+        const val SILENCE = 1e-7f
     }
 }

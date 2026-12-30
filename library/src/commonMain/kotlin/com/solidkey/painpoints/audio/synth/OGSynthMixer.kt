@@ -94,29 +94,55 @@ internal class OGSynthMixer(private val sources: List<OGAudioSource>) {
     }
 
     /**
+     * Advance every source (and its stem gain ramp) by [frames] as [read] would, without synthesizing
+     * any of them ([ogSkip]). Returns what [read] would have returned.
+     */
+    fun skip(frames: Int): Int = mix(frames, silent = true) { _, _ -> }
+
+    /**
      * Read `frames` frames of each source into [temp], apply its stem gain ramp in place, and hand the
      * result to [add]. Returns the longest frame count any source produced. Inline, so the audio
      * thread allocates no lambda.
+     *
+     * A source that cannot be heard — all of them when [silent], else a stem faded fully out (gain and
+     * target both `0`) — is only advanced with [ogSkip] and not handed to [add]; it would add zeros.
      */
-    private inline fun mix(frames: Int, add: (k: Int, n: Int) -> Unit): Int {
+    private inline fun mix(frames: Int, silent: Boolean = false, add: (k: Int, n: Int) -> Unit): Int {
         // Sources size their chunk from the array they get, so the scratch buffer must match exactly.
         if (temp.size != frames) temp = FloatArray(frames)
         var maxWritten = 0
         for (k in sources.indices) {   // index loop: no iterator allocation on the audio thread
-            temp.fill(0f)
-            val n = sources[k].read(temp)
             var g = gains[k]
             val t = targets[k]
+            val heard = !silent && (g != 0f || t != 0f)
+            val n = if (heard) {
+                temp.fill(0f)
+                sources[k].read(temp)
+            } else ogSkip(sources[k], temp)
             if (g != 1f || t != 1f) {
                 for (i in 0 until n) {
                     g = if (g < t) minOf(t, g + gainStep) else maxOf(t, g - gainStep)
-                    temp[i] *= g
+                    if (heard) temp[i] *= g
                 }
                 gains[k] = g
             }
-            add(k, n)
+            if (heard) add(k, n)
             if (n > maxWritten) maxWritten = n
         }
         return maxWritten
     }
+}
+
+/**
+ * Advance [source] by `scratch.size` frames as a read would, discarding the output, and return the
+ * count a read would have returned. The library's own sources skip without synthesizing
+ * ([OGSynth.skip]); any other source can only be advanced by reading it, into [scratch].
+ */
+internal fun ogSkip(source: OGAudioSource, scratch: FloatArray): Int = when (source) {
+    is OGSynth -> source.skip(scratch.size)
+    is OGSynthTrack.Player -> source.skip(scratch.size)
+    is OGSynthScene.Player -> source.skip(scratch.size)
+    is OGSynthSong.Player -> source.skip(scratch.size)
+    is OGPcmSource -> source.skip(scratch.size)
+    else -> { scratch.fill(0f); source.read(scratch) }
 }

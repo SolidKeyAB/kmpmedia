@@ -93,5 +93,8 @@ data class OGSynthScene(
         override fun noteOff() = engines.forEach { it.noteOff() }
 
         override fun read(out: FloatArray): Int = mixer.read(out)
+
+        /** Advance by [frames] as [read] would, without synthesizing ([OGSynth.skip]). */
+        internal fun skip(frames: Int): Int = mixer.skip(frames)
     }
 }
