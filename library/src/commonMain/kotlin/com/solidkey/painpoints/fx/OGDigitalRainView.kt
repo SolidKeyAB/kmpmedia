@@ -49,7 +49,7 @@ fun OGDigitalRainView(
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val textMeasurer = rememberTextMeasurer()
 
-    val glyphLayouts: Pair<Map<Char, TextLayoutResult>, Map<Char, TextLayoutResult>>? =
+    val glyphLayouts: Pair<Array<TextLayoutResult>, Array<TextLayoutResult>>? =
         remember(spec, viewSize, density) {
             if (viewSize.width <= 0) return@remember null
             val colCount = spec.columnCount.coerceIn(1, 256)
@@ -57,10 +57,15 @@ fun OGDigitalRainView(
             val fontSize: TextUnit = with(density) { (cellPx * 0.88f).toSp() }
             val headStyle = TextStyle(color = headColor, fontSize = fontSize, fontFamily = FontFamily.Monospace)
             val trailStyle = TextStyle(color = trailColor, fontSize = fontSize, fontFamily = FontFamily.Monospace)
-            val glyphs = spec.glyphSet.toSet()
+            // Measured once per distinct glyph, then laid out by glyph index so a frame looks a
+            // glyph up by its index (no Char boxing, no map lookup per cell).
+            val glyphs = spec.glyphSet
+            val distinct = glyphs.toSet()
+            val head = distinct.associateWith { ch -> textMeasurer.measure(ch.toString(), headStyle) }
+            val trail = distinct.associateWith { ch -> textMeasurer.measure(ch.toString(), trailStyle) }
             Pair(
-                glyphs.associateWith { ch -> textMeasurer.measure(ch.toString(), headStyle) },
-                glyphs.associateWith { ch -> textMeasurer.measure(ch.toString(), trailStyle) },
+                Array(glyphs.length) { head.getValue(glyphs[it]) },
+                Array(glyphs.length) { trail.getValue(glyphs[it]) },
             )
         }
 
@@ -82,17 +87,18 @@ fun OGDigitalRainView(
 
 /**
  * Draw one frame of [spec]'s digital rain into the current [DrawScope] at [elapsedSec], using the
- * pre-measured [headLayouts] (bright head glyphs) and [trailLayouts] (fading body glyphs).
+ * pre-measured [headLayouts] (bright head glyphs) and [trailLayouts] (fading body glyphs), each indexed
+ * like [OGDigitalRainSpec.glyphSet].
  *
- * Build the layout maps once with [TextMeasurer] and pass them here each frame — no per-frame
+ * Build the layouts once with [TextMeasurer] and pass them here each frame — no per-frame
  * measurement. Background fill and [OGDigitalRainSpec.bgAlpha] are handled by [OGDigitalRainView];
  * this function draws only the characters.
  */
 internal fun DrawScope.drawOGDigitalRainFrame(
     spec: OGDigitalRainSpec,
     elapsedSec: Float,
-    headLayouts: Map<Char, TextLayoutResult>,
-    trailLayouts: Map<Char, TextLayoutResult>,
+    headLayouts: Array<TextLayoutResult>,
+    trailLayouts: Array<TextLayoutResult>,
 ) {
     val w = size.width; val h = size.height
     if (w <= 0f || h <= 0f) return
@@ -126,11 +132,8 @@ internal fun DrawScope.drawOGDigitalRainFrame(
                     OGFxMath.hash01(col * 1337 + row * 7, spec.seed)).toInt()
             val glyphIdx = (OGFxMath.hash01(col * 999 + row, cellPhase) * glyphs.length)
                 .toInt().coerceIn(0, glyphs.length - 1)
-            val glyph = glyphs[glyphIdx]
-
             val isHead = tailDist < 1f
-            val layout = if (isHead) headLayouts[glyph] else trailLayouts[glyph]
-            layout ?: continue
+            val layout = (if (isHead) headLayouts else trailLayouts).getOrNull(glyphIdx) ?: continue
 
             // Centre the glyph in its cell
             val x = col * cellW + (cellW - layout.size.width) * 0.5f

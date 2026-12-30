@@ -48,8 +48,71 @@ fun OGVortexView(
         while (true) withFrameMillis { elapsed = (it - start).toFloat() }
     }
 
+    val scratch = remember { OGVortexScratch() }
     Canvas(modifier.clipToBounds()) {
-        drawOGVortexFrame(s, elapsed / 1000f, color, eyeColor)
+        drawOGVortexFrame(s, elapsed / 1000f, color, eyeColor, scratch)
+    }
+}
+
+/**
+ * The parts of a vortex frame that depend only on the spec, colours and size (the haze and eye
+ * gradients, the arm and ring strokes), rebuilt only when one of those changes.
+ */
+internal class OGVortexScratch {
+    private var keySpec: OGVortexSpec? = null
+    private var keyW = 0f
+    private var keyH = 0f
+    private var keyColor = Color.Unspecified
+    private var keyEye = Color.Unspecified
+    lateinit var haze: Brush
+        private set
+    lateinit var eye: Brush
+        private set
+    lateinit var armInStroke: Stroke
+        private set
+    lateinit var armOutStroke: Stroke
+        private set
+    /** Per dust ring: the streak stroke and its trailing-tail stroke. */
+    var ringStrokes: Array<Stroke> = emptyArray()
+        private set
+    var tailStrokes: Array<Stroke> = emptyArray()
+        private set
+
+    fun prepare(spec: OGVortexSpec, w: Float, h: Float, color: Color, eyeColor: Color) {
+        if (spec == keySpec && w == keyW && h == keyH && color == keyColor && eyeColor == keyEye) return
+        val cx = w * 0.5f; val cy = h * 0.5f
+        val maxR = min(w, h) * 0.46f
+        haze = Brush.radialGradient(
+            colorStops = arrayOf(
+                0.0f to Color.Transparent,
+                0.42f to color.copy(alpha = 0.18f * spec.opacity),
+                0.78f to color.copy(alpha = 0.10f * spec.opacity),
+                1.0f to Color.Transparent,
+            ),
+            center = Offset(cx, cy),
+            radius = maxR,
+        )
+        val eyeR = maxR * spec.eyeRadiusFraction
+        eye = Brush.radialGradient(
+            colorStops = arrayOf(
+                0.0f to eyeColor.copy(alpha = 0.90f * spec.opacity),
+                0.55f to eyeColor.copy(alpha = 0.65f * spec.opacity),
+                0.82f to color.copy(alpha = 0.30f * spec.opacity),
+                1.0f to Color.Transparent,
+            ),
+            center = Offset(cx, cy),
+            radius = eyeR * 1.9f,
+        )
+        armInStroke = Stroke(width = maxR * 0.040f, cap = StrokeCap.Round)
+        armOutStroke = Stroke(width = maxR * 0.075f, cap = StrokeCap.Round)
+        val n = spec.rings
+        val ringW = FloatArray(n) { i ->
+            val frac = if (n == 1) 0.5f else i.toFloat() / (n - 1)
+            maxR * lerp(INNER_RING_WIDTH, OUTER_RING_WIDTH, frac)
+        }
+        ringStrokes = Array(n) { Stroke(width = ringW[it], cap = StrokeCap.Round) }
+        tailStrokes = Array(n) { Stroke(width = ringW[it] * 0.55f, cap = StrokeCap.Round) }
+        keySpec = spec; keyW = w; keyH = h; keyColor = color; keyEye = eyeColor
     }
 }
 
@@ -62,46 +125,22 @@ internal fun DrawScope.drawOGVortexFrame(
     timeSec: Float,
     color: Color,
     eyeColor: Color,
+    scratch: OGVortexScratch = OGVortexScratch(),
 ) {
     val w = size.width; val h = size.height
     if (w <= 0f || h <= 0f) return
     val cx = w * 0.5f; val cy = h * 0.5f
     val maxR = min(w, h) * 0.46f
+    scratch.prepare(spec, w, h, color, eyeColor)
 
     val state = vortexState(spec, timeSec)
 
     // Background haze
-    drawCircle(
-        brush = Brush.radialGradient(
-            colorStops = arrayOf(
-                0.0f to Color.Transparent,
-                0.42f to color.copy(alpha = 0.18f * spec.opacity),
-                0.78f to color.copy(alpha = 0.10f * spec.opacity),
-                1.0f to Color.Transparent,
-            ),
-            center = Offset(cx, cy),
-            radius = maxR,
-        ),
-        radius = maxR,
-        center = Offset(cx, cy),
-    )
+    drawCircle(brush = scratch.haze, radius = maxR, center = Offset(cx, cy))
 
     // Eye disc with lilac glow at the eye-wall edge
     val eyeR = maxR * spec.eyeRadiusFraction
-    drawCircle(
-        brush = Brush.radialGradient(
-            colorStops = arrayOf(
-                0.0f to eyeColor.copy(alpha = 0.90f * spec.opacity),
-                0.55f to eyeColor.copy(alpha = 0.65f * spec.opacity),
-                0.82f to color.copy(alpha = 0.30f * spec.opacity),
-                1.0f to Color.Transparent,
-            ),
-            center = Offset(cx, cy),
-            radius = eyeR * 1.9f,
-        ),
-        radius = eyeR * 1.9f,
-        center = Offset(cx, cy),
-    )
+    drawCircle(brush = scratch.eye, radius = eyeR * 1.9f, center = Offset(cx, cy))
 
     // Depth layers: pulsing concentric rings inside the eye for a funnel look
     if (spec.depthLayers > 1) {
@@ -144,7 +183,7 @@ internal fun DrawScope.drawOGVortexFrame(
                 useCenter = false,
                 topLeft = Offset(cx - armInR, cy - armInR),
                 size = Size(armInR * 2f, armInR * 2f),
-                style = Stroke(width = maxR * 0.040f, cap = StrokeCap.Round),
+                style = scratch.armInStroke,
             )
             // Outer halo extension — arm broadens as it spirals outward
             val haloStartDeg = startDeg + spec.armSweepDeg * 0.42f
@@ -155,7 +194,7 @@ internal fun DrawScope.drawOGVortexFrame(
                 useCenter = false,
                 topLeft = Offset(cx - armOutR, cy - armOutR),
                 size = Size(armOutR * 2f, armOutR * 2f),
-                style = Stroke(width = maxR * 0.075f, cap = StrokeCap.Round),
+                style = scratch.armOutStroke,
             )
         }
     }
@@ -165,10 +204,12 @@ internal fun DrawScope.drawOGVortexFrame(
     for (i in 0 until n) {
         val frac = if (n == 1) 0.5f else i.toFloat() / (n - 1)
         val ringR = maxR * lerp(INNER_RING_FRAC, OUTER_RING_FRAC, frac)
-        val ringW = maxR * lerp(INNER_RING_WIDTH, OUTER_RING_WIDTH, frac)
         val alpha = lerp(INNER_RING_ALPHA, OUTER_RING_ALPHA, frac) * spec.opacity
         val streaks = (10 - i).coerceAtLeast(6)
-        drawDustRing(cx, cy, ringR, state.ringOmegas[i], ringW, alpha, color, streaks, spec.streakTailDeg)
+        drawDustRing(
+            cx, cy, ringR, state.ringOmegas[i], scratch.ringStrokes[i], scratch.tailStrokes[i],
+            alpha, color, streaks, spec.streakTailDeg,
+        )
     }
 
     // Particles orbiting at Rankine speed
@@ -220,7 +261,7 @@ private fun DrawScope.drawVortexParticles(
 private fun DrawScope.drawDustRing(
     cx: Float, cy: Float,
     radius: Float, omega: Float,
-    ringWidth: Float, baseAlpha: Float,
+    stroke: Stroke, tailStroke: Stroke, baseAlpha: Float,
     color: Color, streaks: Int, tailDeg: Float,
 ) {
     if (radius <= 0f || streaks <= 0) return
@@ -241,7 +282,7 @@ private fun DrawScope.drawDustRing(
                 useCenter = false,
                 topLeft = tl,
                 size = sz,
-                style = Stroke(width = ringWidth * 0.55f, cap = StrokeCap.Round),
+                style = tailStroke,
             )
         }
 
@@ -252,7 +293,7 @@ private fun DrawScope.drawDustRing(
             useCenter = false,
             topLeft = tl,
             size = sz,
-            style = Stroke(width = ringWidth, cap = StrokeCap.Round),
+            style = stroke,
         )
     }
 }

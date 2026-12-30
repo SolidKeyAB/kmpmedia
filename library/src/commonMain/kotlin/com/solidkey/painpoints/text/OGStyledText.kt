@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.solidkey.painpoints.shape.OGPoint
 import com.solidkey.painpoints.style.OGStyle
+import com.solidkey.painpoints.style.OGStyleContour
 
 /**
  * Run [style] over each glyph contour at [timeMs], returning the styled contours in em units — the
@@ -25,27 +26,30 @@ fun OGTextOutline.styled(style: OGStyle, timeMs: Long): List<List<OGPoint>> =
     contours.map { style.apply(it, timeMs).outline }
 
 /**
- * Fill [path] with this outline's contours run through [style] at [timeMs] (`null` = unstyled), in
- * pixels: an em is [emPx] px and the inked top sits at ([left], [top]). [path] is rewound first so
- * one instance can be reused across frames. Shared by [OGStyledText] and the stage text layer.
+ * An [outline] prepared for filling with [style] (`null` = unstyled) frame after frame: one
+ * [OGStyleContour] per glyph contour, so each contour's static style prefix runs once and only the
+ * moving ops run per frame, into reused buffers. Shared by [OGStyledText] and the stage text layer.
  */
-internal fun OGTextOutline.buildFillPath(
-    path: Path,
-    style: OGStyle?,
-    timeMs: Long,
-    emPx: Float,
-    left: Float = 0f,
-    top: Float = 0f,
-) {
-    path.rewind()
-    for (contour in contours) {
-        val pts = style?.apply(contour, timeMs)?.outline ?: contour
-        if (pts.size < 2) continue
-        path.moveTo(left + pts[0].x * emPx, top + (pts[0].y - topEm) * emPx)
-        for (i in 1 until pts.size) {
-            path.lineTo(left + pts[i].x * emPx, top + (pts[i].y - topEm) * emPx)
+internal class OGStyledTextPath(val outline: OGTextOutline, val style: OGStyle?) {
+    private val contours = outline.contours.map { OGStyleContour(style, it) }
+
+    /**
+     * Fill [path] with the styled contours at [timeMs], in pixels: an em is [emPx] px and the inked top
+     * sits at ([left], [top]). [path] is rewound first so one instance can be reused across frames.
+     */
+    fun build(path: Path, timeMs: Long, emPx: Float, left: Float = 0f, top: Float = 0f) {
+        path.rewind()
+        val topEm = outline.topEm
+        for (c in contours) {
+            c.update(timeMs)
+            val n = c.size
+            if (n < 2) continue
+            val xs = c.xs
+            val ys = c.ys
+            path.moveTo(left + xs[0] * emPx, top + (ys[0] - topEm) * emPx)
+            for (i in 1 until n) path.lineTo(left + xs[i] * emPx, top + (ys[i] - topEm) * emPx)
+            path.close()
         }
-        path.close()
     }
 }
 
@@ -56,7 +60,8 @@ internal fun OGTextOutline.buildFillPath(
  *
  * The vectorization is cached per `text` / `font` / `quality`, and the styled letter path is cached
  * too: it is rebuilt only when the size, style or colour changes, or, for an animated style
- * ([OGStyle.isAnimated]) with [animated] on, once per frame into the same reused path. A static style
+ * ([OGStyle.isAnimated]) with [animated] on, once per frame into the same reused path (once per boil
+ * frame for a stutter boil), re-running only the style's moving ops. A static style
  * runs no frame clock and costs nothing per frame, even while its parent recomposes or redraws. The
  * letters are filled (a terminal `pixelate` op is ignored here; its pre-pixelate outline is filled).
  *
@@ -79,12 +84,18 @@ fun OGStyledText(
     animated: Boolean = true,
 ) {
     val outline = remember(text, font, quality) { ogVectorizeText(text, font, quality) }
+    val styled = remember(outline, style) { OGStyledTextPath(outline, style) }
 
     val clock = remember { mutableLongStateOf(0L) }
     if (animated && style.isAnimated) {
         LaunchedEffect(outline, style) {
             val start = withFrameMillis { it }
-            while (true) withFrameMillis { clock.longValue = it - start }
+            while (true) withFrameMillis {
+                // Publish a new time only when the styled output changes: a stutter boil then
+                // redraws at its boilFps, not the display rate, with the same frames.
+                val t = it - start
+                if (!style.sameFrameAt(clock.longValue, t)) clock.longValue = t
+            }
         }
     }
 
@@ -96,9 +107,9 @@ fun OGStyledText(
     // One reused Path. The cache block reads the clock state, so it re-runs only when the clock
     // ticks (animated style) or a key changes; a static style builds the path once.
     val path = remember { Path() }
-    val draw = remember(outline, style, px, color) {
+    val draw = remember(styled, px, color) {
         Modifier.drawWithCache {
-            outline.buildFillPath(path, style, clock.longValue, px)
+            styled.build(path, clock.longValue, px)
             onDrawBehind { drawPath(path, color) }
         }
     }

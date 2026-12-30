@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.fx.OGFxScratch
 import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.math.min
@@ -136,7 +137,42 @@ fun OGCorridorView(
             last = now
         }
     }
-    Canvas(modifier.clipToBounds()) { drawOGCorridorFrame(spec, colors, scroll) }
+    val scratch = remember { OGCorridorScratch() }
+    Canvas(modifier.clipToBounds()) { drawCorridorFrame(spec, colors, scroll, scratch) }
+}
+
+private const val CORRIDOR_STEPS = 48
+
+/**
+ * Working memory for [drawCorridorFrame]: the per-band row buffers, one reused path per quad, and the
+ * haze gradient, which depends only on the colours and height and is rebuilt only when they change.
+ */
+internal class OGCorridorScratch {
+    val fx = OGFxScratch()
+    val groundY = FloatArray(CORRIDOR_STEPS)
+    val ceilingY = FloatArray(CORRIDOR_STEPS)
+    val leftX = FloatArray(CORRIDOR_STEPS)
+    val rightX = FloatArray(CORRIDOR_STEPS)
+    private var hazeColors: OGCorridorColors? = null
+    private var hazeH = Float.NaN
+    private var haze: Brush? = null
+
+    fun haze(colors: OGCorridorColors, h: Float): Brush {
+        val cached = haze
+        if (cached != null && colors === hazeColors && h == hazeH) return cached
+        val hazeAlpha = colors.haze.alpha
+        return Brush.verticalGradient(
+            listOf(
+                colors.haze.copy(alpha = hazeAlpha * 0.6f),
+                colors.haze.copy(alpha = hazeAlpha * 0.2f),
+                colors.haze.copy(alpha = 0f),
+                colors.haze.copy(alpha = 0f),
+                colors.haze.copy(alpha = hazeAlpha * 0.2f),
+                colors.haze.copy(alpha = hazeAlpha * 0.6f),
+            ),
+            startY = 0f, endY = h,
+        ).also { haze = it; hazeColors = colors; hazeH = h }
+    }
 }
 
 // ── Frame draw ────────────────────────────────────────────────────────────────
@@ -149,6 +185,14 @@ fun DrawScope.drawOGCorridorFrame(
     spec: OGCorridorSpec,
     colors: OGCorridorColors,
     scroll: Float,
+) = drawCorridorFrame(spec, colors, scroll, OGCorridorScratch())
+
+/** [drawOGCorridorFrame], building into [scratch]. */
+internal fun DrawScope.drawCorridorFrame(
+    spec: OGCorridorSpec,
+    colors: OGCorridorColors,
+    scroll: Float,
+    scratch: OGCorridorScratch,
 ) {
     val cam      = spec.camera
     val w        = size.width
@@ -163,69 +207,64 @@ fun DrawScope.drawOGCorridorFrame(
     drawRect(color = colors.haze, topLeft = Offset.Zero, size = Size(w, h))
 
     // ── 2. Sample geometry at STEPS z-bands ──────────────────────────────────
-    val STEPS = 48
+    val STEPS = CORRIDOR_STEPS
     // Near Z: where the floor scanline hits the bottom of the canvas (or near it)
     val nearZ = (cam.focalLength * cam.cameraHeight / (h - horizonY)).coerceAtLeast(1f) * 0.6f
     val dz    = (spec.farClip - nearZ) / (STEPS - 1).toFloat()
 
-    data class CorridorRow(
-        val z: Float, val scale: Float,
-        val groundY: Float, val ceilingY: Float,
-        val leftX: Float, val rightX: Float,
-    )
-
-    val rows = Array(STEPS) { i ->
+    val groundY = scratch.groundY
+    val ceilingY = scratch.ceilingY
+    val leftX = scratch.leftX
+    val rightX = scratch.rightX
+    for (i in 0 until STEPS) {
         val z      = nearZ + i * dz
         val scale  = cam.perspectiveScale(z)
         val cx     = pathCenterX(z + scroll, spec.path) * scale
-        val gY     = cam.screenYAt(z, horizonY).coerceIn(horizonY, h + 20f)
-        val cY     = cam.screenYForHeight(spec.height, z, horizonY).coerceIn(-20f, horizonY)
-        CorridorRow(
-            z      = z,
-            scale  = scale,
-            groundY  = gY,
-            ceilingY = cY,
-            leftX  = vpX + cx - spec.halfWidth * scale,
-            rightX = vpX + cx + spec.halfWidth * scale,
-        )
+        groundY[i]  = cam.screenYAt(z, horizonY).coerceIn(horizonY, h + 20f)
+        ceilingY[i] = cam.screenYForHeight(spec.height, z, horizonY).coerceIn(-20f, horizonY)
+        leftX[i]    = vpX + cx - spec.halfWidth * scale
+        rightX[i]   = vpX + cx + spec.halfWidth * scale
     }
 
     // ── 3. Draw far → near (painter's algorithm) ──────────────────────────────
     for (i in STEPS - 2 downTo 0) {
-        val far  = rows[i + 1]
-        val near = rows[i]
+        val f = i + 1 // the far row; the near row is i
         val shade = 1f - i.toFloat() / STEPS * 0.65f   // near is brighter
         val alt   = i % 2 == 0
 
         // Floor quad
         val floorColor = (if (alt) colors.floor else colors.floorAlt).copy(alpha = shade)
         drawCorridorQuad(
-            far.leftX, far.groundY, far.rightX, far.groundY,
-            near.rightX, near.groundY, near.leftX, near.groundY,
+            scratch.fx.path(4 * i),
+            leftX[f], groundY[f], rightX[f], groundY[f],
+            rightX[i], groundY[i], leftX[i], groundY[i],
             floorColor,
         )
 
         // Ceiling quad
         val ceilColor = (if (alt) colors.ceiling else colors.ceilingAlt).copy(alpha = shade)
         drawCorridorQuad(
-            far.leftX, far.ceilingY, far.rightX, far.ceilingY,
-            near.rightX, near.ceilingY, near.leftX, near.ceilingY,
+            scratch.fx.path(4 * i + 1),
+            leftX[f], ceilingY[f], rightX[f], ceilingY[f],
+            rightX[i], ceilingY[i], leftX[i], ceilingY[i],
             ceilColor,
         )
 
         // Left wall quad (inner face — right side of left wall)
         val lwColor = colors.leftWall.copy(alpha = shade)
         drawCorridorQuad(
-            far.leftX, far.ceilingY, far.leftX, far.groundY,
-            near.leftX, near.groundY, near.leftX, near.ceilingY,
+            scratch.fx.path(4 * i + 2),
+            leftX[f], ceilingY[f], leftX[f], groundY[f],
+            leftX[i], groundY[i], leftX[i], ceilingY[i],
             lwColor,
         )
 
         // Right wall quad (inner face — left side of right wall)
         val rwColor = colors.rightWall.copy(alpha = shade)
         drawCorridorQuad(
-            far.rightX, far.ceilingY, far.rightX, far.groundY,
-            near.rightX, near.groundY, near.rightX, near.ceilingY,
+            scratch.fx.path(4 * i + 3),
+            rightX[f], ceilingY[f], rightX[f], groundY[f],
+            rightX[i], groundY[i], rightX[i], ceilingY[i],
             rwColor,
         )
     }
@@ -277,7 +316,8 @@ fun DrawScope.drawOGCorridorFrame(
             val cx       = pathCenterX(worldZ, spec.path) * scale
             val midY     = cam.screenYForHeight(spec.height * 0.65f, localZ, horizonY)
             if (midY < 0f || midY > h) continue
-            for (side in listOf(-1f, 1f)) {
+            for (s in 0..1) {
+                val side = if (s == 0) -1f else 1f
                 val torchX = vpX + cx + side * spec.halfWidth * scale
                 val r      = (12f * scale).coerceAtLeast(1f)
                 val fade   = 1f - localZ / spec.farClip
@@ -297,29 +337,20 @@ fun DrawScope.drawOGCorridorFrame(
     val hazeAlpha = colors.haze.alpha
     if (hazeAlpha > 0.01f) {
         drawRect(
-            Brush.verticalGradient(
-                listOf(
-                    colors.haze.copy(alpha = hazeAlpha * 0.6f),
-                    colors.haze.copy(alpha = hazeAlpha * 0.2f),
-                    colors.haze.copy(alpha = 0f),
-                    colors.haze.copy(alpha = 0f),
-                    colors.haze.copy(alpha = hazeAlpha * 0.2f),
-                    colors.haze.copy(alpha = hazeAlpha * 0.6f),
-                ),
-                startY = 0f, endY = h,
-            ),
+            scratch.haze(colors, h),
             topLeft = Offset.Zero, size = Size(w, h),
         )
     }
 }
 
-/** Fills a quadrilateral with vertices in order: top-left, top-right, bottom-right, bottom-left. */
+/** Fills a quadrilateral with vertices in order: top-left, top-right, bottom-right, bottom-left,
+ *  built into the (rewound) [path]. */
 private fun DrawScope.drawCorridorQuad(
+    path: Path,
     x0: Float, y0: Float, x1: Float, y1: Float,
     x2: Float, y2: Float, x3: Float, y3: Float,
     color: Color,
 ) {
-    val path = Path()
     path.moveTo(x0, y0)
     path.lineTo(x1, y1)
     path.lineTo(x2, y2)

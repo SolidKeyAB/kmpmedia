@@ -111,23 +111,67 @@ fun waveVertices(
 ): List<OGPoint> {
     val n = points.size
     if (amplitude <= 0f || n < 3) return points
+    val out = ArrayList<OGPoint>(n)
+    forEachWaved(n, amplitude, waves, speed, timeMs, { points[it].x }, { points[it].y }) { _, x, y ->
+        out.add(OGPoint(x, y))
+    }
+    return out
+}
+
+/**
+ * [waveVertices] on a flat buffer: reads `n` points from [xs]/[ys], writes the rippled points to
+ * [outXs]/[outYs] (same values, no allocation; the output must not alias the input). Returns `false`,
+ * writing nothing, when [waveVertices] would return its input unchanged.
+ */
+internal fun waveInto(
+    xs: FloatArray,
+    ys: FloatArray,
+    n: Int,
+    amplitude: Float,
+    waves: Int,
+    speed: Float,
+    timeMs: Long,
+    outXs: FloatArray,
+    outYs: FloatArray,
+): Boolean {
+    if (amplitude <= 0f || n < 3) return false
+    forEachWaved(n, amplitude, waves, speed, timeMs, { xs[it] }, { ys[it] }) { i, x, y ->
+        outXs[i] = x
+        outYs[i] = y
+    }
+    return true
+}
+
+/** The rippled position of each of [n] vertices (read through [x]/[y]), shared by [waveVertices] and
+ *  [waveInto] so both produce the same values. */
+private inline fun forEachWaved(
+    n: Int,
+    amplitude: Float,
+    waves: Int,
+    speed: Float,
+    timeMs: Long,
+    x: (Int) -> Float,
+    y: (Int) -> Float,
+    emit: (i: Int, x: Float, y: Float) -> Unit,
+) {
     val cyclesAround = waves.coerceAtLeast(1)
     val phase = (timeMs / 1000.0 * speed).toFloat() * TWO_PI
-    return List(n) { i ->
-        val prev = points[(i - 1 + n) % n]
-        val next = points[(i + 1) % n]
+    for (i in 0 until n) {
+        val prev = (i - 1 + n) % n
+        val next = (i + 1) % n
         // Outline normal ≈ perpendicular of the tangent (next - prev).
-        val tx = next.x - prev.x
-        val ty = next.y - prev.y
+        val tx = x(next) - x(prev)
+        val ty = y(next) - y(prev)
         val len = sqrt(tx * tx + ty * ty)
-        val p = points[i]
+        val px = x(i)
+        val py = y(i)
         if (len < 1e-6f) {
-            p
+            emit(i, px, py)
         } else {
             val nx = ty / len
             val ny = -tx / len
             val offset = amplitude * sin(TWO_PI * cyclesAround * (i / n.toFloat()) + phase)
-            OGPoint(p.x + nx * offset, p.y + ny * offset)
+            emit(i, px + nx * offset, py + ny * offset)
         }
     }
 }

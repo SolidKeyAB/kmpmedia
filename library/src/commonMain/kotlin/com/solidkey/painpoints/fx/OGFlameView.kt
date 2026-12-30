@@ -51,8 +51,9 @@ fun OGFlameView(
         while (true) withFrameMillis { elapsed = (it - start).toFloat() }
     }
 
+    val scratch = remember { OGFxScratch() }
     Canvas(modifier) {
-        drawOGFlameFrame(s, elapsed / 1000f, core, tip)
+        drawOGFlameFrame(s, elapsed / 1000f, core, tip, scratch)
     }
 }
 
@@ -62,7 +63,13 @@ fun OGFlameView(
  * one code path, so an export matches the preview. Each tongue is a tapered path around its waving spine,
  * filled with a vertical base→tip gradient.
  */
-internal fun DrawScope.drawOGFlameFrame(spec: OGFlameSpec, timeSec: Float, core: Color, tip: Color) {
+internal fun DrawScope.drawOGFlameFrame(
+    spec: OGFlameSpec,
+    timeSec: Float,
+    core: Color,
+    tip: Color,
+    scratch: OGFxScratch = OGFxScratch(),
+) {
     val w = size.width; val h = size.height
     if (w <= 0f || h <= 0f) return
 
@@ -75,16 +82,15 @@ internal fun DrawScope.drawOGFlameFrame(spec: OGFlameSpec, timeSec: Float, core:
 
         // Per-point torn-edge displacement, sampled once per spine point and reused by both passes.
         // Kelvin-Helmholtz structured (see [khEdgeNoise]) rather than plain random noise.
-        val edgeNoise = FloatArray(n + 1) { i ->
-            khEdgeNoise(i.toFloat() / n, timeSec, k, spec)
-        }
+        val edgeNoise = scratch.floats(0, n + 1)
+        for (i in 0..n) edgeNoise[i] = khEdgeNoise(i.toFloat() / n, timeSec, k, spec)
 
         val cx = spine[0].x * w
         val baseYPx = spine[0].y * h
         val tipYPx = spine[n].y * h
 
         // Pass A — outer haze: full belly width + ragged x-jittered edges, translucent tip-colour wash.
-        val haze = tonguePath(spine, edgeNoise, baseHalf, w, h, widthFactor = 1f, jitter = true)
+        val haze = tonguePath(scratch.path(2 * k), spine, edgeNoise, baseHalf, w, h, widthFactor = 1f, jitter = true)
         drawPath(
             haze,
             brush = Brush.linearGradient(
@@ -103,7 +109,7 @@ internal fun DrawScope.drawOGFlameFrame(spec: OGFlameSpec, timeSec: Float, core:
         val coreAlpha = (
             tongue.alpha * (0.80f + 0.20f * (tongue.flickerPulse - 1f) / spec.flicker.coerceAtLeast(0.001f))
         ).coerceIn(0f, 1f)
-        val inner = tonguePath(spine, edgeNoise, baseHalf, w, h, widthFactor = 0.60f, jitter = false)
+        val inner = tonguePath(scratch.path(2 * k + 1), spine, edgeNoise, baseHalf, w, h, widthFactor = 0.60f, jitter = false)
         drawPath(
             inner,
             brush = Brush.linearGradient(
@@ -172,8 +178,10 @@ private fun khEdgeNoise(s: Float, timeSec: Float, k: Int, spec: OGFlameSpec): Fl
  * Build one tongue's tapered outline: up the left edge (base → tip), then down the right edge. Width
  * follows the [bellTaper] belly profile scaled by [widthFactor]; when [jitter] is set the per-point
  * [edgeNoise] also shears the edges sideways (growing toward the tip) for a torn, turbulent silhouette.
+ * Built into the (rewound) [path], which is returned.
  */
 private fun tonguePath(
+    path: Path,
     spine: List<OGFlamePoint>,
     edgeNoise: FloatArray,
     baseHalf: Float,
@@ -183,7 +191,6 @@ private fun tonguePath(
     jitter: Boolean,
 ): Path {
     val n = spine.size - 1
-    val path = Path()
     for (i in 0..n) {
         val s = i.toFloat() / n
         val hw = baseHalf * bellTaper(s, edgeNoise[i]) * widthFactor

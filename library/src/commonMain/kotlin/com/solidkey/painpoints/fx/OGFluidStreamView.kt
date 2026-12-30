@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -42,8 +41,27 @@ fun OGFluidStreamView(
         while (true) withFrameMillis { elapsed = (it - start).toFloat() }
     }
 
+    val scratch = remember { OGFluidStreamScratch() }
     Canvas(modifier.clipToBounds()) {
-        drawOGFluidStreamFrame(s, elapsed, coreColor, edgeColor, foamColor)
+        drawOGFluidStreamFrame(s, elapsed, coreColor, edgeColor, foamColor, scratch)
+    }
+}
+
+/** Working memory for [drawOGFluidStreamFrame]: reused paths, and the core / foam strokes, which
+ *  depend only on the stream's base width. */
+internal class OGFluidStreamScratch {
+    val fx = OGFxScratch()
+    private var keyBaseW = Float.NaN
+    lateinit var coreStroke: Stroke
+        private set
+    lateinit var foamStroke: Stroke
+        private set
+
+    fun prepare(baseW: Float) {
+        if (baseW == keyBaseW) return
+        coreStroke = Stroke(width = baseW * 0.4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        foamStroke = Stroke(width = baseW * 0.1f, cap = StrokeCap.Round)
+        keyBaseW = baseW
     }
 }
 
@@ -53,6 +71,7 @@ internal fun DrawScope.drawOGFluidStreamFrame(
     coreColor: Color,
     edgeColor: Color,
     foamColor: Color,
+    scratch: OGFluidStreamScratch = OGFluidStreamScratch(),
 ) {
     val cycle = spec.durationMs
     if (cycle <= 0f) return
@@ -88,12 +107,12 @@ internal fun DrawScope.drawOGFluidStreamFrame(
     val currentTip = OGPoint(a.x + nx * currentLength, a.y + ny * currentLength)
     
     val baseW = minSide * spec.width
+    scratch.prepare(baseW)
     val timeSec = elapsedMs / 1000f
     
     // Draw the fluid column by constructing a path with animated sine waves along the perpendicular
     val steps = 20
-    val streamPath = Path()
-    val streamPathInner = Path()
+    val streamPath = scratch.fx.path(0)
     
     for (i in 0..steps) {
         val frac = i.toFloat() / steps
@@ -139,7 +158,7 @@ internal fun DrawScope.drawOGFluidStreamFrame(
     // Draw outer edge and inner core
     val alphaScale = (streamProgress * 1.5f).coerceAtMost(1f)
     drawPath(streamPath, edgeColor.copy(alpha = 0.9f * alphaScale))
-    drawPath(streamPath, coreColor.copy(alpha = 0.9f * alphaScale), style = Stroke(width = baseW * 0.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(streamPath, coreColor.copy(alpha = 0.9f * alphaScale), style = scratch.coreStroke)
     
     // Foam streaks along the stream
     val foamRng = kotlin.random.Random(spec.seed)
@@ -153,7 +172,7 @@ internal fun DrawScope.drawOGFluidStreamFrame(
         
         val lateralOffset = (foamRng.nextFloat() - 0.5f) * 0.8f
         
-        val fPath = Path()
+        val fPath = scratch.fx.path(1 + i)
         val fSteps = 5
         for (j in 0..fSteps) {
             val f = fStart + (fEnd - fStart) * (j.toFloat() / fSteps)
@@ -174,7 +193,7 @@ internal fun DrawScope.drawOGFluidStreamFrame(
             
             if (j == 0) fPath.moveTo(finalX, finalY) else fPath.lineTo(finalX, finalY)
         }
-        drawPath(fPath, foamColor.copy(alpha = 0.8f * alphaScale), style = Stroke(width = baseW * 0.1f, cap = StrokeCap.Round))
+        drawPath(fPath, foamColor.copy(alpha = 0.8f * alphaScale), style = scratch.foamStroke)
     }
     
     // Splashing particles at the impact site

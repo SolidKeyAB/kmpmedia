@@ -119,7 +119,7 @@ class OGStyle internal constructor(ops: List<OGStyleOp>) {
      * One compiled pipeline step, resolved from an [OGStyleOp] once so [apply] does no per-frame
      * name dispatch or parameter boxing (the [OGBoil] is built here, up front, not each frame).
      */
-    private sealed interface Step {
+    internal sealed interface Step {
         class Boil(val boil: OGBoil) : Step
         class Quantize(val grid: Int) : Step
         class Pixelate(val resolution: Int) : Step
@@ -127,6 +127,14 @@ class OGStyle internal constructor(ops: List<OGStyleOp>) {
         class Smooth(val strength: Float, val detail: Int) : Step
         class Roughen(val amplitude: Float, val detail: Int, val seed: Int) : Step
         class Wave(val amplitude: Float, val waves: Int, val speed: Float) : Step
+
+        /** `true` when this step's output depends on `timeMs` (a moving boil or wave). */
+        val isTimeDependent: Boolean
+            get() = when (this) {
+                is Boil -> boil.amplitude > 0f
+                is Wave -> amplitude > 0f && speed != 0f
+                else -> false
+            }
     }
 
     // Compile the spec ONCE. Op names are resolved, OGBoil instances built; an op with an
@@ -167,19 +175,53 @@ class OGStyle internal constructor(ops: List<OGStyleOp>) {
         }
     }
 
+    /** The steps that shape the outline: everything before a terminal `pixelate` (which only fills it). */
+    internal val outlineSteps: List<Step> = steps.takeWhile { it !is Step.Pixelate }
+
+    /** How many leading [outlineSteps] are time-independent: their result can be computed once per
+     *  input and reused at every time (see [OGStyleContour]). */
+    internal val staticPrefix: Int = outlineSteps.indexOfFirst { it.isTimeDependent }
+        .let { if (it < 0) outlineSteps.size else it }
+
     /**
-     * `true` when [apply]'s output depends on `timeMs`: a `boil` with a non-zero amplitude, or a
-     * `wave` with a non-zero amplitude and speed, before any terminal `pixelate`. A static style
-     * gives the same frame at every time, so a renderer can build it once and skip the frame clock.
+     * `true` when [apply]'s output depends on `timeMs`: a `boil` with a positive amplitude, or a
+     * `wave` with a positive amplitude and a non-zero speed, before any terminal `pixelate`. A static
+     * style gives the same frame at every time, so a renderer can build it once and skip the frame clock.
      */
-    val isAnimated: Boolean = run {
-        for (s in steps) when (s) {
-            is Step.Boil -> if (s.boil.amplitude > 0f) return@run true
-            is Step.Wave -> if (s.amplitude != 0f && s.speed != 0f) return@run true
-            is Step.Pixelate -> return@run false
-            else -> Unit
+    val isAnimated: Boolean = staticPrefix < outlineSteps.size
+
+    /**
+     * `true` when [apply] gives the same frame at [timeMs] and [otherMs] for every input: the times are
+     * equal, the style is static, or its only moving steps are stutter boils (`smooth` off) that sit in
+     * the same boil frame at both times. Lets a renderer redraw a stutter boil at its `boilFps` instead
+     * of the display rate, with exactly the same output.
+     */
+    internal fun sameFrameAt(timeMs: Long, otherMs: Long): Boolean {
+        if (timeMs == otherMs) return true
+        for (i in staticPrefix until outlineSteps.size) {
+            val s = outlineSteps[i]
+            if (!s.isTimeDependent) continue
+            if (s !is Step.Boil || s.boil.smooth || s.boil.frameAt(timeMs) != s.boil.frameAt(otherMs)) return false
         }
-        false
+        return true
+    }
+
+    /** Run [points] through [outlineSteps] `[from, until)` at [timeMs]. */
+    internal fun runSteps(points: List<OGPoint>, from: Int, until: Int, timeMs: Long): List<OGPoint> {
+        var outline = points
+        for (i in from until until) outline = runStep(outlineSteps[i], outline, timeMs)
+        return outline
+    }
+
+    /** Apply one non-terminal [step] to [outline] at [timeMs]. */
+    internal fun runStep(step: Step, outline: List<OGPoint>, timeMs: Long): List<OGPoint> = when (step) {
+        is Step.Boil -> step.boil.displace(outline, timeMs)
+        is Step.Quantize -> quantizeVertices(outline, step.grid)
+        is Step.Subdivide -> subdivideOutline(outline, step.detail)
+        is Step.Smooth -> smoothOutline(outline, step.strength, step.detail)
+        is Step.Roughen -> roughenVertices(outline, step.amplitude, step.detail, step.seed)
+        is Step.Wave -> waveVertices(outline, step.amplitude, step.waves, step.speed, timeMs)
+        is Step.Pixelate -> outline // terminal: handled by apply
     }
 
     /**
@@ -188,18 +230,10 @@ class OGStyle internal constructor(ops: List<OGStyleOp>) {
      * is enforced rather than merely advised.
      */
     fun apply(points: List<OGPoint>, timeMs: Long): OGStyleFrame {
-        var outline = points
-        for (s in steps) when (s) {
-            is Step.Boil -> outline = s.boil.displace(outline, timeMs)
-            is Step.Quantize -> outline = quantizeVertices(outline, s.grid)
-            is Step.Subdivide -> outline = subdivideOutline(outline, s.detail)
-            is Step.Smooth -> outline = smoothOutline(outline, s.strength, s.detail)
-            is Step.Roughen -> outline = roughenVertices(outline, s.amplitude, s.detail, s.seed)
-            is Step.Wave -> outline = waveVertices(outline, s.amplitude, s.waves, s.speed, timeMs)
-            is Step.Pixelate ->
-                return OGStyleFrame(outline, pixelateFill(outline, s.resolution), 1f / s.resolution)
-        }
-        return OGStyleFrame(outline)
+        val outline = runSteps(points, 0, outlineSteps.size, timeMs)
+        val pixelate = steps.getOrNull(outlineSteps.size) as Step.Pixelate?
+            ?: return OGStyleFrame(outline)
+        return OGStyleFrame(outline, pixelateFill(outline, pixelate.resolution), 1f / pixelate.resolution)
     }
 
     /** Convenience overload: apply to an [OGPolygonShape]'s points. */
