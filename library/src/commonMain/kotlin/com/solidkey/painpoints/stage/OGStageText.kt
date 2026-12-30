@@ -44,10 +44,6 @@ internal class OGStageTextResources(
     private var builtTop = Float.NaN
     private var builtTimeMs = Long.MIN_VALUE
 
-    /** Number of times [fillPath] actually rebuilt the path (a cache-miss counter for tests). */
-    internal var builds = 0
-        private set
-
     /**
      * The styled fill path for an em of [emPx] px with the inked top at ([left], [top]) at [timeMs]. The
      * reused path is rebuilt only when the geometry changes or, for an animated style, the time does; a
@@ -58,7 +54,6 @@ internal class OGStageTextResources(
         if (emPx != builtEmPx || left != builtLeft || top != builtTop || t != builtTimeMs) {
             outline.buildFillPath(path, style, t, emPx, left, top)
             builtEmPx = emPx; builtLeft = left; builtTop = top; builtTimeMs = t
-            builds++
         }
         return path
     }
