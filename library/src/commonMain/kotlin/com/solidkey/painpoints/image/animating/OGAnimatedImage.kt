@@ -65,20 +65,20 @@ fun OGAnimatedContainer(
     val transition = rememberInfiniteTransition(label = "og-animated")
     val amp = intensity.coerceAtLeast(0f)
 
-    // One channel per SELECTED primitive; an unselected one (or one whose amplitude is 0) runs no
-    // animation at all and simply rests. Amplitudes scale by [amp] so the SAME set can read as
-    // gentle or violent.
-    val scale = if (OGAnimationType.SCALE in animations && amp > 0f) {
+    // One channel per RUNNING primitive ([ogRunningAnimations]); any other runs no animation at all and
+    // simply rests. Amplitudes scale by [amp] so the SAME set can read as gentle or violent.
+    val running = ogRunningAnimations(animations, intensity)
+    val scale = if (OGAnimationType.SCALE in running) {
         transition.channel(1f, 1f + 0.4f * amp, durationMillis, FastOutSlowInEasing, RepeatMode.Reverse, "scale")
     } else null
-    val rotation = if (OGAnimationType.ROTATE in animations) {
+    val rotation = if (OGAnimationType.ROTATE in running) {
         transition.channel(0f, 360f, durationMillis, LinearEasing, RepeatMode.Restart, "rotation")
     } else null
-    val fade = if (OGAnimationType.FADE in animations && amp > 0f) {
+    val fade = if (OGAnimationType.FADE in running) {
         transition.channel(1f, (1f - 0.75f * amp).coerceAtLeast(0f), durationMillis, FastOutSlowInEasing, RepeatMode.Reverse, "fade")
     } else null
     // 0f..1f factor mapped to -slide..+slide so the slide is centred on the origin.
-    val slide = if (OGAnimationType.TRANSLATE in animations && amp > 0f) {
+    val slide = if (OGAnimationType.TRANSLATE in running) {
         transition.channel(0f, 1f, durationMillis, FastOutSlowInEasing, RepeatMode.Reverse, "slide")
     } else null
 
@@ -116,6 +116,14 @@ fun OGAnimatedContainer(
         content()
     }
 }
+
+/**
+ * The primitives of [animations] that actually run at [intensity]. Intensity scales SCALE / FADE /
+ * TRANSLATE and gates ROTATE on/off, so at `0` (or below) nothing moves and none of them runs a
+ * frame; above `0` every selected primitive runs.
+ */
+internal fun ogRunningAnimations(animations: Set<OGAnimationType>, intensity: Float): Set<OGAnimationType> =
+    if (intensity > 0f) animations else emptySet()
 
 /** One repeating channel of [OGAnimatedContainer], [from] to [to] and back (or round again). */
 @Composable
