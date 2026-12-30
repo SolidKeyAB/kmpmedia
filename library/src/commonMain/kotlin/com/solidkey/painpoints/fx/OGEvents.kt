@@ -1046,6 +1046,10 @@ object OGEvents {
      * - Physical swallow flow: tile shudders, tilts, plunges down with gravity acceleration, shrinks in perspective,
      *   darkens into pure black as subterranean shadow engulfs it, and slips behind the front rock lip into the dark abyss.
      * - Rising dust plumes, tumbling rock debris, and dual-phase seismic camera trauma.
+     *
+     * @param cameraShake jolt the whole view with the seismic tremor (a small shake that builds as the
+     *   fault cracks and dies down after the rupture). Off by default so the board stays put; the shake is
+     *   applied in the draw phase, so it costs no recomposition or layout pass.
      */
     @Composable
     fun Earthquake(
@@ -1219,8 +1223,20 @@ object OGEvents {
         }
 
         // Progress is read only in draw / layer lambdas below, so the event never recomposes per frame.
-        // The static layer keeps that per-frame redraw inside this event (not the host's layer).
-        Box(modifier.fillMaxSize().graphicsLayer()) {
+        Box(
+            modifier.fillMaxSize().ogDrawPhaseTransform {
+                if (!cameraShake) return@ogDrawPhaseTransform
+                // Camera tremor (only if requested)
+                val p = progress.value
+                val seismicTrauma = nfSmooth(0.08f, 0.28f, p) * (1f - nfSmooth(0.70f, 0.92f, p))
+                if (seismicTrauma >= 0.01f) {
+                    translate(
+                        sin(p * 70f * PI.toFloat()) * 4.5f * seismicTrauma,
+                        cos(p * 55f * PI.toFloat()) * 3.5f * seismicTrauma,
+                    )
+                }
+            },
+        ) {
             val originX = cx
             val originY = cy
 
@@ -2197,10 +2213,18 @@ private fun floodWashFade(p: Float, pHit: Float): Float {
  * positional. The outer static layer keeps this event's per-frame redraw from re-recording the host's layer.
  */
 private fun Modifier.ogEventRoot(alpha: () -> Float, transform: DrawTransform.() -> Unit): Modifier = this
-    .graphicsLayer()
-    .drawWithContent { withTransform(transform) { this@drawWithContent.drawContent() } }
+    .ogDrawPhaseTransform(transform)
     .graphicsLayer { this.alpha = alpha() }
     .clipToBounds()
+
+/**
+ * Apply [transform] (a camera shake, heave, jolt) to everything this node draws, in the draw phase:
+ * per-frame values never touch a layer's positional properties, so they cause no recomposition or
+ * layout-change pass. The outer static layer keeps the per-frame redraw from re-recording the host's layer.
+ */
+private fun Modifier.ogDrawPhaseTransform(transform: DrawTransform.() -> Unit): Modifier = this
+    .graphicsLayer()
+    .drawWithContent { withTransform(transform) { this@drawWithContent.drawContent() } }
 
 /**
  * Draw this node's content through [layer], with its transform / alpha [props] set in the draw phase.
