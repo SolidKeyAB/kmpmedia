@@ -14,9 +14,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.fx.OGFxScratch
 import kotlinx.serialization.Serializable
 import kotlin.math.cos
 import kotlin.math.sin
@@ -241,8 +241,69 @@ fun OGInfinitePathView(
         }
     }
 
+    val scratch = remember { OGInfinitePathScratch() }
     Canvas(modifier.clipToBounds()) {
-        drawOGInfinitePathFrame(spec, colors, scroll)
+        drawInfinitePathFrame(spec, colors, scroll, scratch)
+    }
+}
+
+private const val PATH_STEPS = 70
+
+/**
+ * Working memory for [drawInfinitePathFrame]: the scanline buffers, reused paths, and the sky /
+ * ground / haze gradients and lane-divider offsets, which depend only on the spec, colours and size
+ * and are rebuilt only when one of those changes.
+ */
+internal class OGInfinitePathScratch {
+    val fx = OGFxScratch()
+    val screenYs = FloatArray(PATH_STEPS)
+    val leftEdges = FloatArray(PATH_STEPS)
+    val rightEdges = FloatArray(PATH_STEPS)
+    val leftShoulders = FloatArray(PATH_STEPS)
+    val rightShoulders = FloatArray(PATH_STEPS)
+    private var keySpec: OGInfinitePathSpec? = null
+    private var keyColors: OGInfinitePathColors? = null
+    private var keyW = Float.NaN
+    private var keyH = Float.NaN
+    lateinit var sky: Brush
+        private set
+    lateinit var ground: Brush
+        private set
+    lateinit var haze: Brush
+        private set
+    var dividerXs = FloatArray(0)
+        private set
+
+    fun prepare(spec: OGInfinitePathSpec, colors: OGInfinitePathColors, w: Float, h: Float) {
+        if (spec == keySpec && colors === keyColors && w == keyW && h == keyH) return
+        val horizonY = h * spec.camera.horizonFraction
+        sky = Brush.verticalGradient(
+            colors = listOf(colors.skyTop, colors.skyHorizon),
+            startY = 0f, endY = horizonY,
+        )
+        ground = Brush.verticalGradient(
+            colors = listOf(colors.gndHorizon, colors.gndNear),
+            startY = horizonY, endY = h,
+        )
+        val a       = colors.haze.alpha * spec.hazeStrength
+        val hazeTop = horizonY - 2f
+        val hazeBot = horizonY + (h - horizonY) * 0.55f
+        haze = Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to colors.haze.copy(alpha = a * 0.85f),
+                0.4f to colors.haze.copy(alpha = a * 0.4f),
+                1.0f to colors.haze.copy(alpha = 0f),
+            ),
+            startY = hazeTop, endY = hazeBot,
+        )
+        // Dividing-line X offsets in world units (relative to road centre).
+        // laneCount lanes → (laneCount - 1) dividers at ±road intervals.
+        val laneCount = spec.road.laneCount.coerceAtLeast(1)
+        dividerXs = if (laneCount <= 1) FloatArray(0)
+        else FloatArray(laneCount - 1) { k ->
+            -spec.roadHalfWidth + spec.roadHalfWidth * 2f * (k + 1).toFloat() / laneCount
+        }
+        keySpec = spec; keyColors = colors; keyW = w; keyH = h
     }
 }
 
@@ -256,11 +317,20 @@ fun DrawScope.drawOGInfinitePathFrame(
     spec: OGInfinitePathSpec,
     colors: OGInfinitePathColors,
     scroll: Float,
+) = drawInfinitePathFrame(spec, colors, scroll, OGInfinitePathScratch())
+
+/** [drawOGInfinitePathFrame], building into [scratch]. */
+internal fun DrawScope.drawInfinitePathFrame(
+    spec: OGInfinitePathSpec,
+    colors: OGInfinitePathColors,
+    scroll: Float,
+    scratch: OGInfinitePathScratch,
 ) {
     val cam = spec.camera
     val w = size.width
     val h = size.height
     val horizonY = h * cam.horizonFraction
+    scratch.prepare(spec, colors, w, h)
 
     // Vanishing point: shifts sideways to follow the road heading (lean-into-curve feel)
     val heading = pathHeadingX(scroll, spec.path)
@@ -269,31 +339,25 @@ fun DrawScope.drawOGInfinitePathFrame(
 
     // ── 1. Sky ───────────────────────────────────────────────────────────────
     drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(colors.skyTop, colors.skyHorizon),
-            startY = 0f, endY = horizonY,
-        ),
+        brush = scratch.sky,
         topLeft = Offset.Zero,
         size = Size(w, horizonY),
     )
 
     // ── 2. Ground ────────────────────────────────────────────────────────────
     drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(colors.gndHorizon, colors.gndNear),
-            startY = horizonY, endY = h,
-        ),
+        brush = scratch.ground,
         topLeft = Offset(0f, horizonY),
         size = Size(w, h - horizonY),
     )
 
     // ── 3. Road + shoulders (scanline-sampled curve polygon) ──────────────────
-    val STEPS = 70
-    val screenYs       = FloatArray(STEPS)
-    val leftEdges      = FloatArray(STEPS)
-    val rightEdges     = FloatArray(STEPS)
-    val leftShoulders  = FloatArray(STEPS)
-    val rightShoulders = FloatArray(STEPS)
+    val STEPS = PATH_STEPS
+    val screenYs       = scratch.screenYs
+    val leftEdges      = scratch.leftEdges
+    val rightEdges     = scratch.rightEdges
+    val leftShoulders  = scratch.leftShoulders
+    val rightShoulders = scratch.rightShoulders
     var rowCount = 0
 
     for (i in 0 until STEPS) {
@@ -317,7 +381,7 @@ fun DrawScope.drawOGInfinitePathFrame(
 
     if (rowCount >= 2) {
         // Left shoulder
-        val lsp = Path()
+        val lsp = scratch.fx.path(0)
         lsp.moveTo(leftShoulders[0], screenYs[0])
         for (k in 0 until rowCount) lsp.lineTo(leftShoulders[k], screenYs[k])
         for (k in rowCount - 1 downTo 0) lsp.lineTo(leftEdges[k], screenYs[k])
@@ -325,7 +389,7 @@ fun DrawScope.drawOGInfinitePathFrame(
         drawPath(lsp, colors.shoulder)
 
         // Right shoulder
-        val rsp = Path()
+        val rsp = scratch.fx.path(1)
         rsp.moveTo(rightEdges[0], screenYs[0])
         for (k in 0 until rowCount) rsp.lineTo(rightEdges[k], screenYs[k])
         for (k in rowCount - 1 downTo 0) rsp.lineTo(rightShoulders[k], screenYs[k])
@@ -333,7 +397,7 @@ fun DrawScope.drawOGInfinitePathFrame(
         drawPath(rsp, colors.shoulder)
 
         // Road fill
-        val rp = Path()
+        val rp = scratch.fx.path(2)
         rp.moveTo(leftEdges[0], screenYs[0])
         for (k in 0 until rowCount) rp.lineTo(leftEdges[k], screenYs[k])
         for (k in rowCount - 1 downTo 0) rp.lineTo(rightEdges[k], screenYs[k])
@@ -343,13 +407,7 @@ fun DrawScope.drawOGInfinitePathFrame(
 
     // ── 4. Lane marks ─────────────────────────────────────────────────────────
     val road        = spec.road
-    val laneCount   = road.laneCount.coerceAtLeast(1)
-    // Dividing-line X offsets in world units (relative to road centre).
-    // laneCount lanes → (laneCount - 1) dividers at ±road intervals.
-    val dividerXs = if (laneCount <= 1) emptyList()
-    else List(laneCount - 1) { k ->
-        -spec.roadHalfWidth + spec.roadHalfWidth * 2f * (k + 1).toFloat() / laneCount
-    }
+    val dividerXs   = scratch.dividerXs
 
     if (road.markStyle != OGLaneMarkStyle.NONE) {
         // SOLID draws at half the interval (overlapping marks → continuous line).
@@ -386,7 +444,8 @@ fun DrawScope.drawOGInfinitePathFrame(
                 val cx   = pathCenterX(localZ + scroll, spec.path)
                 val markW = (1.5f * scale).coerceAtLeast(0.5f)
                 val markH = (step * scale * 1.1f).coerceAtLeast(1f)
-                for (edgeSign in listOf(-1f, 1f)) {
+                for (side in 0..1) {
+                    val edgeSign = if (side == 0) -1f else 1f
                     val sx = vpX + (cx + edgeSign * spec.roadHalfWidth) * scale
                     drawRect(colors.edgeLine, Offset(sx - markW, screenY - markH), Size(markW * 2f, markH * 2f))
                 }
@@ -400,6 +459,7 @@ fun DrawScope.drawOGInfinitePathFrame(
         val ts        = spec.trees
         val firstIdx  = (scroll / ts.spacing).toInt()
         val lastIdx   = ((scroll + spec.farClip) / ts.spacing).toInt() + 1
+        var treePaths = 3 // after the shoulder / road paths
 
         for (i in lastIdx downTo firstIdx) {
             val worldZ = i.toFloat() * ts.spacing
@@ -416,25 +476,18 @@ fun DrawScope.drawOGInfinitePathFrame(
                 (1f - ts.heightVariance * 0.5f + ts.heightVariance * rnd)
 
             if (treeH < 1.5f) continue
-            drawSilhouetteTree(vpX + (cx - ts.sideOffset) * scale, baseY, treeH, colors.tree, colors.treeGlow)
-            drawSilhouetteTree(vpX + (cx + ts.sideOffset) * scale, baseY, treeH, colors.tree, colors.treeGlow)
+            drawSilhouetteTree(scratch.fx, treePaths, vpX + (cx - ts.sideOffset) * scale, baseY, treeH, colors.tree, colors.treeGlow)
+            drawSilhouetteTree(scratch.fx, treePaths + 2, vpX + (cx + ts.sideOffset) * scale, baseY, treeH, colors.tree, colors.treeGlow)
+            treePaths += 4
         }
     }
 
     // ── 6. Atmospheric haze (horizon gradient above the ground zone) ───────────
     if (spec.hazeStrength > 0f) {
-        val a       = colors.haze.alpha * spec.hazeStrength
         val hazeTop = horizonY - 2f
         val hazeBot = horizonY + (h - horizonY) * 0.55f
         drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0.0f to colors.haze.copy(alpha = a * 0.85f),
-                    0.4f to colors.haze.copy(alpha = a * 0.4f),
-                    1.0f to colors.haze.copy(alpha = 0f),
-                ),
-                startY = hazeTop, endY = hazeBot,
-            ),
+            brush = scratch.haze,
             topLeft = Offset(0f, hazeTop),
             size    = Size(w, hazeBot - hazeTop),
         )
@@ -462,7 +515,9 @@ fun DrawScope.drawOGInfinitePathFrame(
 
 // ── Tree silhouette ───────────────────────────────────────────────────────────
 
+/** One tree, built into [scratch] paths [pathIndex] (glow) and `pathIndex + 1` (crown). */
 private fun DrawScope.drawSilhouetteTree(
+    scratch: OGFxScratch, pathIndex: Int,
     screenX: Float, baseY: Float, treeH: Float,
     color: Color, glowColor: Color,
 ) {
@@ -472,7 +527,7 @@ private fun DrawScope.drawSilhouetteTree(
 
     // Soft glow halo around the crown
     if (treeH > 8f && glowColor.alpha > 0.01f) {
-        val glow = Path()
+        val glow = scratch.path(pathIndex)
         glow.moveTo(screenX, baseY - treeH * 1.08f)
         glow.lineTo(screenX - crownW * 0.62f, baseY - trunkH)
         glow.lineTo(screenX + crownW * 0.62f, baseY - trunkH)
@@ -488,7 +543,7 @@ private fun DrawScope.drawSilhouetteTree(
     )
 
     // Crown triangle
-    val crown = Path()
+    val crown = scratch.path(pathIndex + 1)
     crown.moveTo(screenX,              baseY - treeH)
     crown.lineTo(screenX - crownW * 0.5f, baseY - trunkH)
     crown.lineTo(screenX + crownW * 0.5f, baseY - trunkH)

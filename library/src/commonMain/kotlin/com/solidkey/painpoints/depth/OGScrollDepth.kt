@@ -14,10 +14,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.solidkey.painpoints.ai.toSpecColor
 import com.solidkey.painpoints.fx.OGCloudScratch
+import com.solidkey.painpoints.fx.OGFxScratch
 import com.solidkey.painpoints.fx.OGCloudSpec
 import com.solidkey.painpoints.fx.cloudClockSec
 import com.solidkey.painpoints.fx.drawOGCloud
@@ -121,6 +121,19 @@ object OGScrollDepths {
 class OGScrollLayerColors(val primary: Color, val secondary: Color) {
     /** Reused working memory for [OGScrollLayer.cloud], so a frame builds no paths or arrays (only one small `Rect` per cloud). */
     internal val cloudScratch = OGCloudScratch()
+
+    /** Reused paths for the hill / tree silhouettes of this layer. */
+    internal val paths = OGFxScratch()
+
+    private var gradientH = Float.NaN
+    private var gradient: Brush? = null
+
+    /** The vertical [primary] → [secondary] gradient over a [h]-tall area, rebuilt only when [h] changes. */
+    internal fun verticalGradient(h: Float): Brush {
+        val cached = gradient
+        if (cached != null && h == gradientH) return cached
+        return Brush.verticalGradient(listOf(primary, secondary), 0f, h).also { gradient = it; gradientH = h }
+    }
 }
 
 fun OGScrollLayer.resolveColors() = OGScrollLayerColors(
@@ -149,10 +162,15 @@ fun OGScrollDepthView(
             last = now
         }
     }
+    val order = remember(spec) { scrollDepthOrder(spec) }
     Canvas(modifier.clipToBounds()) {
-        drawOGScrollDepthFrame(spec, layerColors, scrollX, timeSec.value)
+        drawScrollDepthFrame(spec, layerColors, order, scrollX, timeSec.value)
     }
 }
+
+/** Layer indices far → near (painter's algorithm): by descending depth, ties in list order. */
+internal fun scrollDepthOrder(spec: OGScrollDepthSpec): IntArray =
+    spec.layers.indices.sortedByDescending { spec.layers[it].depth }.toIntArray()
 
 /**
  * Draw one scroll-depth frame. [timeSec] only animates [OGScrollLayer.cloud] clouds (their churn and
@@ -163,11 +181,19 @@ fun DrawScope.drawOGScrollDepthFrame(
     layerColors: List<OGScrollLayerColors>,
     scrollX: Float,
     timeSec: Float = 0f,
+) = drawScrollDepthFrame(spec, layerColors, scrollDepthOrder(spec), scrollX, timeSec)
+
+/** [drawOGScrollDepthFrame] with a precomputed far → near [order] (see [scrollDepthOrder]). */
+internal fun DrawScope.drawScrollDepthFrame(
+    spec: OGScrollDepthSpec,
+    layerColors: List<OGScrollLayerColors>,
+    order: IntArray,
+    scrollX: Float,
+    timeSec: Float,
 ) {
     val w = size.width
     val h = size.height
     // Draw far layers first (painter's algo)
-    val order = spec.layers.indices.sortedByDescending { spec.layers[it].depth }
     for (idx in order) {
         val layer      = spec.layers[idx]
         val colors     = layerColors[idx]
@@ -190,10 +216,7 @@ private fun DrawScope.drawOGScrollLayer(
         OGScrollLayerStyle.SOLID ->
             drawRect(colors.primary, topLeft = Offset.Zero, size = Size(w, h))
         OGScrollLayerStyle.GRADIENT_VERTICAL ->
-            drawRect(
-                Brush.verticalGradient(listOf(colors.primary, colors.secondary), 0f, h),
-                topLeft = Offset.Zero, size = Size(w, h),
-            )
+            drawRect(colors.verticalGradient(h), topLeft = Offset.Zero, size = Size(w, h))
         OGScrollLayerStyle.STARS  -> drawLayerStars(layer, colors, scrollX, w, h)
         OGScrollLayerStyle.CLOUDS -> drawLayerClouds(layer, colors, scrollX, w, h, timeSec)
         OGScrollLayerStyle.SILHOUETTE_HILLS -> drawLayerHills(layer, colors, scrollX, w, h, bandH, bandTop)
@@ -250,7 +273,7 @@ private fun DrawScope.drawLayerHills(
     val segW = w / n
     val tileW = segW * n
     val offset = scrollX % tileW
-    val path = Path()
+    val path = colors.paths.path(0)
     path.moveTo(-tileW, h)
     for (t in -1..1) {
         for (i in 0 until n + 2) {
@@ -274,6 +297,7 @@ private fun DrawScope.drawLayerTrees(
     val segW = w / n
     val tileW = segW * n
     val offset = scrollX % tileW
+    var drawn = 0
     for (t in -1..1) {
         for (i in 0 until n + 2) {
             val jitter = (scrollLayerRng(i, layer.seed, 4) - 0.5f) * segW * 0.4f
@@ -282,7 +306,7 @@ private fun DrawScope.drawLayerTrees(
             val treeW  = treeH * 0.6f
             val baseY  = bandTop + bandH
             if (cx < -treeW || cx > w + treeW) continue
-            val path = Path()
+            val path = colors.paths.path(drawn++)
             path.moveTo(cx, baseY - treeH)
             path.lineTo(cx - treeW * 0.5f, baseY)
             path.lineTo(cx + treeW * 0.5f, baseY)

@@ -57,10 +57,57 @@ fun OGSlashView(
         while (true) withFrameMillis { elapsed = (it - start).toFloat() }
     }
 
+    val scratch = remember { OGSlashScratch() }
     Canvas(modifier.clipToBounds()) { // keep wide glow + forked branches inside the view's bounds
-        drawOGSlashFrame(spec, elapsed, centerline, head, tail, glowColor)
+        drawOGSlashFrame(spec, elapsed, centerline, head, tail, glowColor, scratch)
     }
 }
+
+/**
+ * Working memory for [drawOGSlashFrame]: reused paths, plus the parts that depend only on the
+ * centreline, size, spec and colours (the pixel centreline, the OKLab gradient stops and the glow
+ * strokes), rebuilt only when one of those changes.
+ */
+internal class OGSlashScratch {
+    val fx = OGFxScratch()
+    private var keyCenterline: List<OGPoint>? = null
+    private var keyW = 0f
+    private var keyH = 0f
+    private var keyWidth = Float.NaN
+    private var keyHead = Color.Unspecified
+    private var keyTail = Color.Unspecified
+    var clPx: List<OGPoint> = emptyList()
+        private set
+    var stops: List<Color> = emptyList()
+        private set
+    /** The 4 additive bloom strokes, outermost first. */
+    var glowStrokes: Array<Stroke> = emptyArray()
+        private set
+
+    fun prepare(spec: OGSlashSpec, centerline: List<OGPoint>, w: Float, h: Float, head: Color, tail: Color) {
+        val short = minOf(w, h)
+        if (centerline !== keyCenterline || w != keyW || h != keyH) {
+            // Centreline in PIXELS so normals (hence thickness) are correct on any aspect ratio.
+            clPx = centerline.map { OGPoint(it.x * w, it.y * h) }
+            keyCenterline = centerline; keyW = w; keyH = h
+            keyWidth = Float.NaN
+        }
+        if (spec.width != keyWidth) {
+            val baseW = spec.width * short
+            glowStrokes = Array(SLASH_GLOW_PASSES) { p ->
+                val t = p / (SLASH_GLOW_PASSES - 1f) // 0 = outermost & faintest, 1 = innermost & brightest
+                Stroke(width = baseW * lerp(2.8f, 0.55f, t), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            }
+            keyWidth = spec.width
+        }
+        if (stops.isEmpty() || head != keyHead || tail != keyTail) {
+            stops = OGFxColor.oklabStops(head, tail)
+            keyHead = head; keyTail = tail
+        }
+    }
+}
+
+private const val SLASH_GLOW_PASSES = 4
 
 /**
  * Draw one frame of a [spec]'s slash ribbon into the current [DrawScope] at [elapsedMs], given its
@@ -76,6 +123,7 @@ internal fun DrawScope.drawOGSlashFrame(
     head: Color,
     tail: Color,
     glowColor: Color,
+    scratch: OGSlashScratch = OGSlashScratch(),
 ) {
     if (centerline.size < 2) return
     val w = size.width
@@ -85,13 +133,13 @@ internal fun DrawScope.drawOGSlashFrame(
     val frame = slashFrameAt(spec, elapsedMs)
     if (frame.reveal <= 0f || frame.alpha <= 0f) return
 
-    // Centreline in PIXELS so normals (hence thickness) are correct on any aspect ratio.
-    val clPx = centerline.map { OGPoint(it.x * w, it.y * h) }
+    scratch.prepare(spec, centerline, w, h, head, tail)
+    val clPx = scratch.clPx
     // Thickness fractions are of the shorter side → widthScale = short.
     val outline = slashRibbonOutline(clPx, spec, frame.reveal, elapsedMs.toLong(), widthScale = short)
     if (outline.size < 3) return
 
-    val ribbon = Path()
+    val ribbon = scratch.fx.path(0)
     ribbon.moveTo(outline[0].x, outline[0].y)
     for (i in 1 until outline.size) ribbon.lineTo(outline[i].x, outline[i].y)
     ribbon.close()
@@ -102,7 +150,7 @@ internal fun DrawScope.drawOGSlashFrame(
     val tipIdx = (frame.reveal * lastIdx).toInt().coerceIn(0, lastIdx)
     val headPx = Offset(clPx[0].x, clPx[0].y)
     val tailPx = Offset(clPx[tipIdx].x, clPx[tipIdx].y)
-    val brush = Brush.linearGradient(OGFxColor.oklabStops(head, tail), start = headPx, end = tailPx)
+    val brush = Brush.linearGradient(scratch.stops, start = headPx, end = tailPx)
 
     // Layered additive bloom: several strokes of the tapered OUTLINE, wide+faint → tight+bright, so
     // the halo hugs the silhouette (tapers with the blade) and sums toward a hot core under Plus
@@ -110,13 +158,11 @@ internal fun DrawScope.drawOGSlashFrame(
     // RenderEffect / platform blur, which is API-floored on Android and not cross-platform-identical).
     val glow = spec.glow.coerceIn(0f, 1f)
     if (glow > 0f) {
-        val baseW = spec.width * short
-        val passes = 4
-        for (p in 0 until passes) {
-            val t = p / (passes - 1f) // 0 = outermost & faintest, 1 = innermost & brightest
+        for (p in 0 until SLASH_GLOW_PASSES) {
+            val t = p / (SLASH_GLOW_PASSES - 1f) // 0 = outermost & faintest, 1 = innermost & brightest
             drawPath(
                 ribbon, glowColor, alpha = lerp(0.05f, 0.20f, t) * glow * frame.alpha,
-                style = Stroke(width = baseW * lerp(2.8f, 0.55f, t), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                style = scratch.glowStrokes[p],
                 blendMode = BlendMode.Plus,
             )
         }
@@ -127,7 +173,7 @@ internal fun DrawScope.drawOGSlashFrame(
 
     // A white-hot core along the drawn-on spine — the "neon" centre, scaled by glow.
     if (glow > 0f) {
-        val core = Path()
+        val core = scratch.fx.path(1)
         core.moveTo(headPx.x, headPx.y)
         for (i in 1..tipIdx) core.lineTo(clPx[i].x, clPx[i].y)
         drawPath(
@@ -140,9 +186,9 @@ internal fun DrawScope.drawOGSlashFrame(
     // Forked lightning branches (bolt edge only): thin glowing sub-channels off the main bolt.
     if (spec.edgeMode == OGSlashEdge.BOLT) {
         val bw = spec.width * short
-        for (br in slashBranches(clPx, spec, frame.reveal, elapsedMs.toLong(), short)) {
+        for ((k, br) in slashBranches(clPx, spec, frame.reveal, elapsedMs.toLong(), short).withIndex()) {
             if (br.size < 2) continue
-            val p = Path()
+            val p = scratch.fx.path(2 + k)
             p.moveTo(br[0].x, br[0].y)
             for (i in 1 until br.size) p.lineTo(br[i].x, br[i].y)
             if (glow > 0f) {

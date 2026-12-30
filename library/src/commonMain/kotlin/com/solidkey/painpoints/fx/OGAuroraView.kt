@@ -14,7 +14,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.solidkey.painpoints.ai.toSpecColor
 import kotlin.math.PI
@@ -52,8 +51,9 @@ fun OGAuroraView(
         while (true) withFrameMillis { elapsed = (it - start).toFloat() }
     }
 
+    val scratch = remember { OGAuroraScratch() }
     Canvas(modifier.clipToBounds()) {
-        drawOGAuroraFrame(s, elapsed / 1000f, bottomC, midC, topC)
+        drawAuroraFrame(s, elapsed / 1000f, bottomC, midC, topC, scratch)
     }
 }
 
@@ -67,35 +67,84 @@ fun DrawScope.drawOGAuroraFrame(
     bottomColor: Color,
     midColor: Color,
     topColor: Color,
+) = drawAuroraFrame(spec.sanitized(), timeSec, bottomColor, midColor, topColor, OGAuroraScratch())
+
+private const val AURORA_SUBDIVS = 28
+
+/**
+ * Working memory for [drawAuroraFrame]: one path and edge buffers reused per column, and the column
+ * gradients, which depend only on the spec, colours and size, so they are rebuilt only when one changes.
+ */
+internal class OGAuroraScratch {
+    val fx = OGFxScratch()
+    private var keySpec: OGAuroraSpec? = null
+    private var keyW = 0f
+    private var keyH = 0f
+    private var keyColors = Triple(Color.Unspecified, Color.Unspecified, Color.Unspecified)
+    private var fills: Array<Brush> = emptyArray()
+
+    /** The per-column curtain gradients for sanitized [s] in a [w] × [h] area. */
+    fun fills(s: OGAuroraSpec, w: Float, h: Float, bottom: Color, mid: Color, top: Color): Array<Brush> {
+        if (s == keySpec && w == keyW && h == keyH &&
+            bottom == keyColors.first && mid == keyColors.second && top == keyColors.third
+        ) return fills
+        val curtainTop = s.curtainY * h
+        val curtainH = s.curtainHeight * h
+        // Vertical gradient: top=topColor (dim) → mid=midColor → bottom=bottomColor (bright)
+        val gradStart = Offset(w * 0.5f, curtainTop)
+        val gradEnd = Offset(w * 0.5f, curtainTop + curtainH)
+        fills = Array(s.columns) { col ->
+            val alphaJitter = 0.55f + 0.45f * OGFxMath.hash01(col * 17 + 3, s.seed + 5)
+            val alpha = s.opacity * alphaJitter
+            Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f   to top.copy(alpha = alpha * 0.38f),
+                    0.30f to mid.copy(alpha = alpha * 0.68f),
+                    1f   to bottom.copy(alpha = alpha),
+                ),
+                start = gradStart,
+                end   = gradEnd,
+            )
+        }
+        keySpec = s; keyW = w; keyH = h; keyColors = Triple(bottom, mid, top)
+        return fills
+    }
+}
+
+/** [drawOGAuroraFrame] for an already-sanitized [s], building into [scratch]. */
+internal fun DrawScope.drawAuroraFrame(
+    s: OGAuroraSpec,
+    timeSec: Float,
+    bottomColor: Color,
+    midColor: Color,
+    topColor: Color,
+    scratch: OGAuroraScratch,
 ) {
     val w = size.width; val h = size.height
     if (w <= 0f || h <= 0f) return
-    val s = spec.sanitized()
 
     val curtainTop = s.curtainY * h
     val curtainH   = s.curtainHeight * h
     val N          = s.columns
     val step       = if (N > 1) w / (N - 1).toFloat() else w
     val halfW      = step * s.columnWidthFactor * 0.5f
-    val subdivs    = 28
+    val subdivs    = AURORA_SUBDIVS
+    val fills      = scratch.fills(s, w, h, bottomColor, midColor, topColor)
 
     val twoPI = 2f * PI.toFloat()
 
+    // Per-harmonic sway amplitude: the same for every column and row, so computed once per frame.
+    val harmAmps = scratch.fx.floats(0, s.harmonics + 1)
+    for (harm in 1..s.harmonics) harmAmps[harm] = s.amplitude * w / harm.toFloat().pow(1.4f)
+
+    val cxs = scratch.fx.floats(1, subdivs + 1)
     for (col in 0 until N) {
         val baseX  = col * step
         val phase0 = col * twoPI / N + OGFxMath.hash01(col, s.seed) * twoPI
-        val alphaJitter = 0.55f + 0.45f * OGFxMath.hash01(col * 17 + 3, s.seed + 5)
-        val alpha  = s.opacity * alphaJitter
 
-        // Build left and right edges of this column strip (subdivided for smooth curvature)
-        val leftX  = FloatArray(subdivs + 1)
-        val leftY  = FloatArray(subdivs + 1)
-        val rightX = FloatArray(subdivs + 1)
-        val rightY = FloatArray(subdivs + 1)
-
+        // Centre line of this column strip (subdivided for smooth curvature); edges are ±halfW.
         for (j in 0..subdivs) {
             val hFrac = j.toFloat() / subdivs                 // 0 = top, 1 = bottom of curtain
-            val y     = curtainTop + hFrac * curtainH
 
             // Curvature grows quadratically toward the bottom (hanging curtain physics)
             val curvature = hFrac * hFrac
@@ -103,10 +152,9 @@ fun DrawScope.drawOGAuroraFrame(
             // Multi-harmonic sway
             var sway = 0f
             for (harm in 1..s.harmonics) {
-                val harmAmp   = s.amplitude * w / harm.toFloat().pow(1.4f)
                 val harmFreq  = s.frequency * harm
                 val harmPhase = phase0 + harm * 0.73f
-                sway += curvature * harmAmp * sin(harmFreq * hFrac * twoPI + harmPhase + s.speed * timeSec)
+                sway += curvature * harmAmps[harm] * sin(harmFreq * hFrac * twoPI + harmPhase + s.speed * timeSec)
             }
 
             // Simplex fBm shear: non-uniform organic bending along the column length
@@ -117,31 +165,19 @@ fun DrawScope.drawOGAuroraFrame(
                 seed = s.seed + col,
             )
 
-            val cx = baseX + sway + shearX
-            leftX[j]  = cx - halfW;  leftY[j]  = y
-            rightX[j] = cx + halfW;  rightY[j] = y
+            cxs[j] = baseX + sway + shearX
         }
 
         // Build closed path: left edge top→bottom, right edge bottom→top
-        val path = Path()
-        path.moveTo(leftX[0], leftY[0])
-        for (j in 1..subdivs) path.lineTo(leftX[j], leftY[j])
-        for (j in subdivs downTo 0) path.lineTo(rightX[j], rightY[j])
+        val path = scratch.fx.path(col)
+        for (j in 0..subdivs) {
+            val y = curtainTop + (j.toFloat() / subdivs) * curtainH
+            if (j == 0) path.moveTo(cxs[j] - halfW, y) else path.lineTo(cxs[j] - halfW, y)
+        }
+        for (j in subdivs downTo 0) path.lineTo(cxs[j] + halfW, curtainTop + (j.toFloat() / subdivs) * curtainH)
         path.close()
 
-        // Vertical gradient: top=topColor (dim) → mid=midColor → bottom=bottomColor (bright)
-        val gradStart = Offset(w * 0.5f, curtainTop)
-        val gradEnd   = Offset(w * 0.5f, curtainTop + curtainH)
-        val fill = Brush.linearGradient(
-            colorStops = arrayOf(
-                0f   to topColor.copy(alpha = alpha * 0.38f),
-                0.30f to midColor.copy(alpha = alpha * 0.68f),
-                1f   to bottomColor.copy(alpha = alpha),
-            ),
-            start = gradStart,
-            end   = gradEnd,
-        )
-        drawPath(path, fill, blendMode = BlendMode.Screen)
+        drawPath(path, fills[col], blendMode = BlendMode.Screen)
     }
 }
 

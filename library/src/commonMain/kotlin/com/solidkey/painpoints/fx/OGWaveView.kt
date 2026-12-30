@@ -14,7 +14,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -48,8 +47,9 @@ fun OGWaveView(
         while (true) withFrameMillis { elapsed = (it - start).toFloat() }
     }
 
+    val scratch = remember { OGFxScratch() }
     Canvas(modifier.clipToBounds()) {
-        drawOGWaveFrame(s, elapsed / 1000f, deep, shallow)
+        drawOGWaveFrame(s, elapsed / 1000f, deep, shallow, scratch)
     }
 }
 
@@ -65,6 +65,7 @@ internal fun DrawScope.drawOGWaveFrame(
     timeSec: Float,
     deepColor: Color,
     shallowColor: Color,
+    scratch: OGFxScratch = OGFxScratch(),
 ) {
     val w = size.width; val h = size.height
     if (w <= 0f || h <= 0f) return
@@ -76,7 +77,7 @@ internal fun DrawScope.drawOGWaveFrame(
         val crests = band.crests
         if (crests.size < 2) continue
 
-        val path = Path().apply {
+        val path = scratch.path(4 * i).apply {
             moveTo(0f, crests[0].y * h)
             for (c in crests) lineTo(c.x * w, c.y * h)
             lineTo(w, h)
@@ -102,7 +103,7 @@ internal fun DrawScope.drawOGWaveFrame(
             val baseW = (spec.amplitude * spec.foamThickness * h).coerceAtLeast(1f)
             
             for (layer in 0..2) {
-                val foamPath = Path()
+                val foamPath = scratch.path(4 * i + 1 + layer)
                 var isDown = false
                 for (j in 0 until crests.size) {
                     val cx = crests[j].x * w
@@ -124,7 +125,7 @@ internal fun DrawScope.drawOGWaveFrame(
                 val fw = if (layer == 0) baseW else baseW * (0.4f + 0.6f * rngF.nextFloat())
                 drawPath(
                     foamPath,
-                    brush = SolidColor(if (layer == 0) foamColor.copy(alpha = foamColor.alpha * 0.6f) else foamColor),
+                    color = if (layer == 0) foamColor.copy(alpha = foamColor.alpha * 0.6f) else foamColor,
                     style = Stroke(width = fw, cap = StrokeCap.Round)
                 )
             }
