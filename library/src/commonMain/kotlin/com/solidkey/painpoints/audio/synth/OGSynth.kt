@@ -147,6 +147,34 @@ class OGSynth(val spec: OGSynthSpec, private val seedSalt: Int = 0) : OGAudioSou
         return written
     }
 
+    /**
+     * Advance the playhead by up to [length] samples exactly as [read] would, without synthesizing
+     * them: for a sound nobody can hear (a muted bus, a faded-out stem). Delay, envelope position,
+     * release and the end of the sound advance exactly, and so does the oscillator phase, so an
+     * unfiltered oscillator resumes sample-identical to never having been skipped. The filter and
+     * noise-smoothing memories are not run; a skipped source only comes back under a fade-in from
+     * silence. Returns how many samples were advanced (`0` once [isDone]), like [read].
+     */
+    internal fun skip(length: Int): Int {
+        var skipped = 0
+        while (skipped < length) {
+            if (delayLeft > 0L) {
+                val d = minOf(delayLeft, (length - skipped).toLong()).toInt()
+                delayLeft -= d; skipped += d; continue
+            }
+            if (samplePos >= totalSamples) break
+            advancePhase(frequencyAt(sweepProgress(samplePos)))
+            samplePos++
+            skipped++
+        }
+        // Leave the filter with the coefficients it would have had at this point.
+        if (filterOn && skipped > 0) {
+            val at = if (filterModulated) samplePos - samplePos % FILTER_UPDATE else 0L
+            updateFilter(at, sweepProgress(at))
+        }
+        return skipped
+    }
+
     // ── DSP ───────────────────────────────────────────────────────────────────
 
     private fun msToSamples(ms: Float): Long = (ms * sampleRate / 1000f).toLong()
@@ -162,14 +190,23 @@ class OGSynth(val spec: OGSynthSpec, private val seedSalt: Int = 0) : OGAudioSou
         else -> from + (to - from) * progress
     }
 
-    private fun oscillator(sample: Long, progress: Double): Double {
-        val freq = sweep(spec.frequency.toDouble(), spec.frequencyEnd.toDouble(), progress)
+    private fun frequencyAt(progress: Double): Double =
+        sweep(spec.frequency.toDouble(), spec.frequencyEnd.toDouble(), progress)
+
+    /** Step the oscillator phase (and the FM modulator's) by one sample at [freq]. */
+    private fun advancePhase(freq: Double) {
         // Phase accumulator (wrapped) — continuous through pitch sweeps, no clicks, no precision drift.
         phase = (phase + TWO_PI * freq / sampleRate) % TWO_PI
+        if (fmOn) modPhase = (modPhase + TWO_PI * freq * spec.fmRatio / sampleRate) % TWO_PI
+    }
+
+    private fun oscillator(sample: Long, progress: Double): Double {
+        val freq = frequencyAt(progress)
+        advancePhase(freq)
         val t = phase / TWO_PI                       // 0..1 position in the cycle
         val dt = (freq / sampleRate).coerceIn(0.0, 0.5)
         return when (spec.waveform) {
-            OGWaveform.SINE   -> if (fmOn) fm(freq, progress) else sin(phase)
+            OGWaveform.SINE   -> if (fmOn) fm(progress) else sin(phase)
             OGWaveform.SQUARE -> (if (t < 0.5) 1.0 else -1.0) + polyBlep(t, dt) - polyBlep((t + 0.5) % 1.0, dt)
             OGWaveform.SAW    -> 2.0 * t - 1.0 - polyBlep(t, dt)
             OGWaveform.NOISE  -> if (filterOn) whiteNoise(sample) * filterNoiseGain else filteredNoise(sample, freq)
@@ -177,8 +214,7 @@ class OGSynth(val spec: OGSynthSpec, private val seedSalt: Int = 0) : OGAudioSou
     }
 
     /** 2-operator phase modulation: a sine modulator at `freq × fmRatio` bends the carrier's phase. */
-    private fun fm(freq: Double, progress: Double): Double {
-        modPhase = (modPhase + TWO_PI * freq * spec.fmRatio / sampleRate) % TWO_PI
+    private fun fm(progress: Double): Double {
         val index = if (spec.fmIndexEnd >= 0f && progress >= 0.0) {
             spec.fmIndex + (spec.fmIndexEnd - spec.fmIndex) * progress
         } else spec.fmIndex.toDouble()

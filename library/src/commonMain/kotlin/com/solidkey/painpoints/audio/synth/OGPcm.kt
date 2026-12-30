@@ -36,18 +36,27 @@ class OGPcmSource(
     /** Stop looping; the current pass plays to its end. */
     override fun noteOff() { looping = false }
 
-    override fun read(out: FloatArray): Int {
+    override fun read(out: FloatArray): Int = play(out, out.size)
+
+    /** Advance by [frames] as [read] would, without interpolating any samples. */
+    internal fun skip(frames: Int): Int = play(null, frames)
+
+    /** Write the next [frames] into [out], or only move the read position when [out] is `null`. */
+    private fun play(out: FloatArray?, frames: Int): Int {
         val n = data.size
         if (n == 0) return 0
         var written = 0
-        while (written < out.size) {
+        while (written < frames) {
             if (pos >= n) {
                 if (!looping) break
                 pos -= n
             }
-            val i = pos.toInt()
-            val t = (pos - i).toFloat()
-            out[written++] = hermite(at(i - 1), at(i), at(i + 1), at(i + 2), t)
+            if (out != null) {
+                val i = pos.toInt()
+                val t = (pos - i).toFloat()
+                out[written] = hermite(at(i - 1), at(i), at(i + 1), at(i + 2), t)
+            }
+            written++
             pos += step
         }
         return written

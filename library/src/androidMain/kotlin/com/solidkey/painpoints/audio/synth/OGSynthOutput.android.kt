@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
+import android.os.Process
 
 /**
  * Streams the engine through a stereo float `AudioTrack` (MODE_STREAM) from a dedicated thread. The blocking
@@ -26,7 +27,6 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
                 if (track.state != AudioTrack.STATE_INITIALIZED) { track.release(); return false }
                 running = true
                 thread = Thread({ loop(track) }, "OGSynthOutput").apply {
-                    priority = Thread.MAX_PRIORITY
                     isDaemon = true
                     start()
                 }
@@ -55,6 +55,10 @@ internal actual class OGSynthOutput actual constructor(private val engine: OGSyn
     }
 
     private fun loop(track: AudioTrack) {
+        // Audio scheduling class for this thread. Android's Process docs say the THREAD_PRIORITY_*
+        // levels go through Process.setThreadPriority on the calling thread, not java.lang.Thread
+        // priorities (which do not map to it).
+        Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
         val block = FloatArray(BLOCK_FRAMES * 2)
         try {
             track.play()

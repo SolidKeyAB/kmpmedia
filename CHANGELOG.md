@@ -6,6 +6,20 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Synth: sounds nobody can hear are no longer synthesized. A voice on a bus whose volume is 0 (and
+  with no reverb send; an SFX bus also only while `ducking` is 0, since it drives the ducker) and a
+  song stem faded fully out are advanced without running their DSP. Notes, envelopes, loops and
+  the end of a one-shot keep exact time, and an unfiltered oscillator comes back sample-identical;
+  filter memory restarts, under the fade-in from silence. Everything audible renders bit-identically.
+- Synth: the shared reverb now rings out until everything left in it is below about -100 dBFS,
+  instead of for a fixed 6 s after the last send. Normal rooms stop sooner (default size: ~3.6 s);
+  very large rooms (`reverbSize` above ~0.8) are no longer cut off at 6 s.
+
+### Fixed
+- Android synth output: the audio thread now asks for `THREAD_PRIORITY_AUDIO` via
+  `Process.setThreadPriority` instead of a Java `Thread.MAX_PRIORITY`, which does not map to it.
+
 ## [1.68.0] — 2026-12-26
 
 > **Clouds and a tornado.** Shaped side-view clouds with a view angle, an opt-in cloud look for the sky

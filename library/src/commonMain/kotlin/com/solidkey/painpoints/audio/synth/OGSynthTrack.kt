@@ -114,20 +114,31 @@ data class OGSynthTrack(
         override fun read(out: FloatArray): Int {
             out.fill(0f)
             if (scratch.size != out.size) scratch = FloatArray(out.size)
-            if (released) return maxOf(engine?.read(out) ?: 0, mixTails(out, 0, out.size))
+            return play(out, out.size)
+        }
+
+        /**
+         * Advance by [frames] exactly as [read] would (note scheduling, loop wrap, ring-out tails),
+         * without synthesizing: see [OGSynth.skip]. Returns what [read] would have returned.
+         */
+        internal fun skip(frames: Int): Int = play(null, frames)
+
+        /** Render the next [frames] into [out], or only advance through them when [out] is `null`. */
+        private fun play(out: FloatArray?, frames: Int): Int {
+            if (released) return maxOf(engine?.let { render(it, out, 0, frames) } ?: 0, mixTails(out, 0, frames))
             var written = 0
             var produced = 0
-            while (written < out.size && pos < periodSamples) {
+            while (written < frames && pos < periodSamples) {
                 val chunk: Int
                 if (pos >= totalSamples) {
                     // Silent padding up to the loop point (a shorter stem in a longer song).
                     handOff()
-                    chunk = minOf((out.size - written).toLong(), periodSamples - pos).toInt()
+                    chunk = minOf((frames - written).toLong(), periodSamples - pos).toInt()
                 } else {
                     while (pos >= ends[index]) advance()
-                    chunk = minOf((out.size - written).toLong(), ends[index] - pos).toInt()
+                    chunk = minOf((frames - written).toLong(), ends[index] - pos).toInt()
                     val voice = engine ?: synths[index]?.also { it.reset(); engine = it }
-                    voice?.read(out, written, chunk)
+                    voice?.let { render(it, out, written, chunk) }
                 }
                 // Tails ring under exactly this span, so one handed over mid-buffer starts here.
                 produced = maxOf(produced, mixTails(out, written, chunk))
@@ -137,9 +148,12 @@ data class OGSynthTrack(
             }
             // Past the end: the last note joins the tails, which keep ringing to the end of the buffer.
             if (pos >= totalSamples) handOff()
-            if (written < out.size) produced = maxOf(produced, mixTails(out, written, out.size - written))
+            if (written < frames) produced = maxOf(produced, mixTails(out, written, frames - written))
             return maxOf(written, produced)
         }
+
+        private fun render(s: OGSynth, out: FloatArray?, offset: Int, length: Int): Int =
+            if (out != null) s.read(out, offset, length) else s.skip(length)
 
         /** The current note has reached its boundary: a ring-out note moves to the tail pool. */
         private fun handOff() {
@@ -157,14 +171,17 @@ data class OGSynthTrack(
             ringing[MAX_TAILS - 1] = s
         }
 
-        /** Add every ringing tail into `out[offset until offset + length]`; returns the end index reached. */
-        private fun mixTails(out: FloatArray, offset: Int, length: Int): Int {
+        /**
+         * Add every ringing tail into `out[offset until offset + length]` (or only advance them when
+         * [out] is `null`); returns the end index reached.
+         */
+        private fun mixTails(out: FloatArray?, offset: Int, length: Int): Int {
             var end = 0
             for (k in ringing.indices) {
                 val t = ringing[k] ?: continue
                 if (t.isDone) { ringing[k] = null; continue }
-                val n = t.read(scratch, 0, length)
-                for (i in 0 until n) out[offset + i] += scratch[i]
+                val n = if (out == null) t.skip(length) else t.read(scratch, 0, length)
+                if (out != null) for (i in 0 until n) out[offset + i] += scratch[i]
                 if (n > 0) end = maxOf(end, offset + n)
             }
             return end
