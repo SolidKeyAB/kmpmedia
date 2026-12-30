@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.BlendMode
@@ -18,6 +17,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.motion.runTimeline
 import com.solidkey.painpoints.shape.OGPoint
 
 /**
@@ -43,8 +43,7 @@ fun OGLightningView(
     var elapsed by remember(spec) { mutableStateOf(0f) }
     LaunchedEffect(spec, playing) {
         if (!playing) return@LaunchedEffect
-        val start = withFrameMillis { it }
-        while (true) withFrameMillis { elapsed = (it - start).toFloat() }
+        runTimeline(idleMsAt = { lightningIdleMsAt(spec, it) }) { elapsed = it } // sleeps through the dark gap
     }
 
     Canvas(modifier.clipToBounds()) {

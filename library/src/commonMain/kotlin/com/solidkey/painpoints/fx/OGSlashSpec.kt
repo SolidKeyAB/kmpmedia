@@ -132,6 +132,17 @@ fun slashFrameAt(spec: OGSlashSpec, elapsedMs: Float): OGSlashFrame {
 }
 
 /**
+ * How long (ms) a running [spec]'s output stays unchanged from [elapsedMs], for the view's frame loop:
+ * [Float.POSITIVE_INFINITY] once a non-looping slash has faded out for good, otherwise `0` (a visible
+ * ribbon keeps flowing and breathing every frame).
+ */
+internal fun slashIdleMsAt(spec: OGSlashSpec, elapsedMs: Float): Float {
+    if (spec.loop || spec.cycleMs <= 0f || elapsedMs < spec.cycleMs) return 0f
+    val f = slashFrameAt(spec, elapsedMs) // constant from here on
+    return if (f.reveal <= 0f || f.alpha <= 0f) Float.POSITIVE_INFINITY else 0f
+}
+
+/**
  * Sample the smooth **centreline** through [spec]'s path — an open, interpolating **centripetal
  * Catmull-Rom** curve (the open sibling of [com.solidkey.painpoints.shape.catmullRomClosedCubics])
  * that passes through every path vertex. Returns `spec.samples` points in normalized `0..1`. This is

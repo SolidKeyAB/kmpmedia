@@ -9,12 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import com.solidkey.painpoints.motion.runFramesUntilSettled
 import com.solidkey.painpoints.shape.OGParametric
-import kotlinx.coroutines.flow.first
 
 /**
  * Draw and run a [spec]'s particle system, filling this composable's bounds. The simulation advances
@@ -58,19 +56,19 @@ fun OGParticleView(
     var tick by remember(system) { mutableStateOf(0L) }
     LaunchedEffect(system, playing, emitter) {
         if (!playing) return@LaunchedEffect
-        while (true) {
-            val seen = emitter?.bursts ?: 0
-            var last = withFrameNanos { it }
-            while (!system.isSettled) {
-                withFrameNanos { now ->
-                    val dtMs = (now - last) / 1_000_000f
-                    last = now
-                    system.update(dtMs.coerceIn(0f, 64f)) // clamp stalls so a dropped frame can't teleport everything
-                    tick = now
-                }
+        var last = -1L // each run's first frame only sets the dt baseline
+        // Settled: parks until the next burst (forever when there is no emitter).
+        runFramesUntilSettled(
+            wakeCount = { emitter?.bursts ?: 0 },
+            isSettled = { system.isSettled },
+            onRunStart = { last = -1L },
+        ) { now ->
+            if (last >= 0L) {
+                val dtMs = (now - last) / 1_000_000f
+                system.update(dtMs.coerceIn(0f, 64f)) // clamp stalls so a dropped frame can't teleport everything
+                tick = now
             }
-            // Settled: park until the next burst (forever when there is no emitter).
-            snapshotFlow { emitter?.bursts ?: 0 }.first { it != seen }
+            last = now
         }
     }
 

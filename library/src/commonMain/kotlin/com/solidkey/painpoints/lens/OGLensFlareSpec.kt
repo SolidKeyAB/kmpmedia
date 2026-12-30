@@ -34,6 +34,9 @@ data class OGLensFlareSpec(
     /** Pulsation speed in cycles per second. Clamped `0.1..5`. */
     val pulseSpeed: Float = 2.0f,
 ) {
+    /** `true` when the output changes over time (visible and it twinkles); a static one needs no frame clock. */
+    val isAnimated: Boolean get() = opacity > 0f && pulse > 0f
+
     fun sanitized(): OGLensFlareSpec = copy(
         opacity = opacity.coerceIn(0f, 1f),
         centerX = centerX.coerceIn(0f, 1f),

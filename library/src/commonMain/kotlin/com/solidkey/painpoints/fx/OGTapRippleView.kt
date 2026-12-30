@@ -3,9 +3,10 @@ package com.solidkey.painpoints.fx
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -18,22 +19,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.motion.runFramesUntilSettled
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.pow
 
 /**
  * Holds the active [OGTapRippleEvent]s for an [OGTapRippleView] or [Modifier.ogTapRipple].
- * Spawn new taps with [spawn]; the view culls expired events automatically each frame.
+ * Spawn new taps with [spawn]; the view culls expired events automatically each frame, and its frame
+ * loop stops once the last one has faded (a spawn wakes it again).
  */
 class OGTapRippleState {
     private val _events = mutableListOf<OGTapRippleEvent>()
     internal val events: List<OGTapRippleEvent> get() = _events
 
+    /** Bumped on every [spawn]: the snapshot signal that wakes a settled view's frame loop. */
+    internal var spawns by mutableIntStateOf(0)
+        private set
+
     /** Record a tap at normalised position ([cx], [cy]), [nowMs] from [withFrameMillis]. */
     fun spawn(cx: Float, cy: Float, nowMs: Long) {
         _events += OGTapRippleEvent(cx = cx.coerceIn(0f, 1f), cy = cy.coerceIn(0f, 1f), startMs = nowMs)
         if (_events.size > 32) _events.removeAt(0)
+        spawns++
     }
 
     internal fun cull(nowMs: Long, spec: OGTapRippleSpec) {
@@ -79,24 +87,30 @@ fun OGTapRippleView(
     val ringColor = remember(s) { s.color.toSpecColor()    ?: Color.White }
     val dotColor  = remember(s) { s.dotColor.toSpecColor() ?: Color.White }
 
-    var nowMs by remember { mutableStateOf(0L) }
-    var tick  by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(s, playing) {
-        if (!playing) return@LaunchedEffect
-        while (true) {
-            withFrameMillis { t ->
-                nowMs = t
-                state.cull(t, s)
-                tick++
-            }
-        }
-    }
+    val nowMs = tapRippleClock(state, s, playing)
 
     Canvas(modifier.clipToBounds()) {
-        @Suppress("UNUSED_EXPRESSION") tick
-        drawOGTapRippleFrame(s, state, nowMs, ringColor, dotColor)
+        drawOGTapRippleFrame(s, state, nowMs.value, ringColor, dotColor)
     }
+}
+
+/**
+ * The frame time (ms) [state]'s ripples are drawn at, advanced only while taps are alive: once the last
+ * one is culled the loop parks until the next [OGTapRippleState.spawn], so an idle view or modifier
+ * costs nothing per frame. Read the returned state in the draw phase only.
+ */
+@Composable
+private fun tapRippleClock(state: OGTapRippleState, s: OGTapRippleSpec, playing: Boolean): State<Long> {
+    val nowMs = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(state, s, playing) {
+        if (!playing) return@LaunchedEffect
+        runFramesUntilSettled(wakeCount = { state.spawns }, isSettled = { state.events.isEmpty() }) { nanos ->
+            val t = nanos / 1_000_000 // the same clock as withFrameMillis
+            nowMs.longValue = t
+            state.cull(t, s)
+        }
+    }
+    return nowMs
 }
 
 /**
@@ -110,32 +124,32 @@ fun OGTapRippleView(
  *     …
  * )
  * ```
+ * The host is redrawn only while ripples are alive; with no taps in flight the modifier does no
+ * per-frame work.
  */
 fun Modifier.ogTapRipple(
     state: OGTapRippleState,
     spec: OGTapRippleSpec,
+): Modifier = ogTapRipple(state, spec, playing = true)
+
+/**
+ * [ogTapRipple] with a [playing] switch: `false` freezes the ripples in flight (no frame loop at all),
+ * like `OGTapRippleView(playing = false)`.
+ */
+fun Modifier.ogTapRipple(
+    state: OGTapRippleState,
+    spec: OGTapRippleSpec,
+    playing: Boolean,
 ): Modifier = composed {
     val s         = remember(spec) { spec.sanitized() }
     val ringColor = remember(s) { s.color.toSpecColor()    ?: Color.White }
     val dotColor  = remember(s) { s.dotColor.toSpecColor() ?: Color.White }
 
-    var nowMs by remember { mutableStateOf(0L) }
-    var tick  by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(s) {
-        while (true) {
-            withFrameMillis { t ->
-                nowMs = t
-                state.cull(t, s)
-                tick++
-            }
-        }
-    }
+    val nowMs = tapRippleClock(state, s, playing)
 
     drawWithContent {
-        @Suppress("UNUSED_EXPRESSION") tick
         drawContent()
-        drawOGTapRippleFrame(s, state, nowMs, ringColor, dotColor)
+        drawOGTapRippleFrame(s, state, nowMs.value, ringColor, dotColor)
     }
 }
 

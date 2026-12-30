@@ -1,18 +1,16 @@
 package com.solidkey.painpoints.control
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.CornerRadius
@@ -245,39 +243,60 @@ fun ogControlPressEffect(name: String, depth: Dp = 4.dp): OGPressEffect = when (
     else -> OGPressEffect.Scale()
 }
 
-/** The live seasonal garnish — green goo / snow / … oozing off one edge, drawn from [ogGarnishRing]. */
+/** The live seasonal garnish — green goo / snow / … oozing off one edge, drawn from [ogGarnishRing].
+ *  The frame clock runs only for a garnish that moves ([OGGarnishSpec.isAnimated]); the un-waved ring,
+ *  colours and the shine streak are cached per size, and the per-frame paths are reused. */
 @Composable
 private fun OGControlGarnish(spec: OGGarnishSpec, seed: Int) {
-    var timeMs by remember { mutableStateOf(0L) }
+    val timeMs = remember { mutableLongStateOf(0L) }
     LaunchedEffect(spec, seed) {
+        if (!spec.isAnimated) return@LaunchedEffect
         val start = withFrameMillis { it }
-        while (true) withFrameMillis { timeMs = it - start }
+        while (true) withFrameMillis { timeMs.longValue = it - start }
     }
     val body = remember(spec.color) { spec.color.toSpecColor() ?: Color.Transparent }
     val deep = remember(spec.deepColor) { spec.deepColor?.toSpecColor() }
     val shine = remember(spec.shineColor) { spec.shineColor?.toSpecColor() }
-    Canvas(Modifier.fillMaxSize()) {
-        val ring = ogGarnishRing(spec, size.width, size.height, seed, timeMs)
-        if (ring.size < 3) return@Canvas
-        drawPath(ring.toClosedPath(), body)
-        if (deep != null && ring.size > 3) {
-            // The drippy inner edge = everything after the two straight-edge corners.
-            val rim = Path()
-            for (i in 2 until ring.size) {
-                val p = ring[i]
-                if (i == 2) rim.moveTo(p.x, p.y) else rim.lineTo(p.x, p.y)
+    val bodyPath = remember { Path() }
+    val rimPath = remember { Path() }
+    Spacer(
+        Modifier.fillMaxSize().drawWithCache {
+            val base = garnishBaseRing(spec, size.width, size.height, seed)
+            val rimStroke = Stroke(width = size.height * 0.05f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val streak = shine?.let {
+                val yy = if (spec.isBottom()) size.height * 0.94f else size.height * 0.06f
+                Path().apply {
+                    moveTo(size.width * 0.1f, yy)
+                    lineTo(size.width * 0.4f, yy)
+                }
             }
-            drawPath(rim, deep, style = Stroke(width = size.height * 0.05f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-        if (shine != null) {
-            val yy = if (spec.isBottom()) size.height * 0.94f else size.height * 0.06f
-            val streak = Path().apply {
-                moveTo(size.width * 0.1f, yy)
-                lineTo(size.width * 0.4f, yy)
+            val streakStroke = Stroke(width = size.height * 0.05f, cap = StrokeCap.Round)
+            onDrawBehind {
+                val ring = garnishWave(spec, base, size.height, timeMs.longValue) // the only per-frame state read
+                if (ring.size < 3) return@onDrawBehind
+                bodyPath.setClosedPolygon(ring)
+                drawPath(bodyPath, body)
+                if (deep != null && ring.size > 3) {
+                    // The drippy inner edge = everything after the two straight-edge corners.
+                    rimPath.reset()
+                    for (i in 2 until ring.size) {
+                        val p = ring[i]
+                        if (i == 2) rimPath.moveTo(p.x, p.y) else rimPath.lineTo(p.x, p.y)
+                    }
+                    drawPath(rimPath, deep, style = rimStroke)
+                }
+                if (shine != null && streak != null) drawPath(streak, shine.copy(alpha = 0.7f), style = streakStroke)
             }
-            drawPath(streak, shine.copy(alpha = 0.7f), style = Stroke(width = size.height * 0.05f, cap = StrokeCap.Round))
-        }
-    }
+        },
+    )
+}
+
+/** Reset this path to the closed polygon through [pts] (reused per frame instead of a new [Path]). */
+private fun Path.setClosedPolygon(pts: List<OGPoint>) {
+    reset()
+    moveTo(pts[0].x, pts[0].y)
+    for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
+    close()
 }
 
 private fun List<OGPoint>.toClosedPath(): Path = Path().apply {

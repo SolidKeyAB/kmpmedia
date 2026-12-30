@@ -83,6 +83,21 @@ fun lightningStrikeAt(spec: OGLightningSpec, elapsedMs: Float): OGStrike {
     return OGStrike(alpha.coerceIn(0f, 1f), idx)
 }
 
+/**
+ * How long (ms) a running [spec]'s output stays unchanged from [elapsedMs], for the view's frame loop:
+ * through a looping bolt's dark gap it is the time left until the next strike; once a non-looping bolt
+ * is over (or it is a constant bolt) it is [Float.POSITIVE_INFINITY]; otherwise `0` (animating).
+ */
+internal fun lightningIdleMsAt(spec: OGLightningSpec, elapsedMs: Float): Float {
+    val cycle = spec.cycleMs
+    if (cycle <= 0f) return Float.POSITIVE_INFINITY
+    // Past this point in a cycle the alpha is 0 (see lightningStrikeAt).
+    val visibleEnd = maxOf(spec.strikeMs, spec.strikeMs + spec.decayMs)
+    if (!spec.loop) return if (elapsedMs > visibleEnd || elapsedMs >= cycle) Float.POSITIVE_INFINITY else 0f
+    val t = elapsedMs - (elapsedMs / cycle).toInt() * cycle
+    return if (t > visibleEnd) cycle - t else 0f
+}
+
 /** One frame of a running bolt: its [alpha] and the [index] of the current strike (for reseeding). */
 data class OGStrike(val alpha: Float, val index: Int)
 

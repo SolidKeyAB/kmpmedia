@@ -2499,6 +2499,7 @@ public final class com/solidkey/painpoints/control/OGGarnishSpec {
 	public final fun getSpread ()F
 	public final fun getWaves ()I
 	public fun hashCode ()I
+	public final fun isAnimated ()Z
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -4882,6 +4883,7 @@ public final class com/solidkey/painpoints/fx/OGTapRippleViewKt {
 	public static final fun OGTapRippleView (Lcom/solidkey/painpoints/fx/OGTapRippleState;Lcom/solidkey/painpoints/fx/OGTapRippleSpec;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
 	public static final fun drawOGTapRippleFrame-VT9Kpxs (Landroidx/compose/ui/graphics/drawscope/DrawScope;Lcom/solidkey/painpoints/fx/OGTapRippleSpec;Lcom/solidkey/painpoints/fx/OGTapRippleState;JJJ)V
 	public static final fun ogTapRipple (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/fx/OGTapRippleState;Lcom/solidkey/painpoints/fx/OGTapRippleSpec;)Landroidx/compose/ui/Modifier;
+	public static final fun ogTapRipple (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/fx/OGTapRippleState;Lcom/solidkey/painpoints/fx/OGTapRippleSpec;Z)Landroidx/compose/ui/Modifier;
 	public static final fun rememberOGTapRippleState (Landroidx/compose/runtime/Composer;I)Lcom/solidkey/painpoints/fx/OGTapRippleState;
 }
 
@@ -6986,6 +6988,7 @@ public final class com/solidkey/painpoints/lens/OGAnamorphicSpec {
 	public final fun getSpread ()F
 	public final fun getWidth ()F
 	public fun hashCode ()I
+	public final fun isAnimated ()Z
 	public final fun sanitized ()Lcom/solidkey/painpoints/lens/OGAnamorphicSpec;
 	public fun toString ()Ljava/lang/String;
 }
@@ -7117,6 +7120,7 @@ public final class com/solidkey/painpoints/lens/OGLensFlareSpec {
 	public final fun getStreakLength ()F
 	public final fun getTint ()Ljava/lang/String;
 	public fun hashCode ()I
+	public final fun isAnimated ()Z
 	public final fun sanitized ()Lcom/solidkey/painpoints/lens/OGLensFlareSpec;
 	public fun toString ()Ljava/lang/String;
 }
@@ -7178,6 +7182,7 @@ public final class com/solidkey/painpoints/lens/OGLightLeakSpec {
 	public final fun getPulseSpeed ()F
 	public final fun getSpread ()F
 	public fun hashCode ()I
+	public final fun isAnimated ()Z
 	public final fun sanitized ()Lcom/solidkey/painpoints/lens/OGLightLeakSpec;
 	public fun toString ()Ljava/lang/String;
 }
@@ -7290,7 +7295,9 @@ public final class com/solidkey/painpoints/light/OGLightKt {
 	public static final fun ogShadow (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/light/OGShadowSpec;Landroidx/compose/ui/graphics/Shape;)Landroidx/compose/ui/Modifier;
 	public static synthetic fun ogShadow$default (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/light/OGShadowSpec;Landroidx/compose/ui/graphics/Shape;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 	public static final fun ogSheen (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/light/OGSheenSpec;Landroidx/compose/ui/graphics/Shape;)Landroidx/compose/ui/Modifier;
+	public static final fun ogSheen (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/light/OGSheenSpec;Landroidx/compose/ui/graphics/Shape;Z)Landroidx/compose/ui/Modifier;
 	public static synthetic fun ogSheen$default (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/light/OGSheenSpec;Landroidx/compose/ui/graphics/Shape;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun ogSheen$default (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/light/OGSheenSpec;Landroidx/compose/ui/graphics/Shape;ZILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 	public static final fun ogSpot (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/light/OGSpotSpec;)Landroidx/compose/ui/Modifier;
 }
 
@@ -8573,6 +8580,7 @@ public final class com/solidkey/painpoints/noir/OGSpotlightSpec {
 	public final fun getSwingAmp ()F
 	public final fun getSwingSpeed ()F
 	public fun hashCode ()I
+	public final fun isAnimated ()Z
 	public final fun sanitized ()Lcom/solidkey/painpoints/noir/OGSpotlightSpec;
 	public fun toString ()Ljava/lang/String;
 }

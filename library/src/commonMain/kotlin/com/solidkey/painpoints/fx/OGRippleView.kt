@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.motion.runFramesUntilSettled
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -29,17 +30,23 @@ import kotlin.math.sin
 
 /**
  * Holds the list of active [OGRippleEvent]s for an [OGRippleView].
- * Spawn new impacts with [spawn]; the view culls expired rings automatically each frame.
+ * Spawn new impacts with [spawn]; the view culls expired rings automatically each frame, and its frame
+ * loop stops once the last ring has died out (a spawn wakes it again).
  */
 class OGRippleState {
     private val _events = mutableListOf<OGRippleEvent>()
     internal val events: List<OGRippleEvent> get() = _events
+
+    /** Bumped on every [spawn]: the snapshot signal that wakes a settled view's frame loop. */
+    internal var spawns by mutableIntStateOf(0)
+        private set
 
     /** Spawn a new raindrop impact at normalised position ([cx], [cy]). */
     fun spawn(cx: Float, cy: Float, nowMs: Long) {
         _events += OGRippleEvent(cx = cx.coerceIn(0f, 1f), cy = cy.coerceIn(0f, 1f), startMs = nowMs)
         // Keep at most 32 active impacts (oldest culled on overflow)
         if (_events.size > 32) _events.removeAt(0)
+        spawns++
     }
 
     internal fun cull(nowMs: Long, spec: OGRippleSpec) {
@@ -70,7 +77,8 @@ fun OGRippleView(
  * to wire tap-to-spawn; or call [OGRippleState.spawn] manually (e.g. for a rain simulation that
  * spawns at random positions).
  *
- * The view drives its own animation loop — set [playing] to `false` to freeze.
+ * The view drives its own animation loop while impacts are alive (idle, it does no per-frame work) —
+ * set [playing] to `false` to freeze.
  */
 @Composable
 fun OGRippleView(
@@ -83,22 +91,19 @@ fun OGRippleView(
     val ringColor  = remember(s) { s.color.toSpecColor()      ?: Color(0xFF4FC3F7) }
     val crestColor = remember(s) { s.crestColor.toSpecColor() ?: Color.White }
 
-    var nowMs by remember { mutableStateOf(0L) }
-    var tick  by remember { mutableIntStateOf(0) }
+    // Advanced only while rings are alive; parks after the last one dies until the next spawn.
+    var nowMs by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(s, playing) {
+    LaunchedEffect(state, s, playing) {
         if (!playing) return@LaunchedEffect
-        while (true) {
-            withFrameMillis { t ->
-                nowMs = t
-                state.cull(t, s)
-                tick++
-            }
+        runFramesUntilSettled(wakeCount = { state.spawns }, isSettled = { state.events.isEmpty() }) { nanos ->
+            val t = nanos / 1_000_000 // the same clock as withFrameMillis
+            nowMs = t
+            state.cull(t, s)
         }
     }
 
     Canvas(modifier.clipToBounds()) {
-        @Suppress("UNUSED_EXPRESSION") tick
         drawOGRippleFrame(s, state, nowMs, ringColor, crestColor)
     }
 }
