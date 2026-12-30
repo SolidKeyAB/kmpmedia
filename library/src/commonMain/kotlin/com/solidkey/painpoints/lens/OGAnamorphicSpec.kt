@@ -26,6 +26,9 @@ data class OGAnamorphicSpec(
     /** Pulsation speed in cycles per second. Clamped `0.1..5`. */
     val pulseSpeed: Float = 1.5f,
 ) {
+    /** `true` when the output changes over time (visible and it pulses); a static one needs no frame clock. */
+    val isAnimated: Boolean get() = opacity > 0f && pulse > 0f
+
     fun sanitized(): OGAnamorphicSpec = copy(
         opacity = opacity.coerceIn(0f, 1f),
         width = width.coerceIn(0.5f, 10f),

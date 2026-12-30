@@ -29,6 +29,10 @@ data class OGSpotlightSpec(
     /** Swing speed in cycles per second. Clamped `0.01..2`. */
     val swingSpeed: Float = 0.2f,
 ) {
+    /** `true` when the output changes over time (a visible scrim that swings); a static spotlight
+     *  needs no frame clock. */
+    val isAnimated: Boolean get() = scrimOpacity > 0f && swingAmp > 0f
+
     fun sanitized(): OGSpotlightSpec = copy(
         scrimOpacity = scrimOpacity.coerceIn(0f, 1f),
         centerX = centerX.coerceIn(0f, 1f),

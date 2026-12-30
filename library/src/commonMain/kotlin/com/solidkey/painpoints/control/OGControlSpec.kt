@@ -97,7 +97,11 @@ data class OGGarnishSpec(
     val speed: Float = 0.5f,
     /** How far the per-seed jitter shifts each drip (0 = drips evenly spaced, 1 = full jitter). */
     val spread: Float = 1f,
-)
+) {
+    /** `true` when the garnish moves over time (a wobble with non-zero amplitude and speed); a still
+     *  garnish needs no frame clock. */
+    val isAnimated: Boolean get() = amplitude > 0f && speed != 0f
+}
 
 // ──────────────────────────────────────────────────────────────────────────────────────────────────
 //  Pure geometry — Compose-free, deterministic, unit-testable. The composable only draws these.
@@ -160,6 +164,16 @@ fun ogGarnishRing(
     seed: Int,
     timeMs: Long,
     samples: Int = 26,
+): List<OGPoint> = garnishWave(spec, garnishBaseRing(spec, width, height, seed, samples), height, timeMs)
+
+/** The time-independent part of [ogGarnishRing]: the band with its drips, before the live wave. Cache it
+ *  per size and seed, then [garnishWave] it each frame. */
+internal fun garnishBaseRing(
+    spec: OGGarnishSpec,
+    width: Float,
+    height: Float,
+    seed: Int,
+    samples: Int = 26,
 ): List<OGPoint> {
     val n = samples.coerceAtLeast(2)
     val coverage = spec.coverage.coerceIn(0f, 1f)
@@ -187,8 +201,13 @@ fun ogGarnishRing(
         val fx = i / n.toFloat()
         ring.add(OGPoint(fx * width, baseY(fx)))
     }
-    val waved = waveVertices(ring, amplitude = height * spec.amplitude, waves = spec.waves, speed = spec.speed, timeMs = timeMs)
-    return if (spec.edge.trim().lowercase() == "bottom") waved.map { OGPoint(it.x, height - it.y) } else waved
+    return ring
+}
+
+/** The live part of [ogGarnishRing]: wave the cached [base] ring at [timeMs] and flip it for a bottom edge. */
+internal fun garnishWave(spec: OGGarnishSpec, base: List<OGPoint>, height: Float, timeMs: Long): List<OGPoint> {
+    val waved = waveVertices(base, amplitude = height * spec.amplitude, waves = spec.waves, speed = spec.speed, timeMs = timeMs)
+    return if (spec.isBottom()) waved.map { OGPoint(it.x, height - it.y) } else waved
 }
 
 /** `true` when this garnish clings to the bottom edge rather than the top. */

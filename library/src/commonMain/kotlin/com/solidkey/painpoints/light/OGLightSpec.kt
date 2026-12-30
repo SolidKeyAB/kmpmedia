@@ -195,13 +195,22 @@ data class OGSheenSpec(
     /** Sweep progress `0..1` at [timeMs] (0 = bar entering one side, 1 = leaving the other), or `null` while
      *  resting (nothing to draw). Pure + deterministic, so the glint is identical on every platform. */
     fun progressAt(timeMs: Float): Float? {
-        val per = periodMs.coerceAtLeast(1f)
         val duty = dutyCycle.coerceIn(0.05f, 1f)
-        val seedPhase = frac01(seed * 0.618_034f)
-        val phase = frac01(timeMs / per + seedPhase)
+        val phase = phaseAt(timeMs)
         if (phase > duty) return null
         return phase / duty
     }
+
+    /** How long (ms) the sheen keeps resting from [timeMs] before its next sweep starts; `0` while it
+     *  is sweeping. Lets a self-animating sheen sleep through the rest instead of drawing nothing per frame. */
+    internal fun restMsAt(timeMs: Float): Float {
+        val phase = phaseAt(timeMs)
+        return if (phase > dutyCycle.coerceIn(0.05f, 1f)) (1f - phase) * periodMs.coerceAtLeast(1f) else 0f
+    }
+
+    /** Position `0..1` within the period at [timeMs], offset by the [seed] phase. */
+    private fun phaseAt(timeMs: Float): Float =
+        frac01(timeMs / periodMs.coerceAtLeast(1f) + frac01(seed * 0.618_034f))
 
     val isIdentity: Boolean get() = intensity <= 0f
 }

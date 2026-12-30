@@ -25,6 +25,9 @@ data class OGLightLeakSpec(
     /** Pulsation speed in cycles per second. Clamped `0.1..5`. */
     val pulseSpeed: Float = 0.50f,
 ) {
+    /** `true` when the output changes over time (visible and it pulses); a static one needs no frame clock. */
+    val isAnimated: Boolean get() = opacity > 0f && pulse > 0f
+
     fun sanitized(): OGLightLeakSpec = copy(
         opacity = opacity.coerceIn(0f, 1f),
         cornerX = cornerX.coerceIn(0f, 1f),

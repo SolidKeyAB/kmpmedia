@@ -1,11 +1,8 @@
 package com.solidkey.painpoints.light
 
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
@@ -26,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import com.solidkey.painpoints.ai.OGAiVector
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.motion.runTimeline
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -349,49 +347,71 @@ fun DrawScope.drawOGShadow(outline: Path, shadow: OGShadowSpec) {
 fun DrawScope.drawOGSheen(outline: Path, sheen: OGSheenSpec, timeMs: Float) {
     val s = sheen.sanitized()
     val progress = s.progressAt(timeMs) ?: return
-    if (s.intensity <= 0f) return
+    val bar = ogSheenBar(outline, s) ?: return
+    drawOGSheenBar(outline, bar, progress)
+}
+
+/** A sheen's bar gradient laid out once for an outline, centred on it; a frame only translates it along
+ *  [dir] by up to [half] (a clamped linear gradient is translation-invariant, so this equals rebuilding
+ *  it at the moved position). */
+private class OGSheenBar(val brush: Brush, val dir: Offset, val half: Float)
+
+/** The bar for sanitized [s] over [outline], or `null` when it would draw nothing. */
+private fun ogSheenBar(outline: Path, s: OGSheenSpec): OGSheenBar? {
+    if (s.intensity <= 0f) return null
     val b = outline.getBounds()
-    if (b.width <= 0f || b.height <= 0f) return
+    if (b.width <= 0f || b.height <= 0f) return null
     val tint = s.color.toSpecColor() ?: Color.White
     val c = b.center
     val dir = s.direction()
     val half = 0.5f * hypot(b.width, b.height)
-    val travel = (progress * 2f - 1f) * half * 1.3f           // sweep the bar centre across (with overshoot)
-    val pos = Offset(c.x + dir.x * travel, c.y + dir.y * travel)
     val w = (s.width * half).coerceAtLeast(1f)
+    val brush = Brush.linearGradient(
+        0f to tint.copy(alpha = 0f),
+        0.5f to tint.copy(alpha = s.intensity),
+        1f to tint.copy(alpha = 0f),
+        start = Offset(c.x - dir.x * w, c.y - dir.y * w),
+        end = Offset(c.x + dir.x * w, c.y + dir.y * w),
+    )
+    return OGSheenBar(brush, dir, half)
+}
+
+/** Screen [bar] over [outline] at sweep [progress] `0..1`. */
+private fun DrawScope.drawOGSheenBar(outline: Path, bar: OGSheenBar, progress: Float) {
+    val travel = (progress * 2f - 1f) * bar.half * 1.3f       // sweep the bar centre across (with overshoot)
+    val tx = bar.dir.x * travel
+    val ty = bar.dir.y * travel
     clipPath(outline) {
-        drawRect(
-            brush = Brush.linearGradient(
-                0f to tint.copy(alpha = 0f),
-                0.5f to tint.copy(alpha = s.intensity),
-                1f to tint.copy(alpha = 0f),
-                start = Offset(pos.x - dir.x * w, pos.y - dir.y * w),
-                end = Offset(pos.x + dir.x * w, pos.y + dir.y * w),
-            ),
-            blendMode = BlendMode.Screen,
-        )
+        translate(tx, ty) {
+            // Offset back so the rect still covers the original draw area.
+            drawRect(brush = bar.brush, topLeft = Offset(-tx, -ty), size = size, blendMode = BlendMode.Screen)
+        }
     }
 }
 
 /** A self-animating [sheen] over this composable, clipped to [shape] — a glint that sweeps across every
  *  few seconds on its own frame clock. Drop it on a tile, card or glyph; the per-tile phase is offset by
- *  [OGSheenSpec.seed] so a whole rack doesn't flash in lockstep. */
-fun Modifier.ogSheen(sheen: OGSheenSpec, shape: Shape = RectangleShape): Modifier = composed {
-    var timeMs by remember { mutableStateOf(0f) }
-    LaunchedEffect(sheen) {
-        var start = 0L
-        while (true) {
-            withFrameMillis { ms ->
-                if (start == 0L) start = ms
-                timeMs = (ms - start).toFloat()
-            }
-        }
+ *  [OGSheenSpec.seed] so a whole rack doesn't flash in lockstep. Between sweeps the clock sleeps (no
+ *  per-frame work), and the bar gradient is built once per size, not per frame. */
+fun Modifier.ogSheen(sheen: OGSheenSpec, shape: Shape = RectangleShape): Modifier =
+    ogSheen(sheen, shape, playing = true)
+
+/** [ogSheen] with a [playing] switch: `false` stops the clock and holds the current frame (a resting
+ *  sheen shows nothing); `true` restarts the sweep timeline. */
+fun Modifier.ogSheen(sheen: OGSheenSpec, shape: Shape = RectangleShape, playing: Boolean): Modifier = composed {
+    val s = remember(sheen) { sheen.sanitized() }
+    val timeMs = remember(s) { mutableFloatStateOf(0f) }
+    LaunchedEffect(s, playing) {
+        if (!playing || s.isIdentity) return@LaunchedEffect
+        runTimeline(idleMsAt = s::restMsAt) { timeMs.floatValue = it }
     }
     drawWithCache {
         val outline = shapeToPath(shape, this)
+        val bar = ogSheenBar(outline, s)
         onDrawWithContent {
             drawContent()
-            drawOGSheen(outline, sheen, timeMs)
+            val progress = s.progressAt(timeMs.floatValue) // the only per-frame state read, in draw
+            if (bar != null && progress != null) drawOGSheenBar(outline, bar, progress)
         }
     }
 }

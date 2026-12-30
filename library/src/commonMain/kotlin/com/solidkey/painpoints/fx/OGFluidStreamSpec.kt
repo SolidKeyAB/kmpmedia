@@ -37,6 +37,13 @@ data class OGFluidStreamSpec(
     )
 }
 
+/**
+ * How long (ms) a running stream's output stays unchanged from [elapsedMs], for the view's frame loop:
+ * [Float.POSITIVE_INFINITY] once a non-looping blast is over (or it has no duration), otherwise `0`.
+ */
+internal fun OGFluidStreamSpec.idleMsAt(elapsedMs: Float): Float =
+    if (durationMs <= 0f || (!loop && elapsedMs >= durationMs)) Float.POSITIVE_INFINITY else 0f
+
 internal fun OGFluidStreamSpec.endpointA() = OGPoint(clamp01(x1), clamp01(y1))
 internal fun OGFluidStreamSpec.endpointB() = OGPoint(clamp01(x2), clamp01(y2))
 

@@ -591,11 +591,11 @@ Every public entry point (composables, `Modifier.og*`, codec/preset objects, doc
 - `Modifier.ogChroma()` — Chromatic aberration — R/G/B channel separation applied over this composable's content.
 - `OGChromaView()`
 - `Modifier.ogLightLeak()` — Light leak — a coloured radial glow bleeding from a corner/edge, drawn over content.
-- `OGLightLeakView()`
+- `OGLightLeakView()` — Self-animating ogLightLeak; a spec that doesn't pulse (OGLightLeakSpec.isAnimated `false`) runs no frame clock.
 - `Modifier.ogAnamorphic()` — Anamorphic lens streak — horizontal flare line drawn over content.
-- `OGAnamorphicView()`
+- `OGAnamorphicView()` — Self-animating ogAnamorphic; a spec that doesn't pulse (OGAnamorphicSpec.isAnimated `false`) runs no frame clock.
 - `Modifier.ogLensFlare()` — Lens flare — central glow, starburst arms, and secondary bokeh discs along the optical axis, drawn over content.
-- `OGLensFlareView()`
+- `OGLensFlareView()` — Self-animating ogLensFlare; a spec that doesn't twinkle (OGLensFlareSpec.isAnimated `false`) runs no frame clock.
 - `OGLightLeakSpec` — Light leak — a coloured radial glow bleeding in from a corner/edge, as if light entered a film camera.
 - `OGVignetteSpec` — Vignette — dark corner fade.
 
