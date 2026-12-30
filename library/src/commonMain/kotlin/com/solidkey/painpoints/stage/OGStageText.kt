@@ -8,8 +8,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.solidkey.painpoints.ai.toSpecColor
 import com.solidkey.painpoints.style.OGStyle
 import com.solidkey.painpoints.text.OGTextFont
+import com.solidkey.painpoints.text.OGStyledTextPath
 import com.solidkey.painpoints.text.OGTextOutline
-import com.solidkey.painpoints.text.buildFillPath
 import com.solidkey.painpoints.text.ogVectorizeText
 
 // ============================================================================================
@@ -29,31 +29,31 @@ private const val STAGE_TEXT_QUALITY = 72
  * it once per layer (the player caches it with `remember`; the exporter rebuilds it per rendered frame,
  * acceptably — see [OGStageExport]) and hand it to [drawOGStageTextFrame] each frame.
  *
- * It also owns the layer's one reused fill [Path] (see [fillPath]): a static style (or none) builds it
- * once per box geometry, an animated style ([OGStyle.isAnimated]) rebuilds it only when the time moves.
+ * It also owns the layer's one reused fill [Path] (see [fillPath]): it is rebuilt only when the box
+ * geometry changes or the style's output does ([OGStyle.sameFrameAt]), so a static style (or none)
+ * builds it once and a stutter boil once per boil frame.
  */
 internal class OGStageTextResources(
     val outline: OGTextOutline,
     val style: OGStyle?,
     val color: Color,
 ) {
+    private val styled = OGStyledTextPath(outline, style)
     private val path = Path()
-    private val animated = style?.isAnimated == true
-    private var builtEmPx = Float.NaN
-    private var builtLeft = Float.NaN
-    private var builtTop = Float.NaN
-    private var builtTimeMs = Long.MIN_VALUE
+    private var built = false
+    private var builtEmPx = 0f
+    private var builtLeft = 0f
+    private var builtTop = 0f
+    private var builtTimeMs = 0L
 
-    /**
-     * The styled fill path for an em of [emPx] px with the inked top at ([left], [top]) at [timeMs]. The
-     * reused path is rebuilt only when the geometry changes or, for an animated style, the time does; a
-     * static style's output is the same at every time, so it is built at `0` and kept.
-     */
+    /** The styled fill path for an em of [emPx] px with the inked top at ([left], [top]) at [timeMs]. */
     fun fillPath(emPx: Float, left: Float, top: Float, timeMs: Long): Path {
-        val t = if (animated) timeMs else 0L
-        if (emPx != builtEmPx || left != builtLeft || top != builtTop || t != builtTimeMs) {
-            outline.buildFillPath(path, style, t, emPx, left, top)
-            builtEmPx = emPx; builtLeft = left; builtTop = top; builtTimeMs = t
+        val same = built && emPx == builtEmPx && left == builtLeft && top == builtTop &&
+            (style == null || style.sameFrameAt(builtTimeMs, timeMs))
+        if (!same) {
+            styled.build(path, timeMs, emPx, left, top)
+            built = true
+            builtEmPx = emPx; builtLeft = left; builtTop = top; builtTimeMs = timeMs
         }
         return path
     }
