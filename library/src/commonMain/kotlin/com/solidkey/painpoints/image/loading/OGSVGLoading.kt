@@ -5,6 +5,13 @@ import com.solidkey.painpoints.image.svg.OGSVGGradient
 import com.solidkey.painpoints.image.svg.OGSVGPattern
 import com.solidkey.painpoints.image.svg.OGSVGTreeElement
 
+/**
+ * A parsed SVG: its [viewBox], element tree, gradients and patterns.
+ *
+ * The platform loaders ([loadSVGFromUrl], [loadSVGFromPath], [loadSVGFromResource]) parse off the main
+ * thread and cache parses by SVG text, so identical sprites share ONE instance. Treat it as read-only:
+ * copy what you need to change (as the library's node overrides and morphs do) instead of mutating it.
+ */
 data class OGParsedSVGResult(
     val viewBox: ViewBox,
     val svgTree: OGSVGTreeElement? = null,

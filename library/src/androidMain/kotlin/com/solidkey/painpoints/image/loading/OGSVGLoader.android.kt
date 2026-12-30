@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import co.touchlab.kermit.Logger
-import com.solidkey.painpoints.image.svg.parseSVGPaths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -26,7 +25,7 @@ actual fun loadSVGFromUrl(
         svgState.value = withContext(Dispatchers.IO) {
             try {
                 val svgContent = URL(url).readText()
-                parseSVGPaths(svgContent)
+                OGSvgParseCache.Shared.parse(svgContent)
             } catch (e: Exception) {
                 Logger.e("SVG>> Failed to load/parse from URL $url: ${e.message}")
                 null
@@ -49,7 +48,7 @@ actual fun loadSVGFromPath(
         svgState.value = withContext(Dispatchers.IO) {
             try {
                 val svgContent = File(path).readText()
-                parseSVGPaths(svgContent)
+                OGSvgParseCache.Shared.parse(svgContent)
             } catch (e: Exception) {
                 Logger.e("SVG>> Failed to load/parse from path $path: ${e.message}")
                 null
@@ -69,20 +68,17 @@ actual fun loadSVGFromResource(
     val context: Context = LocalContext.current
 
     LaunchedEffect(resource) {
-        val svgContent = withContext(Dispatchers.IO) {
+        // Read AND parse off the main thread (the parse is the expensive half), through the shared cache.
+        val result = withContext(Dispatchers.IO) {
             try {
-                context.assets.open("$resource.svg").bufferedReader().use { it.readText() }
+                val svgContent = context.assets.open("$resource.svg").bufferedReader().use { it.readText() }
+                OGSvgParseCache.Shared.parse(svgContent)
             } catch (e: Exception) {
-                Logger.e("SVG>> Failed to read resource $resource: ${e.message}")
+                Logger.e("SVG>> Failed to load/parse resource $resource: ${e.message}")
                 null
             }
         }
-        if (svgContent != null) {
-            val result = parseSVGPaths(svgContent)
-            onResult(result)
-        } else {
-            onResult(null)
-        }
+        onResult(result)
     }
 }
 
