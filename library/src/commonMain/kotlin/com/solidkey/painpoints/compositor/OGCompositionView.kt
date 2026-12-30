@@ -4,8 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -39,7 +40,9 @@ fun OGCompositionView(
     contentScale: ContentScale = ContentScale.Fit,
     onProgress: ((timeMs: Long) -> Unit)? = null,
 ) {
-    var clockMs by remember(composition) { mutableStateOf(0L) }
+    // Read only in the draw lambda below (never in composition), so playback redraws without recomposing.
+    var clockMs by remember(composition) { mutableLongStateOf(0L) }
+    val position by rememberUpdatedState(positionMs)
     val controlled = positionMs != null
 
     LaunchedEffect(composition, isPlaying, loop, controlled) {
@@ -58,8 +61,8 @@ fun OGCompositionView(
         }
     }
 
-    val timeMs = positionMs ?: clockMs
     Canvas(modifier) {
+        val timeMs = position ?: clockMs
         val compSize = Size(composition.width.toFloat(), composition.height.toFloat())
         if (compSize.width <= 0f || compSize.height <= 0f) return@Canvas
         val factor = contentScale.computeScaleFactor(compSize, size)

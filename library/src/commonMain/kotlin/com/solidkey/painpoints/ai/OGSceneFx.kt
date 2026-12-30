@@ -88,8 +88,11 @@ data class OGGlowSpec(
 fun DrawScope.drawOGGlow(path: Path, spec: OGGlowSpec, override: Color? = null) {
     val passes = spec.glowPasses()
     if (passes.isEmpty()) return
-    val tint = override ?: spec.color?.toSpecColor() ?: Color.White
-    val pivot = path.getBounds().center
+    drawOGGlowPasses(path, path.getBounds().center, override ?: spec.color?.toSpecColor() ?: Color.White, passes)
+}
+
+/** The draw half of [drawOGGlow], for callers that resolved [tint] and [passes] once up front. */
+internal fun DrawScope.drawOGGlowPasses(path: Path, pivot: Offset, tint: Color, passes: List<Pair<Float, Float>>) {
     passes.forEach { (s, a) ->
         scale(s, s, pivot) {
             drawPath(path, color = tint.copy(alpha = a), blendMode = BlendMode.Plus)
@@ -169,14 +172,31 @@ data class OGTextureSpec(
 /** Draw [spec]'s stroke field over the region occupying the pixel rect (`left`, `top`, `width`,
  *  `height`). Clip to the region's path first so the texture stays inside it. */
 fun DrawScope.drawOGTexture(spec: OGTextureSpec, left: Float, top: Float, width: Float, height: Float) {
-    val tint = spec.color?.toSpecColor() ?: Color.Black
-    val w = spec.weight.coerceAtLeast(0.1f)
-    spec.marks().forEach { m ->
+    drawOGTextureMarks(spec.marks(), spec.textureTint, spec.strokeWeight, left, top, width, height)
+}
+
+/** [drawOGTexture]'s stroke tint: the spec colour, or black (the usual grain). */
+internal val OGTextureSpec.textureTint: Color get() = color?.toSpecColor() ?: Color.Black
+
+/** [drawOGTexture]'s stroke width in pixels. */
+internal val OGTextureSpec.strokeWeight: Float get() = weight.coerceAtLeast(0.1f)
+
+/** The draw half of [drawOGTexture], for callers that built the [marks] once (they are pure in the spec). */
+internal fun DrawScope.drawOGTextureMarks(
+    marks: List<OGTextureMark>,
+    tint: Color,
+    weight: Float,
+    left: Float,
+    top: Float,
+    width: Float,
+    height: Float,
+) {
+    marks.forEach { m ->
         drawLine(
             color = tint.copy(alpha = m.alpha),
             start = Offset(left + m.x0 * width, top + m.y0 * height),
             end = Offset(left + m.x1 * width, top + m.y1 * height),
-            strokeWidth = w,
+            strokeWidth = weight,
             cap = StrokeCap.Round,
         )
     }

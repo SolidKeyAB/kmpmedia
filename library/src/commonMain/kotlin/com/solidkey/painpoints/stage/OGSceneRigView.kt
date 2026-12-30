@@ -12,7 +12,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import com.solidkey.painpoints.ai.OGJoint
 import com.solidkey.painpoints.ai.OGPointSpec
@@ -78,6 +77,9 @@ public fun OGSceneRigView(
     val expanded = remember(scene) { scene.sanitized().expanded() }
     val baseJoints = remember(expanded, joints) { joints ?: OGRig.sceneJoints(expanded) }
     val rig = remember(expanded, baseJoints) { OGRig.bind(expanded, baseJoints, nearest = nearest) }
+    // Region paint (colours, gradients, glow, texture strokes) resolved once; deforming only moves points.
+    val paints = remember(expanded) { expanded.shapes.map { OGSceneRegionPaint(it) } }
+    val geometry = remember { OGSceneRegionGeometry() }
     // One spring per pin (x, y). Offsets live here; the posed joints are derived from them each frame.
     val springs = remember(rig) { Array(rig.jointCount) { OGSpringValue(0f) to OGSpringValue(0f) } }
 
@@ -152,8 +154,7 @@ public fun OGSceneRigView(
         (background ?: expanded.background?.toSpecColor())?.let { drawRect(it) }
         val p = pose ?: posed()
         val deformed = rig.deformScene(expanded, p)
-        val path = Path()
-        for (s in deformed.shapes) drawOGSceneRegion(path, s, w, h)
+        deformed.shapes.forEachIndexed { i, s -> drawOGSceneRegion(geometry, s, paints[i], w, h) }
         if (showHandles) {
             val r = 0.012f * w
             for (j in p) drawCircle(Color(0x66000000), radius = r, center = Offset(j.pose.x * w, j.pose.y * h))

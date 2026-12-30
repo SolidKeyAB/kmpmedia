@@ -3,19 +3,18 @@ package com.solidkey.painpoints.stage
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import com.solidkey.painpoints.audio.synth.OGSynthPlayer
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,36 +24,37 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import com.solidkey.painpoints.fx.OGAuroraView
-import com.solidkey.painpoints.fx.OGCrackView
-import com.solidkey.painpoints.fx.OGFireflyView
-import com.solidkey.painpoints.fx.OGRippleView
-import com.solidkey.painpoints.fx.OGShockwaveView
-import com.solidkey.painpoints.fx.OGWaveView
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import com.solidkey.painpoints.image.loading.loadImageFromResource
-import com.solidkey.painpoints.ai.OGPlacedShapeSpec
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntSize
 import com.solidkey.painpoints.ai.OGSceneSpec
 import com.solidkey.painpoints.ai.animatedAt
-import com.solidkey.painpoints.ai.drawOGGlow
-import com.solidkey.painpoints.ai.drawOGTexture
 import com.solidkey.painpoints.ai.expanded
 import com.solidkey.painpoints.ai.isLive
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.audio.synth.OGSynthPlayer
+import com.solidkey.painpoints.fx.OGAuroraView
+import com.solidkey.painpoints.fx.OGCrackView
+import com.solidkey.painpoints.fx.OGFireflyView
 import com.solidkey.painpoints.fx.OGLightningView
+import com.solidkey.painpoints.fx.OGRippleView
+import com.solidkey.painpoints.fx.OGShockwaveView
 import com.solidkey.painpoints.fx.OGSlashView
 import com.solidkey.painpoints.fx.OGSpeedLinesView
-import com.solidkey.painpoints.look.OGBlendMode
+import com.solidkey.painpoints.fx.OGWaveView
+import com.solidkey.painpoints.image.loading.loadImageFromResource
 import com.solidkey.painpoints.look.OGLookSpec
-import com.solidkey.painpoints.look.ogLook
 import com.solidkey.painpoints.particle.OGParticleView
 import kotlinx.coroutines.isActive
 
@@ -63,7 +63,7 @@ import kotlinx.coroutines.isActive
  * timeline on Compose's frame clock (so it holds 60fps), fits the fixed [OGStage.width] ×
  * [OGStage.height] canvas into the available space (keeping its aspect), paints the [OGStage.background]
  * base coat, then draws each visible layer back-to-front: its content transformed by one shared
- * timeline clock and graded by its [OGLookSpec] / [OGBlendMode].
+ * timeline clock and graded by its [OGLookSpec] / [com.solidkey.painpoints.look.OGBlendMode].
  *
  * Two modes, mirroring [com.solidkey.painpoints.compositor.OGCompositionView]:
  * - **Playing** (default, [positionMs] `= null`): advances on its own, looping when [loop] is true,
@@ -83,6 +83,11 @@ import kotlinx.coroutines.isActive
  * t-addressable, so they scrub exactly. A **particle** layer runs its own stateful, seeded simulation
  * and plays live; while controlled it freezes in place (the live preview does not retro-address it to an
  * arbitrary t — the off-screen exporter, [OGStage.exportGif], re-simulates it deterministically instead).
+ *
+ * Performance: the clock is read only in the draw phase (layer transforms, opacity, grades and the
+ * time-driven content all draw from it), so a playing stage redraws every frame but recomposes only
+ * when a layer enters or leaves (or a cutout swaps frame). A tappable layer's hit area follows where
+ * it is drawn, transform and tap reaction included.
  */
 @Composable
 fun OGStageView(
@@ -96,7 +101,11 @@ fun OGStageView(
     onFinished: (() -> Unit)? = null,
     synth: OGSynthPlayer? = null,
 ) {
-    var clockMs by remember(stage) { mutableStateOf(0L) }
+    // The play clock. It is read only in draw lambdas, layer hit tests and derived states, never directly
+    // in composition, so a playing stage redraws each frame without recomposing.
+    val clock = remember(stage) { mutableLongStateOf(0L) }
+    val position = rememberUpdatedState(positionMs)
+    val timeNow: () -> Long = remember(stage) { { position.value ?: clock.longValue } }
     // Sound/haptic cues: the app's player if given, else one of our own only for a stage that has cues.
     val cueSynth = synth ?: if (playSound && stage.cues.isNotEmpty()) OGSynthPlayer.create() else null
     val currentOnProgress by rememberUpdatedState(onProgress)
@@ -106,6 +115,7 @@ fun OGStageView(
     var userPaused by remember(stage) { mutableStateOf(false) }
     // Active tap reactions, keyed by layer id (re-tapping a layer restarts its reaction). Each carries
     // how long it has been settling; the ticker below advances them and drops them when they reach rest.
+    // Read only in the draw phase and the hit test, like the clock.
     val reactions = remember(stage) { mutableStateMapOf<String, Reaction>() }
     var reactionsLive by remember(stage) { mutableStateOf(false) }
     val controlled = positionMs != null
@@ -113,24 +123,25 @@ fun OGStageView(
     LaunchedEffect(stage, isPlaying, loop, controlled, userPaused, playSound, cueSynth) {
         if (controlled || !isPlaying || userPaused) return@LaunchedEffect
         val duration = stage.durationMs.coerceAtLeast(1L)
-        if (!loop && clockMs >= duration) return@LaunchedEffect   // already finished
+        if (!loop && clock.longValue >= duration) return@LaunchedEffect   // already finished
         var last = withFrameMillis { it }
         var finished = false
         while (isActive && !finished) {
             withFrameMillis { now ->
                 val dt = now - last
                 last = now
+                val from = clock.longValue
                 if (playSound) {
-                    stage.forEachCuePassed(clockMs, dt, loop) { cue ->
+                    stage.forEachCuePassed(from, dt, loop) { cue ->
                         cue.sound?.let { cueSynth?.playNamed(it, cue.volume, cue.pan, cue.reverb) }
                         if (cue.haptic) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
                 }
-                var t = clockMs + dt
+                var t = from + dt
                 if (t >= duration) {
                     if (loop) t %= duration else { t = duration; finished = true }
                 }
-                clockMs = t
+                clock.longValue = t
                 currentOnProgress?.invoke(t)
             }
         }
@@ -171,8 +182,8 @@ fun OGStageView(
     val onLayerTap: (String, OGStageTrigger) -> Unit = tap@{ layerId, trig ->
         when (trig.action) {
             OGTapAction.SEEK -> if (!controlled) {
-                clockMs = (trig.seekMs ?: 0L).coerceIn(0L, stage.durationMs.coerceAtLeast(0L))
-                onProgress?.invoke(clockMs)
+                clock.longValue = (trig.seekMs ?: 0L).coerceIn(0L, stage.durationMs.coerceAtLeast(0L))
+                onProgress?.invoke(clock.longValue)
             }
             OGTapAction.PLAY_PAUSE -> if (!controlled) userPaused = !userPaused
             else -> {
@@ -182,28 +193,34 @@ fun OGStageView(
         }
     }
 
-    val timeMs = positionMs ?: clockMs
+    // Which layers are on screen only changes at their start/end times: recompose then, not every frame.
+    val visibility = remember(stage) { OGStageVisibility(stage.layers, stage.durationMs) }
+    val visible by remember(visibility) { derivedStateOf { visibility.visibleAt(timeNow()) } }
     val livePlay = isPlaying && !controlled && !userPaused
     val bg = stage.background?.toSpecColor()
 
-    Box(modifier, contentAlignment = Alignment.Center) {
+    // One tap handler for every tappable layer (they are transformed in the draw phase, which Compose's
+    // own hit testing cannot see); none at all when nothing on the stage is tappable, as before.
+    val currentOnLayerTap by rememberUpdatedState(onLayerTap)
+    val taps = remember(stage) {
+        if (stage.layers.none { it.onTap != null }) null
+        else StageTaps(stage, visibility, timeNow, reactions) { layer ->
+            layer.onTap?.let { currentOnLayerTap(layer.id, it) }
+        }
+    }
+
+    Box(if (taps != null) modifier.ogStageTaps(taps) else modifier, contentAlignment = Alignment.Center) {
         val stageBox = Modifier
             .fillMaxSize()
             .aspectRatio(stage.aspect)
             .clipToBounds()
             .then(if (bg != null) Modifier.background(bg) else Modifier)
+            .then(if (taps != null) Modifier.onPlaced { taps.stageCoordinates = it } else Modifier)
         Box(stageBox) {
-            for (layer in stage.layers) {
-                if (!layer.isVisibleAt(timeMs, stage.durationMs)) continue
-                val trigger = layer.onTap
+            for (i in visible) {
+                val layer = stage.layers[i]
                 key(layer.id) {
-                    StageLayerBox(
-                        r = layer.resolveAt(timeMs),
-                        reaction = reactions[layer.id],
-                        tappable = trigger != null,
-                        onTap = { if (trigger != null) onLayerTap(layer.id, trigger) },
-                        livePlay = livePlay,
-                    )
+                    StageLayerBox(layer = layer, timeNow = timeNow, reactions = reactions, livePlay = livePlay)
                 }
             }
         }
@@ -219,56 +236,129 @@ private data class Reaction(
     val elapsedMs: Long,
 )
 
+/** The transform this in-flight reaction adds right now ([OGReactionTransform.IDENTITY] when none). */
+private fun Reaction?.transform(): OGReactionTransform =
+    this?.let { reactionTransformAt(it.action, it.strength, it.durationMs, it.elapsedMs) }
+        ?: OGReactionTransform.IDENTITY
+
 /**
- * One resolved layer: transform via a [graphicsLayer] (the keyframed transform PLUS any in-flight tap
- * [reaction]), grade/blend via [ogLook], then its content. When [tappable], a tap gesture on the
- * layer's (transformed) box fires [onTap] — the hit area is the layer box, and because the
- * [pointerInput] sits after the [graphicsLayer] it tracks the layer wherever its transform/reaction
- * moves it. A non-tappable layer adds no pointer handler, so taps fall through it to any interactive
- * layer behind.
+ * Which layers are visible at a time, without allocating per frame. Visibility changes only at the
+ * layers' start / end times, so the time line is cut at those boundaries: every time with the same
+ * position among them (strictly between two, or exactly on one, since `endMs` is inclusive) sees the
+ * same set. Each span's index list is built once and then reused, so a derived state over it only
+ * changes (and recomposes) when the set really changes.
+ */
+internal class OGStageVisibility(private val layers: List<OGStageLayer>, private val durationMs: Long) {
+    private val bounds: LongArray =
+        layers.flatMap { listOf(it.startMs, it.endMs ?: durationMs) }.distinct().sorted().toLongArray()
+    private val spans = arrayOfNulls<List<Int>>(2 * bounds.size + 1)
+
+    /** The span [timeMs] falls in: `2k` = strictly before boundary `k`, `2k + 1` = exactly on it. */
+    fun spanAt(timeMs: Long): Int {
+        // k = how many boundaries lie strictly before timeMs (binary search; LongArray has none in common).
+        var lo = 0
+        var hi = bounds.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (bounds[mid] < timeMs) lo = mid + 1 else hi = mid
+        }
+        return if (lo < bounds.size && bounds[lo] == timeMs) 2 * lo + 1 else 2 * lo
+    }
+
+    /** Indices into the layers visible at [timeMs], back to front. The same instance for the same span. */
+    fun visibleAt(timeMs: Long): List<Int> {
+        val span = spanAt(timeMs)
+        return spans[span] ?: layers.indices.filter { layers[it].isVisibleAt(timeMs, durationMs) }
+            .also { spans[span] = it }
+    }
+}
+
+/** The player's [OGStageTapTarget]: hit-tests against the live clock and reactions. */
+private class StageTaps(
+    private val stage: OGStage,
+    private val visibility: OGStageVisibility,
+    private val timeNow: () -> Long,
+    private val reactions: Map<String, Reaction>,
+    private val onTap: (OGStageLayer) -> Unit,
+) : OGStageTapTarget {
+    override var stageCoordinates: LayoutCoordinates? = null
+
+    override fun layerAt(x: Float, y: Float, stageSize: IntSize): Int {
+        val t = timeNow()
+        return stageTopmostTappable(
+            stage.layers, visibility.visibleAt(t), t,
+            stageSize.width.toFloat(), stageSize.height.toFloat(), x, y,
+        ) { id -> reactions[id].transform() }
+    }
+
+    override fun outside(index: Int, x: Float, y: Float, stageSize: IntSize): Boolean {
+        val layer = stage.layers[index]
+        return stageLayerOutOfBounds(
+            layer, timeNow(), reactions[layer.id].transform(),
+            stageSize.width.toFloat(), stageSize.height.toFloat(), x, y,
+        )
+    }
+
+    override fun tap(index: Int) = onTap(stage.layers[index])
+}
+
+/**
+ * One layer: its keyframed transform (PLUS any in-flight tap reaction), opacity and grade/blend, all
+ * applied in the DRAW phase from the live clock, then its content. Nothing here changes per frame in
+ * composition or in a node's layer parameters: a per-frame `graphicsLayer` makes Compose report a
+ * layout change every frame (and, with an accessibility service on, re-walk the semantics tree).
+ *
+ * The content is recorded into the `opacity` layer (a `graphicsLayer` alpha: the same offscreen-group
+ * semantics) around the `look` layer (the grade + blend, what `ogLook` does), nested in that order as
+ * before. A static `graphicsLayer()` under them keeps the content's own redraws from re-recording its
+ * siblings. Taps are handled by the player ([OGStageTapTarget]), which maps them through this same
+ * transform ([stageLayerPose]).
  */
 @Composable
 private fun StageLayerBox(
-    r: OGResolvedStageLayer,
-    reaction: Reaction?,
-    tappable: Boolean,
-    onTap: () -> Unit,
+    layer: OGStageLayer,
+    timeNow: () -> Long,
+    reactions: Map<String, Reaction>,
     livePlay: Boolean,
 ) {
-    // A scene's OWN live grade (its day->night) wins over the layer's static look. Read the look channel
-    // DIRECTLY (motion.lookAt, falling back to the scene's base look) — never via sceneFrameAt(), which
-    // would re-sanitize + re-expand every region of the scene each frame just to pull one grade.
-    val effLook: OGLookSpec? = when (val c = r.content) {
-        is OGStageContent.Scene -> c.scene.motion?.lookAt(r.localTimeMs / 1000f) ?: c.scene.look ?: r.look
-        else -> r.look
-    }
+    val opacity = rememberGraphicsLayer()
+    val look = rememberGraphicsLayer()
+    val localTime: () -> Long = remember(layer, timeNow) { { (timeNow() - layer.startMs).coerceAtLeast(0L) } }
+    val blend = remember(layer.blend) { layer.blend.toBlendMode() }
+    val scene = (layer.content as? OGStageContent.Scene)?.scene
 
-    // The transient tap reaction (a spring bounce/shake/spin), applied on top of the resolved transform.
-    val rt = reaction?.let { reactionTransformAt(it.action, it.strength, it.durationMs, it.elapsedMs) }
-        ?: OGReactionTransform.IDENTITY
-
-    var m = Modifier
+    val m = Modifier
         .fillMaxSize()
-        .graphicsLayer {
-            translationX = (r.x + rt.txAdd) * size.width
-            translationY = (r.y + rt.tyAdd) * size.height
-            scaleX = r.scale * rt.scaleMul
-            scaleY = r.scale * rt.scaleMul
-            rotationZ = r.rotationDeg + rt.rotationAdd
-            alpha = r.opacity
-            transformOrigin = TransformOrigin.Center
+        .drawWithContent {
+            val t = timeNow()
+            // A scene's OWN live grade (its day->night) wins over the layer's static look. Read the look
+            // channel DIRECTLY (motion.lookAt, falling back to the scene's base look) — never via
+            // sceneFrameAt(), which would re-sanitize + re-expand every region each frame for one grade.
+            val effLook: OGLookSpec? = if (scene != null) {
+                scene.motion?.lookAt((t - layer.startMs).coerceAtLeast(0L) / 1000f) ?: scene.look ?: layer.look
+            } else {
+                layer.look
+            }
+            val graded = (effLook != null && !effLook.isIdentity) || blend != BlendMode.SrcOver
+            if (graded) {
+                look.record { this@drawWithContent.drawContent() }
+                look.colorFilter = (effLook ?: OGLookSpec.Identity).colorFilter
+                look.blendMode = blend
+            }
+            opacity.record { if (graded) drawLayer(look) else this@drawWithContent.drawContent() }
+            opacity.alpha = layer.opacity.valueAt(t).coerceIn(0f, 1f)
+            stageLayerPose(layer, t, reactions[layer.id].transform(), size.width, size.height) { tx, ty, s, rot ->
+                withTransform({
+                    translate(tx, ty)
+                    rotate(rot, center)
+                    scale(s, s, center)
+                }) { drawLayer(opacity) }
+            }
         }
-    if (tappable) {
-        // pointerInput(Unit) is never restarted, so read the latest onTap rather than the first one.
-        val currentOnTap by rememberUpdatedState(onTap)
-        m = m.pointerInput(Unit) { detectTapGestures(onTap = { currentOnTap() }) }
-    }
-    if (effLook != null || r.blend != OGBlendMode.NORMAL) {
-        m = m.ogLook(effLook ?: OGLookSpec.Identity, r.blend.toBlendMode())
-    }
+        .graphicsLayer()
 
     Box(m) {
-        when (val c = r.content) {
+        when (val c = layer.content) {
             is OGStageContent.Solid -> {
                 val col = c.color.toSpecColor()
                 if (col != null) Box(Modifier.fillMaxSize().background(col))
@@ -287,25 +377,23 @@ private fun StageLayerBox(
                 OGSpeedLinesView(c.speedLines, Modifier.fillMaxSize(), playing = livePlay)
 
             is OGStageContent.Scene ->
-                SceneLayerCanvas(c.scene, r.localTimeMs, Modifier.fillMaxSize())
+                SceneLayerCanvas(c.scene, localTime, Modifier.fillMaxSize())
 
             is OGStageContent.Text ->
-                TextLayerCanvas(c, r.localTimeMs, Modifier.fillMaxSize())
+                TextLayerCanvas(c, localTime, Modifier.fillMaxSize())
 
             is OGStageContent.Image ->
-                ImageLayerBox(c, r.localTimeMs, Modifier.fillMaxSize())
+                ImageLayerBox(c, localTime, Modifier.fillMaxSize())
 
             is OGStageContent.Cloth ->
-                ClothLayerCanvas(c, r.localTimeMs, Modifier.fillMaxSize())
+                ClothLayerCanvas(c, localTime, Modifier.fillMaxSize())
 
             is OGStageContent.Wave ->
                 OGWaveView(c.wave, Modifier.fillMaxSize(), playing = livePlay)
 
-            is OGStageContent.Crack ->
-                OGCrackView(c.crack, Modifier.fillMaxSize(), originX = c.originX, originY = c.originY, progress = c.progress.valueAt(r.localTimeMs))
+            is OGStageContent.Crack -> CrackLayer(c, localTime)
 
-            is OGStageContent.Shockwave ->
-                OGShockwaveView(c.shockwave, Modifier.fillMaxSize(), cx = c.originX, cy = c.originY, progress = c.progress.valueAt(r.localTimeMs))
+            is OGStageContent.Shockwave -> ShockwaveLayer(c, localTime)
 
             is OGStageContent.Aurora ->
                 OGAuroraView(c.aurora, Modifier.fillMaxSize(), playing = livePlay)
@@ -319,30 +407,47 @@ private fun StageLayerBox(
     }
 }
 
+/** A crack layer. The view takes its progress as a plain value, so only this small scope recomposes
+ *  while the progress track moves (and never for a constant one). */
+@Composable
+private fun CrackLayer(c: OGStageContent.Crack, localTime: () -> Long) {
+    val progress by remember(c, localTime) { derivedStateOf { c.progress.valueAt(localTime()) } }
+    OGCrackView(c.crack, Modifier.fillMaxSize(), originX = c.originX, originY = c.originY, progress = progress)
+}
+
+/** A shockwave layer; see [CrackLayer]. */
+@Composable
+private fun ShockwaveLayer(c: OGStageContent.Shockwave, localTime: () -> Long) {
+    val progress by remember(c, localTime) { derivedStateOf { c.progress.valueAt(localTime()) } }
+    OGShockwaveView(c.shockwave, Modifier.fillMaxSize(), cx = c.originX, cy = c.originY, progress = progress)
+}
+
 /** A wind-blown cloth/hair strip at its layer-local time — drawn through the SAME deterministic
  *  [drawOGStageClothFrame] the export uses, so preview and exported frames match exactly. */
 @Composable
-private fun ClothLayerCanvas(c: OGStageContent.Cloth, timeMs: Long, modifier: Modifier) {
+private fun ClothLayerCanvas(c: OGStageContent.Cloth, localTime: () -> Long, modifier: Modifier) {
     Canvas(modifier) {
-        drawOGStageClothFrame(c, timeMs / 1000f)
+        drawOGStageClothFrame(c, localTime() / 1000f)
     }
 }
 
 /**
  * Draw a **raster-cutout** layer: every [frames][OGStageContent.Image.frames] resource is loaded once
  * (the shared loader caches by name, so a blink re-shows frames with no re-decode or flicker), and the
- * frame for the layer-local [timeMs] is picked and drawn — centred and fit within the content's
- * `widthFrac × heightFrac` of the box. The layer's transform / grade / blend / opacity are applied by
- * the caller ([StageLayerBox]), so this draws the pixels straight (the same split as the other kinds).
- * Transparent until the first decode arrives (no placeholder box), so a cutout composites cleanly.
+ * frame for the layer-local time is picked and drawn — centred and fit within the content's
+ * `widthFrac × heightFrac` of the box. Only a frame change recomposes. The layer's transform / grade /
+ * blend / opacity are applied by the caller ([StageLayerBox]), so this draws the pixels straight (the
+ * same split as the other kinds). Transparent until the first decode arrives (no placeholder box), so a
+ * cutout composites cleanly.
  */
 @Composable
-private fun ImageLayerBox(c: OGStageContent.Image, timeMs: Long, modifier: Modifier) {
+private fun ImageLayerBox(c: OGStageContent.Image, localTime: () -> Long, modifier: Modifier) {
     val loaded = remember(c.frames) { mutableStateMapOf<String, Painter>() }
     for (f in c.frames) {
         loadImageFromResource(f.resource) { p -> loaded[f.resource] = p }
     }
-    val current = c.frames.getOrNull(c.frameIndexAt(timeMs))?.resource
+    val frame by remember(c, localTime) { derivedStateOf { c.frameIndexAt(localTime()) } }
+    val current = c.frames.getOrNull(frame)?.resource
     val painter = current?.let { loaded[it] }
     Box(modifier, contentAlignment = Alignment.Center) {
         if (painter != null) {
@@ -359,78 +464,61 @@ private fun ImageLayerBox(c: OGStageContent.Image, timeMs: Long, modifier: Modif
 }
 
 /**
- * Draw a styled-text layer centred in the box at its layer-local [timeMs]. The glyph vectorization +
+ * Draw a styled-text layer centred in the box at its layer-local time. The glyph vectorization +
  * style compile are cached ([OGStageTextResources]); only the cheap per-frame styling + fill runs each
- * frame, so a `boil` / `wave` style stays alive at 60fps. The layer's grade / blend / opacity are
- * applied by the caller ([StageLayerBox]'s `graphicsLayer` + `ogLook`), so this draws with identity —
- * the same split as [SceneLayerCanvas] (and matched by the exporter's shared draw path).
+ * frame, and only for an animated style (a static one never reads the clock, so it never redraws with
+ * it). The layer's grade / blend / opacity are applied by the caller ([StageLayerBox]), so this draws
+ * with identity — the same split as [SceneLayerCanvas] (and matched by the exporter's shared draw path).
  */
 @Composable
-private fun TextLayerCanvas(c: OGStageContent.Text, timeMs: Long, modifier: Modifier) {
+private fun TextLayerCanvas(c: OGStageContent.Text, localTime: () -> Long, modifier: Modifier) {
     val res = remember(c) { OGStageTextResources.of(c) }
+    val animated = res.style?.isAnimated == true
     Canvas(modifier) {
-        drawOGStageTextFrame(res, c.size, size.width, size.height, timeMs)
+        drawOGStageTextFrame(res, c.size, size.width, size.height, if (animated) localTime() else 0L)
     }
 }
 
 /**
- * Draw a vector [scene] at its layer-local [timeMs]. The scene is sanitized + expanded ONCE (scatter
- * stamped into regions), and on each frame only the regions that actually move are re-evaluated with
- * [animatedAt] — the parse-once / lerp-per-frame budget. Fills + gradients + opacity + motion are
- * rendered; the scene's whole-frame grade is applied by the caller via [ogLook].
+ * Draw a vector [scene] at its layer-local time. The scene is sanitized + expanded ONCE (scatter
+ * stamped into regions) and each region's paint (colours, gradient, glow, texture strokes) resolved
+ * once. A still scene builds its paths + brushes once per size and never redraws with the clock; a
+ * live one re-evaluates each region with [animatedAt] per frame into one reused path. Fills +
+ * gradients + opacity + motion are rendered; the scene's whole-frame grade is applied by the caller.
  */
 @Composable
-private fun SceneLayerCanvas(scene: OGSceneSpec, timeMs: Long, modifier: Modifier) {
+private fun SceneLayerCanvas(scene: OGSceneSpec, localTime: () -> Long, modifier: Modifier) {
     val expanded = remember(scene) { scene.sanitized().expanded() }
+    val paints = remember(expanded) { expanded.shapes.map { OGSceneRegionPaint(it) } }
+    val background = remember(scene) { scene.background?.toSpecColor() }
     val live = remember(scene) { scene.isLive }
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
-        val tSec = timeMs / 1000f
-        val sceneBg = scene.motion?.backgroundAt(tSec) ?: scene.background?.toSpecColor()
-        if (sceneBg != null) drawRect(sceneBg)
-        val shapes = if (live) expanded.shapes.map { it.animatedAt(tSec) } else expanded.shapes
-        val path = Path()
-        for (s in shapes) drawOGSceneRegion(path, s, w, h)
-    }
-}
-
-/** Fill one region: build its polygon path in pixel space and paint it with its gradient or fill.
- *  Shared by the stage player and the poke-to-deform view ([OGSceneRigView]) so both paint identically. */
-internal fun DrawScope.drawOGSceneRegion(path: Path, s: OGPlacedShapeSpec, w: Float, h: Float) {
-    val pts = s.points
-    if (pts.size < 3) return
-    path.reset()
-    var minX = Float.MAX_VALUE
-    var minY = Float.MAX_VALUE
-    var maxX = -Float.MAX_VALUE
-    var maxY = -Float.MAX_VALUE
-    for (i in pts.indices) {
-        val px = pts[i].x * w
-        val py = pts[i].y * h
-        if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-        if (px < minX) minX = px
-        if (px > maxX) maxX = px
-        if (py < minY) minY = py
-        if (py > maxY) maxY = py
-    }
-    path.close()
-    val alpha = (s.opacity ?: 1f).coerceIn(0f, 1f)
-    // Additive glow halo sits BEHIND the fill.
-    s.glow?.let { drawOGGlow(path, it) }
-    val g = s.gradient?.sanitized()
-    if (g != null && g.isRenderable) {
-        val brush = g.toBrush(minX, minY, (maxX - minX).coerceAtLeast(1e-3f), (maxY - minY).coerceAtLeast(1e-3f))
-        drawPath(path, brush, alpha = alpha)
-    } else {
-        val col = s.fill?.toSpecColor() ?: Color.Transparent
-        if (col.alpha > 0f) drawPath(path, col, alpha = alpha)
-    }
-    // Procedural texture (fur / grass / grain) sits OVER the fill, clipped to the region.
-    s.texture?.let { tex ->
-        clipPath(path) {
-            drawOGTexture(tex, minX, minY, (maxX - minX).coerceAtLeast(1e-3f), (maxY - minY).coerceAtLeast(1e-3f))
+    if (live) {
+        val geometry = remember { OGSceneRegionGeometry() }
+        Canvas(modifier) {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@Canvas
+            val tSec = localTime() / 1000f
+            val sceneBg = scene.motion?.backgroundAt(tSec) ?: background
+            if (sceneBg != null) drawRect(sceneBg)
+            val shapes = expanded.shapes
+            for (i in shapes.indices) drawOGSceneRegion(geometry, shapes[i].animatedAt(tSec), paints[i], w, h)
         }
+    } else {
+        Spacer(
+            modifier.drawWithCache {
+                val w = size.width
+                val h = size.height
+                val sized = w > 0f && h > 0f
+                val regions = if (!sized) emptyList() else expanded.shapes.mapIndexed { i, s ->
+                    OGSceneRegionGeometry().apply { set(s.points, w, h, paints[i]) }
+                }
+                onDrawBehind {
+                    if (!sized) return@onDrawBehind
+                    if (background != null) drawRect(background)
+                    for (i in regions.indices) drawOGSceneRegion(regions[i], paints[i], expanded.shapes[i].opacity)
+                }
+            },
+        )
     }
 }
