@@ -589,7 +589,7 @@ Every public entry point (composables, `Modifier.og*`, codec/preset objects, doc
 - `OGLensFlareSpec` — Lens flare — a central starburst glow with radiating arms and secondary bokeh discs along the optical axis.
 - `Modifier.ogVignette()` — Vignette — dark corner fade drawn over this composable's content.
 - `Modifier.ogChroma()` — Chromatic aberration — R/G/B channel separation applied over this composable's content.
-- `OGChromaView()`
+- `OGChromaView()` — Self-animating chromatic aberration over content: the R/G/B channels of whatever content draws are separated by spec,…
 - `Modifier.ogLightLeak()` — Light leak — a coloured radial glow bleeding from a corner/edge, drawn over content.
 - `OGLightLeakView()`
 - `Modifier.ogAnamorphic()` — Anamorphic lens streak — horizontal flare line drawn over content.
@@ -690,7 +690,7 @@ Every public entry point (composables, `Modifier.og*`, codec/preset objects, doc
 ### `com.solidkey.painpoints.reflection`
 - `OGReflection` — Presets and draw utilities for simulated surface reflections.
 - `Modifier.ogReflection()` — Apply a reflection band over this composable's content, clipped to shape.
-- `OGReflectionView()` — Animated reflection view — a Canvas that renders a living water or wet-floor ripple.
+- `OGReflectionView()` — Animated reflection view — a canvas that renders a living water or wet-floor ripple.
 - `OGReflectionSpec` — Simulated surface reflection — mirror, water, glass, or wet floor.
 
 ### `com.solidkey.painpoints.shape`

@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -87,3 +88,12 @@ class DiamondShape(private val cornerRadius: Dp = 0.dp) : Shape {
 
     override fun hashCode(): Int = cornerRadius.hashCode()
 }
+
+/**
+ * This shape's outline at [size] as a fresh [Path] (a copy, so the caller may keep or mutate it without
+ * touching the shape's own geometry). Meant for a `drawWithCache` block, where it runs once per size,
+ * not per frame: the light, material, reflection, skin-edge and soft-mask modifiers all build their
+ * clip silhouette with it.
+ */
+internal fun Shape.toPath(size: Size, layoutDirection: LayoutDirection, density: Density): Path =
+    Path().apply { addOutline(createOutline(size, layoutDirection, density)) }

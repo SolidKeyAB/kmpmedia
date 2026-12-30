@@ -3,9 +3,9 @@ package com.solidkey.painpoints.skin
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.RectangleShape
@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.shape.toPath
 import kotlinx.serialization.Serializable
 import kotlin.math.PI
 import kotlin.math.acos
@@ -70,17 +71,14 @@ data class OGSkinEdgeSpec(
 // ── Public API ──────────────────────────────────────────────────────────────────────────────────────
 
 /** Rim [shape]'s outline with [skin]'s raised 3-D protuberances, drawn **on top of** this composable's
- *  content. The bumps bulge outside the shape, so pad the composable or they clip at its bounds. */
+ *  content. The bumps bulge outside the shape, so pad the composable or they clip at its bounds. The
+ *  edge walk, bump lobes and their gradients are built once per size, not on every draw. */
 fun Modifier.ogSkinEdge(skin: OGSkinSpec, shape: Shape = RectangleShape, edge: OGSkinEdgeSpec = OGSkinEdgeSpec()): Modifier =
     this.drawWithCache {
-        val outline = when (val o = shape.createOutline(size, layoutDirection, this)) {
-            is Outline.Generic -> o.path
-            is Outline.Rectangle -> Path().apply { addRect(o.rect) }
-            is Outline.Rounded -> Path().apply { addRoundRect(o.roundRect) }
-        }
+        val bumps = skinEdgeBumps(shape.toPath(size, layoutDirection, this), skin, edge, size)
         onDrawWithContent {
             drawContent()
-            drawOGSkinEdge(outline, skin, edge)
+            drawEdgeBumps(bumps)
         }
     }
 
@@ -88,19 +86,33 @@ fun Modifier.ogSkinEdge(skin: OGSkinSpec, shape: Shape = RectangleShape, edge: O
  *  space). Call it after you've filled the shape — e.g. right after `drawPath(headPath, skinBrush)` —
  *  so the bumps sit on the rim. The bumps bulge outside the outline. */
 fun DrawScope.drawOGSkinEdge(outline: Path, skin: OGSkinSpec, edge: OGSkinEdgeSpec = OGSkinEdgeSpec()) {
+    drawEdgeBumps(skinEdgeBumps(outline, skin, edge, size))
+}
+
+/** One resolved bump of the rim: its [lobe] silhouette and the light→body→shadow [brush] filling it. */
+private class EdgeBump(val lobe: Path, val brush: Brush)
+
+private fun DrawScope.drawEdgeBumps(bumps: List<EdgeBump>) {
+    for (b in bumps) clipPath(b.lobe) { drawRect(brush = b.brush) }
+}
+
+/** Walk [outline]'s edge in an [area]-sized scope and resolve every bump of [skin]'s rim (spec sanitizing,
+ *  colour parsing, the `PathMeasure` walk, each lobe and its gradient) — the per-size work that
+ *  [Modifier.ogSkinEdge] caches so its draw only replays the result. */
+private fun skinEdgeBumps(outline: Path, skin: OGSkinSpec, edge: OGSkinEdgeSpec, area: Size): List<EdgeBump> {
     val s = skin.sanitized()
     val e = edge.sanitized()
     val base = s.base.toSpecColor() ?: Color(0xFF4E9A4E)
     val pattern = s.pattern.toSpecColor() ?: lerp(base, Color.Black, 0.3f)
     val highlight = s.highlight?.toSpecColor() ?: lerp(base, Color.White, 0.4f)
 
-    val short = min(size.width, size.height)
+    val short = min(area.width, area.height)
     val r0 = s.cell * short * 0.5f * e.bumpScale
-    if (r0 < 0.5f) return
+    if (r0 < 0.5f) return emptyList()
 
     val pm = PathMeasure().apply { setPath(outline, true) } // forceClosed: rim the whole silhouette
     val len = pm.length
-    if (len <= 0f) return
+    if (len <= 0f) return emptyList()
 
     val bounds = outline.getBounds()
     val cx = bounds.center.x
@@ -112,6 +124,7 @@ fun DrawScope.drawOGSkinEdge(outline: Path, skin: OGSkinSpec, edge: OGSkinEdgeSp
     // only the height varies, which keeps the valleys between bumps clean.
     val step = (2f * r0) / e.coverage
     val halfBase = step * 0.5f
+    val bumps = ArrayList<EdgeBump>()
     var d = halfBase
     var i = 0
     while (d < len) {
@@ -142,11 +155,12 @@ fun DrawScope.drawOGSkinEdge(outline: Path, skin: OGSkinSpec, edge: OGSkinEdgeSp
         val h = r0 * (0.55f + e.protrude) * mul * taper // how far this bump rises out of the edge
         val k = (0.2f + s.contrast * 0.4f + (hash2(i, 0, s.seed) - 0.5f) * s.roughness * 0.5f).coerceIn(0f, 1f)
         val body = jitterColor(lerp(base, pattern, k), highlight, pattern, hash2(i, 0, s.seed + 411), s.colorJitter)
-        drawEdgeBump(pos, tx, ty, nx, ny, halfBase, h, light, body, highlight)
+        edgeBump(pos, tx, ty, nx, ny, halfBase, h, light, body, highlight)?.let(bumps::add)
 
         d += step
         i++
     }
+    return bumps
 }
 
 // ── One raised bump of the skin edge ──────────────────────────────────────────────────────────────────
@@ -155,8 +169,9 @@ fun DrawScope.drawOGSkinEdge(outline: Path, skin: OGSkinSpec, edge: OGSkinEdgeSp
  *  `pos ± tangent·halfBase`) and whose top bulges OUT along the normal by [h]. It is filled with a
  *  directional light→body→shadow gradient (clipped to the lobe), so the lit face catches the light and
  *  the far face falls into shadow while the middle stays the skin's own colour — the lobe fuses with the
- *  body and the silhouette simply bulges. No circle, no outline: a bump on the skin, not a bead on it. */
-private fun DrawScope.drawEdgeBump(
+ *  body and the silhouette simply bulges. No circle, no outline: a bump on the skin, not a bead on it.
+ *  `null` for a bump too low to see. */
+private fun edgeBump(
     pos: Offset,
     tx: Float,
     ty: Float,
@@ -167,8 +182,8 @@ private fun DrawScope.drawEdgeBump(
     light: Offset,
     body: Color,
     highlight: Color,
-) {
-    if (h <= 0.5f) return
+): EdgeBump? {
+    if (h <= 0.5f) return null
     val baseL = Offset(pos.x - tx * halfBase, pos.y - ty * halfBase)
     val baseR = Offset(pos.x + tx * halfBase, pos.y + ty * halfBase)
     val apex = Offset(pos.x + nx * h, pos.y + ny * h)
@@ -184,13 +199,10 @@ private fun DrawScope.drawEdgeBump(
     val lit = lerp(highlight, Color.White, 0.18f)
     val shade = lerp(body, Color.Black, 0.30f)
     val span = halfBase + h
-    clipPath(lobe) {
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = listOf(lit, body, shade),
-                start = Offset(pos.x + light.x * span, pos.y + light.y * span),
-                end = Offset(pos.x - light.x * span, pos.y - light.y * span),
-            ),
-        )
-    }
+    val brush = Brush.linearGradient(
+        colors = listOf(lit, body, shade),
+        start = Offset(pos.x + light.x * span, pos.y + light.y * span),
+        end = Offset(pos.x - light.x * span, pos.y - light.y * span),
+    )
+    return EdgeBump(lobe, brush)
 }

@@ -128,4 +128,18 @@ class OGReflectionTest {
         assertEquals(0f, dx, 0.001f)
         assertEquals(1f, dy, 0.001f)
     }
+
+    // ── isRippling (gates OGReflectionView's frame clock) ────────────────────────────────────────────
+
+    @Test
+    fun isRippling_onlyForVisibleRipple() {
+        assertTrue(OGReflection.WATER_CALM.sanitized().isRippling)
+        assertTrue(OGReflection.WET_PAVEMENT.sanitized().isRippling)
+        // mirror / glass derive ripple 0; a 0.05 ripple is below the draw threshold
+        assertFalse(OGReflection.FLAT_MIRROR.sanitized().isRippling)
+        assertFalse(OGReflection.GLASS_PANE.sanitized().isRippling)
+        assertFalse(OGReflection.POLISHED_FLOOR.sanitized().isRippling)
+        // a rippling spec at zero intensity draws nothing at all
+        assertFalse(OGReflection.WATER_CHOPPY.copy(intensity = 0f).sanitized().isRippling)
+    }
 }

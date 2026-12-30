@@ -6,7 +6,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -15,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import com.solidkey.painpoints.ai.OGAiVector
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.shape.toPath
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
@@ -81,6 +81,23 @@ object OGMaterial {
     val metalPresets: Map<String, OGMetalSpec> = listOf(SILVER, GOLD, COPPER, BRUSHED_STEEL, ROSE_GOLD).associateBy { it.name!! }
 }
 
+// ── Shared applier plumbing ──────────────────────────────────────────────────────────────────────────
+
+/** A material resolved over an outline: everything per-spec (sanitize, colour parsing, gradients,
+ *  strokes) is done when it is built, so the returned draw only replays it. `null` = draws nothing. */
+private typealias OGMaterialPaint = (DrawScope.() -> Unit)?
+
+/** Lay the paint [build] resolves over this composable's content, clipped to [shape]. The silhouette and
+ *  the paint are built once per size in the `drawWithCache` block, not on every draw. */
+private fun Modifier.ogMaterialLayer(shape: Shape, build: (outline: Path) -> OGMaterialPaint): Modifier =
+    this.drawWithCache {
+        val paint = build(shape.toPath(size, layoutDirection, this))
+        onDrawWithContent {
+            drawContent()
+            paint?.invoke(this)
+        }
+    }
+
 // ── DrawScope: surface specular highlight ────────────────────────────────────────────────────────────
 
 /**
@@ -90,41 +107,37 @@ object OGMaterial {
  * form-shade.
  */
 fun DrawScope.drawOGSurface(outline: Path, surface: OGSurfaceSpec) {
+    ogSurfacePaint(outline, surface)?.invoke(this)
+}
+
+private fun ogSurfacePaint(outline: Path, surface: OGSurfaceSpec): OGMaterialPaint {
     val s = surface.sanitized()
-    if (s.isIdentity) return
+    if (s.isIdentity) return null
     val b = outline.getBounds()
-    if (b.width <= 0f || b.height <= 0f) return
+    if (b.width <= 0f || b.height <= 0f) return null
     val span = 0.5f * hypot(b.width, b.height)
     val c = b.center
     val dir = s.lightDirection()
     val litPt = Offset(c.x + dir.x * span * 0.6f, c.y + dir.y * span * 0.6f)
     val radius = (s.specularSize * span).coerceAtLeast(1f)
     val tint = s.specularColor.toSpecColor() ?: Color.White
-    clipPath(outline) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                0f    to tint.copy(alpha = s.specularIntensity),
-                0.5f  to tint.copy(alpha = s.specularIntensity * 0.3f),
-                1f    to tint.copy(alpha = 0f),
-                center = litPt,
-                radius = radius,
-            ),
-            radius = radius,
-            center = litPt,
-            blendMode = BlendMode.Screen,
-        )
+    val brush = Brush.radialGradient(
+        0f    to tint.copy(alpha = s.specularIntensity),
+        0.5f  to tint.copy(alpha = s.specularIntensity * 0.3f),
+        1f    to tint.copy(alpha = 0f),
+        center = litPt,
+        radius = radius,
+    )
+    return {
+        clipPath(outline) {
+            drawCircle(brush = brush, radius = radius, center = litPt, blendMode = BlendMode.Screen)
+        }
     }
 }
 
 /** Apply [surface] finish highlight on top of this composable's content, clipped to [shape]. */
 fun Modifier.ogSurface(surface: OGSurfaceSpec, shape: Shape = RectangleShape): Modifier =
-    this.drawWithCache {
-        val outline = shapeToPath(shape, this)
-        onDrawWithContent {
-            drawContent()
-            drawOGSurface(outline, surface)
-        }
-    }
+    ogMaterialLayer(shape) { ogSurfacePaint(it, surface) }
 
 // ── DrawScope: iridescence ───────────────────────────────────────────────────────────────────────────
 
@@ -134,10 +147,14 @@ fun Modifier.ogSurface(surface: OGSurfaceSpec, shape: Shape = RectangleShape): M
  * it out; multiple gradient stops cycle the hue wheel so the transition stays perceptually smooth.
  */
 fun DrawScope.drawOGIridescence(outline: Path, iridescence: OGIridescenceSpec) {
+    ogIridescencePaint(outline, iridescence)?.invoke(this)
+}
+
+private fun ogIridescencePaint(outline: Path, iridescence: OGIridescenceSpec): OGMaterialPaint {
     val s = iridescence.sanitized()
-    if (s.isIdentity) return
+    if (s.isIdentity) return null
     val b = outline.getBounds()
-    if (b.width <= 0f || b.height <= 0f) return
+    if (b.width <= 0f || b.height <= 0f) return null
     val span = 0.5f * hypot(b.width, b.height)
     val c = b.center
     val dir = s.sweepDirection()
@@ -153,23 +170,17 @@ fun DrawScope.drawOGIridescence(outline: Path, iridescence: OGIridescenceSpec) {
             alpha      = s.intensity,
         )
     }
-    clipPath(outline) {
-        drawRect(
-            brush = Brush.linearGradient(colors = colors, start = start, end = end),
-            blendMode = BlendMode.Overlay,
-        )
+    val brush = Brush.linearGradient(colors = colors, start = start, end = end)
+    return {
+        clipPath(outline) {
+            drawRect(brush = brush, blendMode = BlendMode.Overlay)
+        }
     }
 }
 
 /** Apply iridescent colour-shift over this composable's content, clipped to [shape]. */
 fun Modifier.ogIridescence(iridescence: OGIridescenceSpec, shape: Shape = RectangleShape): Modifier =
-    this.drawWithCache {
-        val outline = shapeToPath(shape, this)
-        onDrawWithContent {
-            drawContent()
-            drawOGIridescence(outline, iridescence)
-        }
-    }
+    ogMaterialLayer(shape) { ogIridescencePaint(it, iridescence) }
 
 // ── DrawScope: translucency / subsurface scatter ─────────────────────────────────────────────────────
 
@@ -179,56 +190,52 @@ fun Modifier.ogIridescence(iridescence: OGIridescenceSpec, shape: Shape = Rectan
  * side. Screen-blended so it only brightens; call it after the form-shade for a correct layering.
  */
 fun DrawScope.drawOGTranslucency(outline: Path, translucency: OGTranslucencySpec) {
+    ogTranslucencyPaint(outline, translucency)?.invoke(this)
+}
+
+private fun ogTranslucencyPaint(outline: Path, translucency: OGTranslucencySpec): OGMaterialPaint {
     val s = translucency.sanitized()
-    if (s.isIdentity) return
+    if (s.isIdentity) return null
     val b = outline.getBounds()
-    if (b.width <= 0f || b.height <= 0f) return
+    if (b.width <= 0f || b.height <= 0f) return null
     val short = min(b.width, b.height)
     val tint = s.scatterColor.toSpecColor() ?: Color.White
     // Edge scatter: a wide inner stroke in scatterColor, only the inside-half visible through clipPath.
-    if (s.scatterIntensity > 0f) {
-        clipPath(outline) {
-            drawPath(
-                outline,
-                color = tint.copy(alpha = s.scatterIntensity),
-                style = Stroke(width = short * s.depth * 2f),
-                blendMode = BlendMode.Screen,
-            )
-        }
-    }
+    val scatterColor = tint.copy(alpha = s.scatterIntensity)
+    val scatterStroke = Stroke(width = short * s.depth * 2f)
     // Backlit rim: a thin gradient band on the rim side.
-    if (s.rimStrength > 0f) {
+    val rimBrush = if (s.rimStrength > 0f) {
         val span = 0.5f * hypot(b.width, b.height)
         val c = b.center
         val rimDir = s.rimDirection()
         val rimPt  = Offset(c.x + rimDir.x * span, c.y + rimDir.y * span)
         val darkPt = Offset(c.x - rimDir.x * span, c.y - rimDir.y * span)
-        clipPath(outline) {
-            drawPath(
-                outline,
-                brush = Brush.linearGradient(
-                    0f   to tint.copy(alpha = s.rimStrength),
-                    0.4f to tint.copy(alpha = 0f),
-                    1f   to tint.copy(alpha = 0f),
-                    start = rimPt,
-                    end   = darkPt,
-                ),
-                style = Stroke(width = short * 0.06f),
-                blendMode = BlendMode.Screen,
-            )
+        Brush.linearGradient(
+            0f   to tint.copy(alpha = s.rimStrength),
+            0.4f to tint.copy(alpha = 0f),
+            1f   to tint.copy(alpha = 0f),
+            start = rimPt,
+            end   = darkPt,
+        )
+    } else null
+    val rimStroke = Stroke(width = short * 0.06f)
+    return {
+        if (s.scatterIntensity > 0f) {
+            clipPath(outline) {
+                drawPath(outline, color = scatterColor, style = scatterStroke, blendMode = BlendMode.Screen)
+            }
+        }
+        if (rimBrush != null) {
+            clipPath(outline) {
+                drawPath(outline, brush = rimBrush, style = rimStroke, blendMode = BlendMode.Screen)
+            }
         }
     }
 }
 
 /** Apply subsurface edge glow + rim over this composable's content, clipped to [shape]. */
 fun Modifier.ogTranslucency(translucency: OGTranslucencySpec, shape: Shape = RectangleShape): Modifier =
-    this.drawWithCache {
-        val outline = shapeToPath(shape, this)
-        onDrawWithContent {
-            drawContent()
-            drawOGTranslucency(outline, translucency)
-        }
-    }
+    ogMaterialLayer(shape) { ogTranslucencyPaint(it, translucency) }
 
 // ── DrawScope: metal ─────────────────────────────────────────────────────────────────────────────────
 
@@ -238,10 +245,14 @@ fun Modifier.ogTranslucency(translucency: OGTranslucencySpec, shape: Shape = Rec
  * metal. Screen-blended over existing content; call after [drawOGSurface] when stacking both.
  */
 fun DrawScope.drawOGMetal(outline: Path, metal: OGMetalSpec) {
+    ogMetalPaint(outline, metal)?.invoke(this)
+}
+
+private fun ogMetalPaint(outline: Path, metal: OGMetalSpec): OGMaterialPaint {
     val s = metal.sanitized()
-    if (s.isIdentity) return
+    if (s.isIdentity) return null
     val b = outline.getBounds()
-    if (b.width <= 0f || b.height <= 0f) return
+    if (b.width <= 0f || b.height <= 0f) return null
     val span = 0.5f * hypot(b.width, b.height)
     val c = b.center
     val dir = s.lightDirection()
@@ -251,95 +262,74 @@ fun DrawScope.drawOGMetal(outline: Path, metal: OGMetalSpec) {
     val light  = base.lighten(0.45f * s.reflectivity)
     val dark   = base.darken(0.35f * s.reflectivity)
 
-    clipPath(outline) {
-        if (s.anisotropy < 0.05f) {
-            // Polished: smooth lit→dark→mid-tone bands (a natural metallic reflection gradient).
-            drawRect(
-                brush = Brush.linearGradient(
-                    0f    to light.copy(alpha = 0.85f * s.reflectivity),
-                    0.35f to dark.copy(alpha = 0.6f * s.reflectivity),
-                    0.65f to light.copy(alpha = 0.5f * s.reflectivity),
-                    1f    to dark.copy(alpha = 0.3f * s.reflectivity),
-                    start = litPt,
-                    end   = darkPt,
-                ),
-                blendMode = BlendMode.Overlay,
-            )
-            // Tight specular highlight.
-            val specRadius = span * 0.12f * (1f - s.reflectivity * 0.5f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0f   to light.copy(alpha = s.reflectivity),
-                    0.5f to light.copy(alpha = s.reflectivity * 0.2f),
-                    1f   to light.copy(alpha = 0f),
-                    center = Offset(c.x + dir.x * span * 0.55f, c.y + dir.y * span * 0.55f),
-                    radius = specRadius.coerceAtLeast(1f),
-                ),
-                radius = specRadius.coerceAtLeast(1f),
-                center = Offset(c.x + dir.x * span * 0.55f, c.y + dir.y * span * 0.55f),
-                blendMode = BlendMode.Screen,
-            )
-        } else {
-            // Brushed: anisotropic fine-line gradient perpendicular to the brush direction, then soft spec.
-            val brushDir  = s.brushDirection()
-            // gradient direction is perpendicular to the brush direction
-            val perpStart = Offset(c.x + brushDir.y * span, c.y - brushDir.x * span)
-            val perpEnd   = Offset(c.x - brushDir.y * span, c.y + brushDir.x * span)
-            val lineCount = 24
-            val stops = buildList {
-                for (i in 0 until lineCount) {
-                    val t = i / lineCount.toFloat()
-                    val isLight = i % 2 == 0
-                    val bandColor = if (isLight) light else dark
-                    add(t to bandColor.copy(alpha = s.anisotropy * s.reflectivity * 0.7f))
-                }
-                add(1f to dark.copy(alpha = s.anisotropy * s.reflectivity * 0.4f))
+    val bandBrush: Brush
+    val specBrush: Brush
+    val specRadius: Float
+    val specCenter: Offset
+    if (s.anisotropy < 0.05f) {
+        // Polished: smooth lit→dark→mid-tone bands (a natural metallic reflection gradient).
+        bandBrush = Brush.linearGradient(
+            0f    to light.copy(alpha = 0.85f * s.reflectivity),
+            0.35f to dark.copy(alpha = 0.6f * s.reflectivity),
+            0.65f to light.copy(alpha = 0.5f * s.reflectivity),
+            1f    to dark.copy(alpha = 0.3f * s.reflectivity),
+            start = litPt,
+            end   = darkPt,
+        )
+        // Tight specular highlight.
+        specRadius = (span * 0.12f * (1f - s.reflectivity * 0.5f)).coerceAtLeast(1f)
+        specCenter = Offset(c.x + dir.x * span * 0.55f, c.y + dir.y * span * 0.55f)
+        specBrush = Brush.radialGradient(
+            0f   to light.copy(alpha = s.reflectivity),
+            0.5f to light.copy(alpha = s.reflectivity * 0.2f),
+            1f   to light.copy(alpha = 0f),
+            center = specCenter,
+            radius = specRadius,
+        )
+    } else {
+        // Brushed: anisotropic fine-line gradient perpendicular to the brush direction, then soft spec.
+        val brushDir  = s.brushDirection()
+        // gradient direction is perpendicular to the brush direction
+        val perpStart = Offset(c.x + brushDir.y * span, c.y - brushDir.x * span)
+        val perpEnd   = Offset(c.x - brushDir.y * span, c.y + brushDir.x * span)
+        val lineCount = 24
+        val stops = buildList {
+            for (i in 0 until lineCount) {
+                val t = i / lineCount.toFloat()
+                val isLight = i % 2 == 0
+                val bandColor = if (isLight) light else dark
+                add(t to bandColor.copy(alpha = s.anisotropy * s.reflectivity * 0.7f))
             }
-            drawRect(
-                brush = Brush.linearGradient(
-                    colorStops = stops.toTypedArray(),
-                    start = perpStart,
-                    end   = perpEnd,
-                ),
-                blendMode = BlendMode.Overlay,
-            )
-            // Softer wide specular for brushed.
-            val specRadius = span * 0.3f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0f   to light.copy(alpha = s.reflectivity * 0.5f),
-                    1f   to light.copy(alpha = 0f),
-                    center = Offset(c.x + dir.x * span * 0.4f, c.y + dir.y * span * 0.4f),
-                    radius = specRadius.coerceAtLeast(1f),
-                ),
-                radius = specRadius.coerceAtLeast(1f),
-                center = Offset(c.x + dir.x * span * 0.4f, c.y + dir.y * span * 0.4f),
-                blendMode = BlendMode.Screen,
-            )
+            add(1f to dark.copy(alpha = s.anisotropy * s.reflectivity * 0.4f))
+        }
+        bandBrush = Brush.linearGradient(
+            colorStops = stops.toTypedArray(),
+            start = perpStart,
+            end   = perpEnd,
+        )
+        // Softer wide specular for brushed.
+        specRadius = (span * 0.3f).coerceAtLeast(1f)
+        specCenter = Offset(c.x + dir.x * span * 0.4f, c.y + dir.y * span * 0.4f)
+        specBrush = Brush.radialGradient(
+            0f   to light.copy(alpha = s.reflectivity * 0.5f),
+            1f   to light.copy(alpha = 0f),
+            center = specCenter,
+            radius = specRadius,
+        )
+    }
+    return {
+        clipPath(outline) {
+            drawRect(brush = bandBrush, blendMode = BlendMode.Overlay)
+            drawCircle(brush = specBrush, radius = specRadius, center = specCenter, blendMode = BlendMode.Screen)
         }
     }
 }
 
 /** Apply a metallic surface treatment over this composable's content, clipped to [shape]. */
 fun Modifier.ogMetal(metal: OGMetalSpec, shape: Shape = RectangleShape): Modifier =
-    this.drawWithCache {
-        val outline = shapeToPath(shape, this)
-        onDrawWithContent {
-            drawContent()
-            drawOGMetal(outline, metal)
-        }
-    }
+    ogMaterialLayer(shape) { ogMetalPaint(it, metal) }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────────
-
-private fun androidx.compose.ui.draw.CacheDrawScope.shapeToPath(
-    shape: Shape,
-    density: androidx.compose.ui.unit.Density,
-): Path = when (val o = shape.createOutline(size, layoutDirection, density)) {
-    is Outline.Generic   -> o.path
-    is Outline.Rectangle -> Path().apply { addRect(o.rect) }
-    is Outline.Rounded   -> Path().apply { addRoundRect(o.roundRect) }
-}
 
 /** HSL to Compose [Color]. Hue in degrees; saturation, lightness, alpha in `0..1`. */
 internal fun colorFromHsl(hue: Float, saturation: Float, lightness: Float, alpha: Float = 1f): Color {
