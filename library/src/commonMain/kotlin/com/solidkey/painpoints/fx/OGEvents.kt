@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,10 +40,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.DrawTransform
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -737,6 +743,10 @@ object OGEvents {
         val rainParticles = remember {
             OGParticles.RAIN.copy(maxParticles = 250, emissionRate = 180f, speed = 1.4f)
         }
+        val innerRing = remember { OGShockwaveSpec(color = "#FFF59D", maxRadius = 0.22f, ringWidth = 0.018f, alpha = 0.95f) }
+        val outerRing = remember { OGShockwaveSpec(color = "#FFE082", maxRadius = 0.44f, ringWidth = 0.026f, alpha = 0.72f) }
+        // Flips once: the only progress-derived value composition needs.
+        val preCharging by remember(progress, tImpact) { derivedStateOf { progress.value < tImpact + 0.04f } }
 
         LaunchedEffect(seed, playing) {
             if (!playing) return@LaunchedEffect
@@ -756,73 +766,64 @@ object OGEvents {
             progress.animateTo(1f, tween(durationMs.toInt(), easing = LinearEasing))
         }
 
-        val p = progress.value
-
-        // Seismic camera trauma at strike impact (quadratic punch)
-        val impactP = nfSmooth(tImpact, tImpact + 0.16f, p)
-        val impactShake = ((1f - impactP) * (if (p >= tImpact && p < tImpact + 0.20f) 1f else 0f)).coerceIn(0f, 1f)
-        val shakeTrauma = impactShake * impactShake
-        val shakeJoltX = sin(p * 320f) * 28f * shakeTrauma
-        val shakeJoltY = cos(p * 260f) * 18f * shakeTrauma
-        val shakeTilt = sin(p * 190f) * 3.5f * shakeTrauma
-
+        // Progress is read only in draw / layer lambdas below, so the event never recomposes per frame.
         Box(
-            modifier.fillMaxSize().graphicsLayer {
-                alpha = 1f - nfSmooth(0.92f, 1f, p)
-                translationX = shakeJoltX
-                translationY = shakeJoltY
-                rotationZ = shakeTilt
-            }.clipToBounds(),
+            modifier.fillMaxSize().ogEventRoot(
+                alpha = { 1f - nfSmooth(0.92f, 1f, progress.value) },
+            ) {
+                // Seismic camera trauma at strike impact (quadratic punch)
+                val p = progress.value
+                val impactP = nfSmooth(tImpact, tImpact + 0.16f, p)
+                val impactShake = ((1f - impactP) * (if (p >= tImpact && p < tImpact + 0.20f) 1f else 0f)).coerceIn(0f, 1f)
+                val shakeTrauma = impactShake * impactShake
+                translate(sin(p * 320f) * 28f * shakeTrauma, cos(p * 260f) * 18f * shakeTrauma)
+                rotate(degrees = sin(p * 190f) * 3.5f * shakeTrauma)
+            },
         ) {
             // Torrential background rain
             OGParticleView(rainParticles, Modifier.fillMaxSize(), playing = playing)
 
-            // PRE-IMPACT: sky floods golden
-            Box(
-                Modifier.fillMaxSize().graphicsLayer {
+            // Full-screen washes, one Canvas (same stacking as separate alpha layers):
+            Canvas(Modifier.fillMaxSize()) {
+                val p = progress.value
+                // PRE-IMPACT: sky floods golden
+                drawRect(
+                    Color(0xFFFFD600),
                     alpha = nfSmooth(0f, tImpact * 0.55f, p) *
-                        (1f - nfSmooth(tImpact - 0.008f, tImpact + 0.002f, p)) * 0.12f
-                }.background(Color(0xFFFFD600))
-            )
-
-            // IMPACT: ONE-FRAME pure-white freeze-frame flash
-            Box(
-                Modifier.fillMaxSize().graphicsLayer {
+                        (1f - nfSmooth(tImpact - 0.008f, tImpact + 0.002f, p)) * 0.12f,
+                )
+                // IMPACT: ONE-FRAME pure-white freeze-frame flash
+                drawRect(
+                    Color(0xFFFFFFFF),
                     alpha = (nfSmooth(tImpact - 0.004f, tImpact + 0.002f, p) *
-                        (1f - nfSmooth(tImpact + 0.008f, tImpact + 0.060f, p))).coerceIn(0f, 1f)
-                }.background(Color(0xFFFFFFFF))
-            )
-
-            // BURN: faint warm orange wash as the tile blazes
-            Box(
-                Modifier.fillMaxSize().graphicsLayer {
-                    alpha = nfSmooth(tBurn, tBurn + 0.10f, p) * 0.06f
-                }.background(Color(0xFFFF8C00))
-            )
+                        (1f - nfSmooth(tImpact + 0.008f, tImpact + 0.060f, p))).coerceIn(0f, 1f),
+                )
+                // BURN: faint warm orange wash as the tile blazes
+                drawRect(Color(0xFFFF8C00), alpha = nfSmooth(tBurn, tBurn + 0.10f, p) * 0.06f)
+            }
 
             // Upward static pre-charge sparks
-            OGParticleView(preChargeSparks, Modifier.fillMaxSize(), playing = p < tImpact + 0.04f)
+            OGParticleView(preChargeSparks, Modifier.fillMaxSize(), playing = preCharging)
 
             // IMPACT: lightning bolt + sparks + sparkles (pure fractal bolt, no thick worm ribbon)
             OGLightningView(mainBolt, Modifier.fillMaxSize(), playing = striking)
             OGParticleView(impactSparks, Modifier.fillMaxSize(), playing = striking)
             OGParticleView(impactSparkles, Modifier.fillMaxSize(), playing = striking)
 
-            // Overexposure flash bloom
-            Box(
-                Modifier.fillMaxSize().graphicsLayer {
+            // Overexposure flash bloom, then shockwave rings & radial letter bursts
+            Canvas(Modifier.fillMaxSize()) {
+                val p = progress.value
+                drawRect(
+                    Color.White,
                     alpha = (nfSmooth(tImpact, tImpact + 50f / durationMs, p) *
                         (1f - nfSmooth(tImpact + 50f / durationMs, tImpact + 150f / durationMs, p)))
-                        .coerceIn(0f, 1f)
-                }.background(Color.White)
-            )
+                        .coerceIn(0f, 1f),
+                )
 
-            // Shockwave rings & radial letter bursts
-            Canvas(Modifier.fillMaxSize()) {
                 val ring1 = nfSmooth(tImpact, tImpact + 380f / durationMs, p)
                 val ring2 = nfSmooth(tImpact, tImpact + 700f / durationMs, p)
-                drawOGShockwaveFrame(OGShockwaveSpec(color = "#FFF59D", maxRadius = 0.22f, ringWidth = 0.018f, alpha = 0.95f), cx, cy, ring1)
-                drawOGShockwaveFrame(OGShockwaveSpec(color = "#FFE082", maxRadius = 0.44f, ringWidth = 0.026f, alpha = 0.72f), cx, cy, ring2)
+                drawOGShockwaveFrame(innerRing, cx, cy, ring1)
+                drawOGShockwaveFrame(outerRing, cx, cy, ring2)
 
                 // ── Struck Tile Electrocution & Scorching ─────────────────────────
                 val strikeOccurred = p >= tImpact
@@ -1024,7 +1025,10 @@ object OGEvents {
                             y = maxHeight * cy + tH * 0.45f - flameH * 0.88f,
                         )
                         .width(flameW).height(flameH)
-                        .graphicsLayer { alpha = nfSmooth(tBurn, tBurn + 0.08f, p) * (1f - nfSmooth(0.82f, 0.96f, p)) },
+                        .graphicsLayer {
+                            val p = progress.value
+                            alpha = nfSmooth(tBurn, tBurn + 0.08f, p) * (1f - nfSmooth(0.82f, 0.96f, p))
+                        },
                 ) {
                     OGFlameView(burnFlame, Modifier.fillMaxSize(), playing = burning)
                 }
@@ -1042,6 +1046,10 @@ object OGEvents {
      * - Physical swallow flow: tile shudders, tilts, plunges down with gravity acceleration, shrinks in perspective,
      *   darkens into pure black as subterranean shadow engulfs it, and slips behind the front rock lip into the dark abyss.
      * - Rising dust plumes, tumbling rock debris, and dual-phase seismic camera trauma.
+     *
+     * @param cameraShake jolt the whole view with the seismic tremor (a small shake that builds as the
+     *   fault cracks and dies down after the rupture). Off by default so the board stays put; the shake is
+     *   applied in the draw phase, so it costs no recomposition or layout pass.
      */
     @Composable
     fun Earthquake(
@@ -1185,6 +1193,7 @@ object OGEvents {
                 minorCracks = minorCracks,
                 riftReach = riftReach,
                 riftHalfMax = riftHalfMax,
+                riftNodes = faultNodes.filter { kotlin.math.abs(it.s) <= riftReach },
             )
         }
 
@@ -1213,58 +1222,38 @@ object OGEvents {
             onDone?.invoke()
         }
 
-        val p = progress.value
-        val fadeAlpha = (1f - nfSmooth(0.90f, 0.99f, p)).coerceIn(0f, 1f)
-
-        // Camera tremor (only if requested)
-        val seismicTrauma = nfSmooth(0.08f, 0.28f, p) * (1f - nfSmooth(0.70f, 0.92f, p))
-        val camJoltX = if (!cameraShake || seismicTrauma < 0.01f) 0f else sin(p * 70f * PI.toFloat()) * 4.5f * seismicTrauma
-        val camJoltY = if (!cameraShake || seismicTrauma < 0.01f) 0f else cos(p * 55f * PI.toFloat()) * 3.5f * seismicTrauma
-
-        Box(modifier.fillMaxSize()) {
+        // Progress is read only in draw / layer lambdas below, so the event never recomposes per frame.
+        Box(
+            modifier.fillMaxSize().ogDrawPhaseTransform {
+                if (!cameraShake) return@ogDrawPhaseTransform
+                // Camera tremor (only if requested)
+                val p = progress.value
+                val seismicTrauma = nfSmooth(0.08f, 0.28f, p) * (1f - nfSmooth(0.70f, 0.92f, p))
+                if (seismicTrauma >= 0.01f) {
+                    translate(
+                        sin(p * 70f * PI.toFloat()) * 4.5f * seismicTrauma,
+                        cos(p * 55f * PI.toFloat()) * 3.5f * seismicTrauma,
+                    )
+                }
+            },
+        ) {
             val originX = cx
             val originY = cy
 
-            val crackProp = nfSmooth(0.14f, 0.38f, p)
-            val riftOpen = nfSmooth(0.26f, 0.46f, p)
-
             // ── LAYER 1: Subterranean Chasm Abyss (BEHIND the falling tile) ───────────────
+            val chasmPath = remember { Path() }
             Canvas(Modifier.fillMaxSize()) {
-                val bW = size.width
-                val bH = size.height
+                val p = progress.value
+                val fadeAlpha = quakeFade(p)
+                val riftOpen = quakeRiftOpen(p)
 
                 if (riftOpen > 0.01f) {
-                    val riftNodes = faultGeometry.nodes.filter { kotlin.math.abs(it.s) <= faultGeometry.riftReach }
-                    if (riftNodes.size >= 2) {
-                        val riftPath = Path()
-                        // Negative edge along normal
-                        riftNodes.forEachIndexed { i, node ->
-                            val absS = kotlin.math.abs(node.s)
-                            val normS = absS / faultGeometry.riftReach
-                            val env = (1f - normS * normS)
-                            val currentHalf = faultGeometry.riftHalfMax * env * riftOpen
-                            val px = (node.basePt.x - faultGeometry.nDir.x * currentHalf) * bW
-                            val py = (node.basePt.y - faultGeometry.nDir.y * currentHalf) * bH
-                            if (i == 0) riftPath.moveTo(px, py) else riftPath.lineTo(px, py)
-                        }
-                        // Positive edge along normal in reverse
-                        for (i in riftNodes.indices.reversed()) {
-                            val node = riftNodes[i]
-                            val absS = kotlin.math.abs(node.s)
-                            val normS = absS / faultGeometry.riftReach
-                            val env = (1f - normS * normS)
-                            val currentHalf = faultGeometry.riftHalfMax * env * riftOpen
-                            val px = (node.basePt.x + faultGeometry.nDir.x * currentHalf) * bW
-                            val py = (node.basePt.y + faultGeometry.nDir.y * currentHalf) * bH
-                            riftPath.lineTo(px, py)
-                        }
-                        riftPath.close()
-
+                    if (faultGeometry.riftPathInto(chasmPath, riftOpen, size.width, size.height)) {
                         // Dark subterranean depth void interior
-                        drawPath(riftPath, color = Color.Black.copy(alpha = fadeAlpha))
+                        drawPath(chasmPath, color = Color.Black.copy(alpha = fadeAlpha))
                         // Subtle dark rock-earth edge depth
                         drawPath(
-                            riftPath,
+                            chasmPath,
                             color = Color(0xFF140A05).copy(alpha = riftOpen * 0.70f * fadeAlpha),
                             style = Stroke(width = 2.5f, cap = StrokeCap.Square),
                         )
@@ -1282,82 +1271,29 @@ object OGEvents {
             }
 
             // ── LAYER 2: The Falling Tile (Clipped to rift so it never spills out) ─────────
+            val clipRiftPath = remember { Path() }
+            val tileLayer = rememberGraphicsLayer()
+            val tileVisible by remember(progress) { derivedStateOf { quakeTileAlpha(progress.value) > 0.005f } }
             val density = LocalDensity.current
+            val tremorXPx = with(density) { 1.8.dp.toPx() }
+            val tremorYPx = with(density) { 1.2.dp.toPx() }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val bW = maxWidth
                 val bH = maxHeight
                 val tW = bW * tileWidth
                 val tH = bH * tileHeight
 
-                val bW_px = with(density) { bW.toPx() }
-                val bH_px = with(density) { bH.toPx() }
-
-                // Construct rift clipping path in screen pixels
-                val riftPath = remember(riftOpen, bW_px, bH_px) {
-                    if (riftOpen <= 0.01f) null
-                    else {
-                        val riftNodes = faultGeometry.nodes.filter { kotlin.math.abs(it.s) <= faultGeometry.riftReach }
-                        if (riftNodes.size < 2) null
-                        else {
-                            val path = Path()
-                            riftNodes.forEachIndexed { i, node ->
-                                val absS = kotlin.math.abs(node.s)
-                                val normS = absS / faultGeometry.riftReach
-                                val env = (1f - normS * normS)
-                                val currentHalf = faultGeometry.riftHalfMax * env * riftOpen
-                                val px = (node.basePt.x - faultGeometry.nDir.x * currentHalf) * bW_px
-                                val py = (node.basePt.y - faultGeometry.nDir.y * currentHalf) * bH_px
-                                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-                            }
-                            for (i in riftNodes.indices.reversed()) {
-                                val node = riftNodes[i]
-                                val absS = kotlin.math.abs(node.s)
-                                val normS = absS / faultGeometry.riftReach
-                                val env = (1f - normS * normS)
-                                val currentHalf = faultGeometry.riftHalfMax * env * riftOpen
-                                val px = (node.basePt.x + faultGeometry.nDir.x * currentHalf) * bW_px
-                                val py = (node.basePt.y + faultGeometry.nDir.y * currentHalf) * bH_px
-                                path.lineTo(px, py)
-                            }
-                            path.close()
-                            path
-                        }
-                    }
-                }
-
-                // P-wave subtle tremor before plunge
-                val tremorEnv = nfSmooth(0.12f, 0.28f, p) * (1f - nfSmooth(0.34f, 0.42f, p))
-                val tileTremorX = sin(p * 280f) * with(density) { 1.8.dp.toPx() } * tremorEnv
-                val tileTremorY = cos(p * 240f) * with(density) { 1.2.dp.toPx() } * tremorEnv
-
-                // Plunge physics: starts as rift opens at p=0.38, tumbling & falling directly into screen depth
-                val plungeP = ((p - 0.38f) / 0.44f).coerceIn(0f, 1f)
-                val dropCurve = plungeP * plungeP * (1.10f - 0.10f * plungeP)
-
-                // Anchored directly at epicenter without 3D translation drift outside hole
-                val transX = tileTremorX * (1f - plungeP)
-                val transY = tileTremorY * (1f - plungeP)
-
-                // Shrinks directly into the screen (Z-depth perspective into the abyss)
-                val scale = if (p < 0.38f) 1f else (1f - dropCurve * 0.94f).coerceAtLeast(0.06f)
-
-                // Rolling directly into the screen with subtle physical wobble
-                val rotZ = if (p < 0.38f) 0f else (dropCurve * 85f)
-                val rotX = if (p < 0.38f) 0f else sin(plungeP * 4f) * 6f * (1f - plungeP)
-                val rotY = if (p < 0.38f) 0f else cos(plungeP * 4f) * 6f * (1f - plungeP)
-
-                // Shadow overlay: gradually envelops the tile in subterranean darkness as it sinks
-                val darkAlpha = if (p < 0.40f) 0f else (plungeP * 1.25f).coerceIn(0f, 0.95f)
-                // Visible tile alpha: remains visible throughout descent, fading at the deep bottom
-                val tileAlpha = if (plungeP < 0.85f) 1f else (1f - ((plungeP - 0.85f) / 0.15f).coerceIn(0f, 1f))
-
-                if (tileAlpha > 0.005f) {
+                if (tileVisible) {
                     Box(
                         Modifier
                             .fillMaxSize()
                             .drawWithContent {
-                                if (p >= 0.38f && riftPath != null) {
-                                    clipPath(riftPath) {
+                                val p = progress.value
+                                val riftOpen = quakeRiftOpen(p)
+                                if (p >= 0.38f && riftOpen > 0.01f &&
+                                    faultGeometry.riftPathInto(clipRiftPath, riftOpen, size.width, size.height)
+                                ) {
+                                    clipPath(clipRiftPath) {
                                         this@drawWithContent.drawContent()
                                     }
                                 } else {
@@ -1373,15 +1309,44 @@ object OGEvents {
                                 )
                                 .width(tW)
                                 .height(tH)
-                                .graphicsLayer {
-                                    translationX = transX
-                                    translationY = transY
+                                .ogDrawPhaseLayer(
+                                    tileLayer,
+                                    overlay = {
+                                        // Shadow overlay: gradually envelops the tile in subterranean darkness as it sinks
+                                        val p = progress.value
+                                        val plungeP = ((p - 0.38f) / 0.44f).coerceIn(0f, 1f)
+                                        val darkAlpha = if (p < 0.40f) 0f else (plungeP * 1.25f).coerceIn(0f, 0.95f)
+                                        if (darkAlpha > 0.01f) {
+                                            drawRoundRect(Color.Black.copy(alpha = darkAlpha), cornerRadius = CornerRadius(3.dp.toPx()))
+                                        }
+                                    },
+                                ) {
+                                    val p = progress.value
+                                    // P-wave subtle tremor before plunge
+                                    val tremorEnv = nfSmooth(0.12f, 0.28f, p) * (1f - nfSmooth(0.34f, 0.42f, p))
+                                    val tileTremorX = sin(p * 280f) * tremorXPx * tremorEnv
+                                    val tileTremorY = cos(p * 240f) * tremorYPx * tremorEnv
+
+                                    // Plunge physics: starts as rift opens at p=0.38, tumbling & falling directly into screen depth
+                                    val plungeP = ((p - 0.38f) / 0.44f).coerceIn(0f, 1f)
+                                    val dropCurve = plungeP * plungeP * (1.10f - 0.10f * plungeP)
+
+                                    // Anchored directly at epicenter without 3D translation drift outside hole
+                                    translationX = tileTremorX * (1f - plungeP)
+                                    translationY = tileTremorY * (1f - plungeP)
+
+                                    // Shrinks directly into the screen (Z-depth perspective into the abyss)
+                                    val scale = if (p < 0.38f) 1f else (1f - dropCurve * 0.94f).coerceAtLeast(0.06f)
                                     scaleX = scale
                                     scaleY = scale
-                                    rotationX = rotX
-                                    rotationZ = rotZ
-                                    rotationY = rotY
-                                    alpha = tileAlpha
+
+                                    // Rolling directly into the screen with subtle physical wobble
+                                    rotationX = if (p < 0.38f) 0f else sin(plungeP * 4f) * 6f * (1f - plungeP)
+                                    rotationZ = if (p < 0.38f) 0f else (dropCurve * 85f)
+                                    rotationY = if (p < 0.38f) 0f else cos(plungeP * 4f) * 6f * (1f - plungeP)
+
+                                    // Visible tile alpha: remains visible throughout descent, fading at the deep bottom
+                                    alpha = quakeTileAlpha(p)
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1389,13 +1354,6 @@ object OGEvents {
                                 tileContent()
                             } else {
                                 DefaultQuakeTile()
-                            }
-                            if (darkAlpha > 0.01f) {
-                                Box(
-                                    Modifier.fillMaxSize()
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(Color.Black.copy(alpha = darkAlpha)),
-                                )
                             }
                         }
                     }
@@ -1406,6 +1364,10 @@ object OGEvents {
             Canvas(Modifier.fillMaxSize()) {
                 val bW = size.width
                 val bH = size.height
+                val p = progress.value
+                val fadeAlpha = quakeFade(p)
+                val crackProp = nfSmooth(0.14f, 0.38f, p)
+                val riftOpen = quakeRiftOpen(p)
 
                 fun drawSharpCrackSegment(p1: Offset, p2: Offset, width: Float) {
                     val hlOffset = Offset(0.6f, -0.6f)
@@ -1614,21 +1576,21 @@ object OGEvents {
             onDone?.invoke()
         }
 
-        val p = progress.value
-
-        // Tidal surge heave (camera undulates gently with the rising flood mass)
-        val heaveY = sin(p * 5f * PI.toFloat()) * 8f * nfSmooth(0.08f, 0.40f, p) * (1f - nfSmooth(0.82f, 1f, p))
-
+        // Progress is read only in draw / layer lambdas below, so the event never recomposes per frame.
         Box(
-            modifier.fillMaxSize().graphicsLayer {
-                alpha = nfSmooth(0f, 0.05f, p) * (1f - nfSmooth(0.88f, 1f, p))
-                translationY = heaveY
-            }.clipToBounds(),
+            modifier.fillMaxSize().ogEventRoot(
+                alpha = { val p = progress.value; nfSmooth(0f, 0.05f, p) * (1f - nfSmooth(0.88f, 1f, p)) },
+            ) {
+                // Tidal surge heave (camera undulates gently with the rising flood mass)
+                val p = progress.value
+                translate(top = sin(p * 5f * PI.toFloat()) * 8f * nfSmooth(0.08f, 0.40f, p) * (1f - nfSmooth(0.82f, 1f, p)))
+            },
         ) {
             // Underwater aurora shimmer
             OGAuroraView(
                 underwaterAurora,
                 Modifier.fillMaxSize().graphicsLayer {
+                    val p = progress.value
                     alpha = nfSmooth(0.12f, 0.25f, p) * (1f - nfSmooth(0.72f, 0.88f, p))
                 },
             )
@@ -1640,6 +1602,7 @@ object OGEvents {
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
+                val p = progress.value
 
                 // Wave progress: sweeps across from left to right (from -0.15 to 1.35)
                 val floodSweep = nfSmooth(0.06f, 0.82f, p)
@@ -1699,41 +1662,21 @@ object OGEvents {
 
             // ── LAYER 2: The Floating Tile (Bobbing, Rocking & Washing with the Waves) ───
             val density = LocalDensity.current
+            val tileLayer = rememberGraphicsLayer()
+            // These flip once each: the only progress-derived values composition needs.
+            val isFloating by remember(progress, pHit) { derivedStateOf { progress.value >= pHit } }
+            val tileVisible by remember(progress, pHit) { derivedStateOf { floodWashFade(progress.value, pHit) > 0.005f } }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val bW = maxWidth
                 val bH = maxHeight
                 val tW = bW * tileWidth
                 val tH = bH * tileHeight
+                val lapPx = with(density) { 2.dp.toPx() }
+                val liftPx = with(density) { 16.dp.toPx() }
+                val bobPx = with(density) { 5.dp.toPx() }
+                val driftPx = with(density) { (bW * 0.42f).toPx() }
 
-                val isFloating = p >= pHit
-                val floatP = if (isFloating) ((p - pHit) / (0.92f - pHit)).coerceIn(0f, 1f) else 0f
-
-                // Pre-hit subtle water lap tremor as wave approaches
-                val preHitP = ((p - (pHit - 0.05f)) / 0.05f).coerceIn(0f, 1f)
-                val preTremorY = if (!isFloating && p >= pHit - 0.05f) -preHitP * with(density) { 2.dp.toPx() } else 0f
-
-                // 1. Buoyancy lift: tile pops up off the board as water rushes beneath
-                val liftProgress = (floatP / 0.12f).coerceIn(0f, 1f)
-                val liftY = sin(liftProgress * PI.toFloat() / 2f) * with(density) { 16.dp.toPx() }
-
-                // 2. Wave bobbing oscillation: rhythmic vertical bob in the churning water
-                val bobY = sin(floatP * 14f * PI.toFloat()) * with(density) { 5.dp.toPx() }
-                val totalTransY = if (!isFloating) preTremorY else (-liftY + bobY)
-
-                // 3. Current drift: rushes to the right with the wave
-                val driftCurve = floatP * floatP * (1.10f - 0.10f * floatP)
-                val transX = if (!isFloating) 0f else driftCurve * with(density) { (bW * 0.42f).toPx() }
-
-                // 4. Floating pitch & roll: rocks naturally like a wooden block on rolling swells
-                val rollZ = if (!isFloating) 0f else sin(floatP * 11f * PI.toFloat()) * 12f
-                val pitchX = if (!isFloating) 0f else (12f + cos(floatP * 9f * PI.toFloat()) * 8f)
-                val yawY = if (!isFloating) 0f else sin(floatP * 7f * PI.toFloat()) * 8f
-
-                // 5. Fade out as it washes off the board
-                val washFade = if (floatP < 0.78f) 1f else (1f - ((floatP - 0.78f) / 0.22f)).coerceIn(0f, 1f)
-                val scale = if (!isFloating) 1f else (1f - (floatP - 0.78f).coerceAtLeast(0f) * 0.25f)
-
-                if (washFade > 0.005f) {
+                if (tileVisible) {
                     Box(
                         Modifier
                             .offset(
@@ -1742,15 +1685,39 @@ object OGEvents {
                             )
                             .width(tW)
                             .height(tH)
-                            .graphicsLayer {
-                                translationX = transX
-                                translationY = totalTransY
+                            .ogDrawPhaseLayer(tileLayer) {
+                                val p = progress.value
+                                val floating = p >= pHit
+                                val floatP = if (floating) ((p - pHit) / (0.92f - pHit)).coerceIn(0f, 1f) else 0f
+
+                                // Pre-hit subtle water lap tremor as wave approaches
+                                val preHitP = ((p - (pHit - 0.05f)) / 0.05f).coerceIn(0f, 1f)
+                                val preTremorY = if (!floating && p >= pHit - 0.05f) -preHitP * lapPx else 0f
+
+                                // 1. Buoyancy lift: tile pops up off the board as water rushes beneath
+                                val liftProgress = (floatP / 0.12f).coerceIn(0f, 1f)
+                                val liftY = sin(liftProgress * PI.toFloat() / 2f) * liftPx
+
+                                // 2. Wave bobbing oscillation: rhythmic vertical bob in the churning water
+                                val bobY = sin(floatP * 14f * PI.toFloat()) * bobPx
+
+                                // 3. Current drift: rushes to the right with the wave
+                                val driftCurve = floatP * floatP * (1.10f - 0.10f * floatP)
+                                translationX = if (!floating) 0f else driftCurve * driftPx
+                                translationY = if (!floating) preTremorY else (-liftY + bobY)
+
+                                // 5. Scale down as it washes off the board
+                                val scale = if (!floating) 1f else (1f - (floatP - 0.78f).coerceAtLeast(0f) * 0.25f)
                                 scaleX = scale
                                 scaleY = scale
-                                rotationZ = rollZ
-                                rotationX = pitchX
-                                rotationY = yawY
-                                alpha = washFade
+
+                                // 4. Floating pitch & roll: rocks naturally like a wooden block on rolling swells
+                                rotationZ = if (!floating) 0f else sin(floatP * 11f * PI.toFloat()) * 12f
+                                rotationX = if (!floating) 0f else (12f + cos(floatP * 9f * PI.toFloat()) * 8f)
+                                rotationY = if (!floating) 0f else sin(floatP * 7f * PI.toFloat()) * 8f
+
+                                // 5. Fade out as it washes off the board
+                                alpha = floodWashFade(p, pHit)
                             },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1772,9 +1739,13 @@ object OGEvents {
             }
 
             // ── LAYER 3: Frothing Wave Breaker, Spray, Caustics & Splashes ──────────────
+            val splashRing = remember {
+                OGShockwave.SPLASH.copy(color = "#4FC3F7", maxRadius = 0.65f, ringWidth = 0.024f, squash = 0.58f, alpha = 0.80f)
+            }
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
+                val p = progress.value
 
                 val floodSweep = nfSmooth(0.06f, 0.82f, p)
                 val frontX = (-0.15f + floodSweep * 1.50f) * w
@@ -1847,10 +1818,7 @@ object OGEvents {
                 // Expanding water splash shockwave ring on surge impact
                 val surgeP = nfSmooth(pHit, pHit + 0.28f, p)
                 if (p >= pHit && surgeP < 0.98f) {
-                    drawOGShockwaveFrame(
-                        OGShockwave.SPLASH.copy(color = "#4FC3F7", maxRadius = 0.65f, ringWidth = 0.024f, squash = 0.58f, alpha = 0.80f),
-                        cx, cy, surgeP,
-                    )
+                    drawOGShockwaveFrame(splashRing, cx, cy, surgeP)
                 }
             }
 
@@ -1940,10 +1908,8 @@ object OGEvents {
                 )
             }
 
-            val p = progress.value
             // Timeline: canopy gathers → funnel descends → touchdown (~0.26) → grab → lift → rope-out.
-            val ground = tornadoGround(p) // funnel tip is on the ground
-
+            // Progress is read only in draw / layer lambdas, so the event never recomposes per frame.
             Spacer(
                 Modifier.fillMaxSize().drawWithCache {
                     val w = size.width
@@ -2051,33 +2017,39 @@ object OGEvents {
                 },
             )
 
-            OGParticleView(debris, Modifier.fillMaxSize().graphicsLayer { alpha = ground }, playing = playing)
-            OGParticleView(dust, Modifier.fillMaxSize().graphicsLayer { alpha = ground }, playing = playing)
+            // Funnel tip on the ground. Alpha is not a positional layer property, so a per-frame value here
+            // causes no layout-change pass; two layers (not one shared) keep each view's own opacity.
+            OGParticleView(debris, Modifier.fillMaxSize().graphicsLayer { alpha = tornadoGround(progress.value) }, playing = playing)
+            OGParticleView(dust, Modifier.fillMaxSize().graphicsLayer { alpha = tornadoGround(progress.value) }, playing = playing)
 
             // ── The struck tile: a shudder as the funnel grabs it at touchdown, then it spirals up the
             //    funnel and shrinks away into the vortex. ──
+            val tileLayer = rememberGraphicsLayer()
+            val tileVisible by remember(progress) { derivedStateOf { tornadoTileFade(progress.value) > 0.004f } }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val density = LocalDensity.current
                 val tW = maxWidth * tileWidth
                 val tH = maxHeight * tileHeight
-                val grabP = nfSmooth(0.26f, 0.38f, p)
-                val liftP = nfSmooth(0.38f, 0.88f, p)
-                val fade = 1f - nfSmooth(0.72f, 0.92f, p)
-                val shake = sin(p * 80f) * with(density) { 2.5.dp.toPx() } * grabP * (1f - liftP)
-                val riseY = -liftP * with(density) { (maxHeight * 0.55f).toPx() }
-                val swirlX = sin(liftP * 6f * PI.toFloat()) * with(density) { (maxWidth * 0.09f).toPx() } * liftP
-                if (fade > 0.004f) {
+                val shakePx = with(density) { 2.5.dp.toPx() }
+                val risePx = with(density) { (maxHeight * 0.55f).toPx() }
+                val swirlPx = with(density) { (maxWidth * 0.09f).toPx() }
+                if (tileVisible) {
                     Box(
                         Modifier
                             .offset(x = maxWidth * cx - tW / 2f, y = maxHeight * cy - tH / 2f)
                             .width(tW).height(tH)
-                            .graphicsLayer {
+                            .ogDrawPhaseLayer(tileLayer) {
+                                val p = progress.value
+                                val grabP = nfSmooth(0.26f, 0.38f, p)
+                                val liftP = nfSmooth(0.38f, 0.88f, p)
+                                val shake = sin(p * 80f) * shakePx * grabP * (1f - liftP)
+                                val swirlX = sin(liftP * 6f * PI.toFloat()) * swirlPx * liftP
                                 translationX = shake + swirlX
-                                translationY = riseY
+                                translationY = -liftP * risePx
                                 val sc = 1f - liftP * 0.72f
                                 scaleX = sc; scaleY = sc
                                 rotationZ = liftP * 760f + grabP * 20f
-                                alpha = fade
+                                alpha = tornadoTileFade(p)
                             },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -2117,7 +2089,38 @@ private data class QuakeFaultData(
     val minorCracks: List<MinorCrack>,
     val riftReach: Float,
     val riftHalfMax: Float,
-)
+    /** The fault nodes inside the rift reach (filtered once, not per frame). */
+    val riftNodes: List<FaultNode>,
+) {
+    /**
+     * Reset [path] to the open chasm outline at [riftOpen] over a [w] x [h] area: the negative edge along
+     * the normal, then the positive edge in reverse. Returns `false` (path untouched) when the rift has
+     * fewer than two nodes.
+     */
+    fun riftPathInto(path: Path, riftOpen: Float, w: Float, h: Float): Boolean {
+        if (riftNodes.size < 2) return false
+        path.reset()
+        riftNodes.forEachIndexed { i, node ->
+            val currentHalf = riftHalfAt(node, riftOpen)
+            val px = (node.basePt.x - nDir.x * currentHalf) * w
+            val py = (node.basePt.y - nDir.y * currentHalf) * h
+            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        }
+        for (i in riftNodes.indices.reversed()) {
+            val node = riftNodes[i]
+            val currentHalf = riftHalfAt(node, riftOpen)
+            path.lineTo((node.basePt.x + nDir.x * currentHalf) * w, (node.basePt.y + nDir.y * currentHalf) * h)
+        }
+        path.close()
+        return true
+    }
+
+    private fun riftHalfAt(node: FaultNode, riftOpen: Float): Float {
+        val normS = kotlin.math.abs(node.s) / riftReach
+        val env = (1f - normS * normS)
+        return riftHalfMax * env * riftOpen
+    }
+}
 
 @Composable
 private fun DefaultThunderTile() {
@@ -2180,6 +2183,71 @@ private const val TORNADO_PUFFS = 9
 
 /** Tornado envelope while the funnel tip is on the ground (touchdown → rope-out), from progress [p]. */
 private fun tornadoGround(p: Float): Float = nfSmooth(0.22f, 0.30f, p) * (1f - nfSmooth(0.80f, 0.94f, p))
+
+/** Tornado's struck-tile opacity at progress [p]: it fades as it vanishes into the vortex. */
+private fun tornadoTileFade(p: Float): Float = 1f - nfSmooth(0.72f, 0.92f, p)
+
+/** Earthquake's overall fade-out at progress [p]. */
+private fun quakeFade(p: Float): Float = (1f - nfSmooth(0.90f, 0.99f, p)).coerceIn(0f, 1f)
+
+/** How far Earthquake's chasm has opened at progress [p] `0..1`. */
+private fun quakeRiftOpen(p: Float): Float = nfSmooth(0.26f, 0.46f, p)
+
+/** Earthquake's swallowed-tile opacity at progress [p]: visible through the plunge, fading at the bottom. */
+private fun quakeTileAlpha(p: Float): Float {
+    val plungeP = ((p - 0.38f) / 0.44f).coerceIn(0f, 1f)
+    return if (plungeP < 0.85f) 1f else (1f - ((plungeP - 0.85f) / 0.15f).coerceIn(0f, 1f))
+}
+
+/** Flood's floating-tile opacity at progress [p] (wave hits at [pHit]): it fades as it washes off the board. */
+private fun floodWashFade(p: Float, pHit: Float): Float {
+    val floatP = if (p >= pHit) ((p - pHit) / (0.92f - pHit)).coerceIn(0f, 1f) else 0f
+    return if (floatP < 0.78f) 1f else (1f - ((floatP - 0.78f) / 0.22f)).coerceIn(0f, 1f)
+}
+
+/**
+ * The root of a full-screen event: [transform] (camera shake / heave) applied in the draw phase, then a
+ * group [alpha] layer, then the clip. The same pixels as one `graphicsLayer` carrying alpha + translation
+ * + rotation, but per-frame values never change a layer's positional properties (those trigger a
+ * layout-change pass, and with an accessibility service on, a semantics re-walk); alpha is not
+ * positional. The outer static layer keeps this event's per-frame redraw from re-recording the host's layer.
+ */
+private fun Modifier.ogEventRoot(alpha: () -> Float, transform: DrawTransform.() -> Unit): Modifier = this
+    .ogDrawPhaseTransform(transform)
+    .graphicsLayer { this.alpha = alpha() }
+    .clipToBounds()
+
+/**
+ * Apply [transform] (a camera shake, heave, jolt) to everything this node draws, in the draw phase:
+ * per-frame values never touch a layer's positional properties, so they cause no recomposition or
+ * layout-change pass. The outer static layer keeps the per-frame redraw from re-recording the host's layer.
+ */
+private fun Modifier.ogDrawPhaseTransform(transform: DrawTransform.() -> Unit): Modifier = this
+    .graphicsLayer()
+    .drawWithContent { withTransform(transform) { this@drawWithContent.drawContent() } }
+
+/**
+ * Draw this node's content through [layer], with its transform / alpha [props] set in the draw phase.
+ * The same pixels as `graphicsLayer { props }` (on Android `Modifier.graphicsLayer` is backed by the same
+ * `GraphicsLayer` class, same defaults), but per-frame values never touch a node layer's positional
+ * properties, so they cause no layout-change pass. The content sits in a static inner layer, so
+ * re-recording [layer] each frame only references it; [overlay] draws over the content inside [layer].
+ * Note: unlike `graphicsLayer`, the transform does not move the pointer hit area.
+ */
+private fun Modifier.ogDrawPhaseLayer(
+    layer: GraphicsLayer,
+    overlay: DrawScope.() -> Unit = {},
+    props: GraphicsLayer.() -> Unit,
+): Modifier = this
+    .drawWithContent {
+        layer.record {
+            this@drawWithContent.drawContent()
+            overlay()
+        }
+        layer.props()
+        drawLayer(layer)
+    }
+    .graphicsLayer()
 
 private fun nfSmooth(edge0: Float, edge1: Float, x: Float): Float {
     if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
