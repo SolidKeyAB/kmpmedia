@@ -5,7 +5,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import co.touchlab.kermit.Logger
-import com.solidkey.painpoints.image.svg.parseSVGPaths
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -37,7 +36,7 @@ actual fun loadSVGFromUrl(
                 val svgContent = NSString.stringWithContentsOfURL(
                     NSURL(string = url), NSUTF8StringEncoding, null
                 )?.toString()
-                svgContent?.let { parseSVGPaths(it) }
+                svgContent?.let { OGSvgParseCache.Shared.parse(it) }
             } catch (e: Exception) {
                 Logger.e("SVG>> Failed to load/parse from URL $url: ${e.message}")
                 null
@@ -63,7 +62,7 @@ actual fun loadSVGFromPath(
         svgState.value = withContext(Dispatchers.IO) {
             try {
                 val svgContent = NSString.stringWithContentsOfFile(path, NSUTF8StringEncoding, null)?.toString()
-                svgContent?.let { parseSVGPaths(it) }
+                svgContent?.let { OGSvgParseCache.Shared.parse(it) }
             } catch (e: Exception) {
                 Logger.e("SVG>> Failed to load/parse from path $path: ${e.message}")
                 null
@@ -91,7 +90,7 @@ actual fun loadSVGFromResource(
                 val svgContent = bundlePath?.let {
                     NSString.stringWithContentsOfFile(it, NSUTF8StringEncoding, null)?.toString()
                 }
-                svgContent?.let { parseSVGPaths(it) }
+                svgContent?.let { OGSvgParseCache.Shared.parse(it) }
             } catch (e: Exception) {
                 Logger.e("SVG>> Failed to load/parse resource $resource: ${e.message}")
                 null
