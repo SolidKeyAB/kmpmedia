@@ -690,7 +690,7 @@ Every public entry point (composables, `Modifier.og*`, codec/preset objects, doc
 ### `com.solidkey.painpoints.reflection`
 - `OGReflection` — Presets and draw utilities for simulated surface reflections.
 - `Modifier.ogReflection()` — Apply a reflection band over this composable's content, clipped to shape.
-- `OGReflectionView()` — Animated reflection view — a Canvas that renders a living water or wet-floor ripple.
+- `OGReflectionView()` — Animated reflection view — a canvas that renders a living water or wet-floor ripple.
 - `OGReflectionSpec` — Simulated surface reflection — mirror, water, glass, or wet floor.
 
 ### `com.solidkey.painpoints.shape`

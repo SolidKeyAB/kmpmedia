@@ -4,19 +4,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.solidkey.painpoints.shape.toPath
 import kotlin.math.max
 
 /**
@@ -70,7 +66,7 @@ internal fun Modifier.ogSoftMask(shape: Shape?, feather: Dp, brush: Brush?): Mod
         // everything drawn beneath this node too.
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithCache {
-            val path = shape?.let { shapePath(it, size, layoutDirection, this) }
+            val path = shape?.toPath(size, layoutDirection, this)
             val featherBrush = path?.let { featherBrush(it.getBounds(), feather.toPx()) }
             onDrawWithContent {
                 drawContent()
@@ -125,11 +121,3 @@ private fun featherBrush(bounds: Rect, featherPx: Float): Brush? {
         radius = maxR,
     )
 }
-
-/** A shape's outline → a fresh, mutable [Path] for masking. */
-private fun shapePath(shape: Shape, size: Size, ld: LayoutDirection, density: Density): Path =
-    when (val outline = shape.createOutline(size, ld, density)) {
-        is Outline.Generic -> Path().apply { addPath(outline.path) }
-        is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
-        is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
-    }

@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -77,38 +78,44 @@ private fun DrawScope.drawVignetteLayer(spec: OGVignetteSpec, color: Color) {
 // ── Chromatic aberration ──────────────────────────────────────────────────────
 
 /**
- * **Chromatic aberration** — R/G/B channel separation applied over this composable's content. Captures
- * the content into 3 `GraphicsLayer`s with channel-isolating `ColorMatrix` filters, then composites
- * them with `BlendMode.Plus` at ±[OGChromaSpec.shift] px offset.
+ * **Chromatic aberration** — R/G/B channel separation applied over this composable's content. Records
+ * the content once into a `GraphicsLayer`, draws it through 3 channel layers with channel-isolating
+ * `ColorMatrix` filters, and composites them with `BlendMode.Plus` at ±[OGChromaSpec.shift] px offset.
  *
  * [timeSec] drives the pulsation. Use [OGChromaView] for self-animating behaviour.
  */
 fun Modifier.ogChroma(spec: OGChromaSpec, timeSec: Float = 0f): Modifier = composed {
+    // One layer per channel: a GraphicsLayer's colorFilter/blend are RenderNode properties read at
+    // rasterize time, so each channel needs its own layer. The content itself is recorded ONCE into
+    // [content] and the channel layers only reference it.
+    val content = rememberGraphicsLayer()
     val rLayer = rememberGraphicsLayer()
     val gLayer = rememberGraphicsLayer()
     val bLayer = rememberGraphicsLayer()
-    drawWithContent {
-        val s = spec.sanitized()
+    val s = remember(spec) { spec.sanitized() }
+    remember(s, timeSec) {
         val pulse = 1f - s.pulse * 0.5f + s.pulse * 0.5f * sin(timeSec * s.pulseSpeed * TAU)
         val currentShift = s.shift * pulse
         val angleRad = s.angle * PI.toFloat() / 180f
         val dx = currentShift * cos(angleRad)
         val dy = currentShift * sin(angleRad)
+        Modifier.drawWithContent {
+            content.record { this@drawWithContent.drawContent() }
+            rLayer.record { drawLayer(content) }
+            gLayer.record { drawLayer(content) }
+            bLayer.record { drawLayer(content) }
 
-        rLayer.record { this@drawWithContent.drawContent() }
-        gLayer.record { this@drawWithContent.drawContent() }
-        bLayer.record { this@drawWithContent.drawContent() }
+            rLayer.colorFilter = RED_FILTER
+            rLayer.blendMode = BlendMode.Plus
+            gLayer.colorFilter = GREEN_FILTER
+            gLayer.blendMode = BlendMode.Plus
+            bLayer.colorFilter = BLUE_FILTER
+            bLayer.blendMode = BlendMode.Plus
 
-        rLayer.colorFilter = ColorFilter.colorMatrix(RED_CHANNEL)
-        rLayer.blendMode = androidx.compose.ui.graphics.BlendMode.Plus
-        gLayer.colorFilter = ColorFilter.colorMatrix(GREEN_CHANNEL)
-        gLayer.blendMode = androidx.compose.ui.graphics.BlendMode.Plus
-        bLayer.colorFilter = ColorFilter.colorMatrix(BLUE_CHANNEL)
-        bLayer.blendMode = androidx.compose.ui.graphics.BlendMode.Plus
-
-        translate(-dx, -dy) { drawLayer(rLayer) }
-        drawLayer(gLayer)
-        translate(dx, dy) { drawLayer(bLayer) }
+            translate(-dx, -dy) { drawLayer(rLayer) }
+            drawLayer(gLayer)
+            translate(dx, dy) { drawLayer(bLayer) }
+        }
     }
 }
 
@@ -145,6 +152,9 @@ private val BLUE_CHANNEL = ColorMatrix(floatArrayOf(
     0f, 0f, 1f, 0f, 0f,
     0f, 0f, 0f, 1f, 0f,
 ))
+private val RED_FILTER = ColorFilter.colorMatrix(RED_CHANNEL)
+private val GREEN_FILTER = ColorFilter.colorMatrix(GREEN_CHANNEL)
+private val BLUE_FILTER = ColorFilter.colorMatrix(BLUE_CHANNEL)
 
 // ── Light leak ────────────────────────────────────────────────────────────────
 

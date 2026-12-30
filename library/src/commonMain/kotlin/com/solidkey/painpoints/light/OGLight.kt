@@ -15,7 +15,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -26,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import com.solidkey.painpoints.ai.OGAiVector
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.shape.toPath
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -193,33 +193,28 @@ object OGLight {
 
 /** Lay [light]'s directional form-shade over this composable's content, clipped to [shape]. Drawn on top
  *  of the content (it shades what's underneath), so it works on any graphic — a skinned shape, an SVG, a
- *  lasso-cut photo, text. Default [shape] is the full rectangular bounds. */
+ *  lasso-cut photo, text. Default [shape] is the full rectangular bounds. The silhouette and gradients
+ *  are built once per size, not on every draw. */
 fun Modifier.ogLight(light: OGLightSpec, shape: Shape = RectangleShape): Modifier =
     this.drawWithCache {
-        val outline = shapeToPath(shape, this)
+        val paint = ogLightPaint(shape.toPath(size, layoutDirection, this), light)
         onDrawWithContent {
             drawContent()
-            drawOGLight(outline, light)
+            paint?.invoke(this)
         }
     }
 
 /** Cast [shadow] BEHIND this composable's content (the silhouette is [shape]), so the graphic lifts off
  *  its background. The shadow is offset + soft, so leave a little padding around the composable or the
- *  offset copies clip at its bounds. Default [shape] is the full rectangular bounds. */
+ *  offset copies clip at its bounds. Default [shape] is the full rectangular bounds. The silhouette and
+ *  shadow passes are resolved once per size, not on every draw. */
 fun Modifier.ogShadow(shadow: OGShadowSpec, shape: Shape = RectangleShape): Modifier =
     this.drawWithCache {
-        val outline = shapeToPath(shape, this)
+        val paint = ogShadowPaint(shape.toPath(size, layoutDirection, this), shadow, size)
         onDrawWithContent {
-            drawOGShadow(outline, shadow)
+            paint?.invoke(this)
             drawContent()
         }
-    }
-
-private fun androidx.compose.ui.draw.CacheDrawScope.shapeToPath(shape: Shape, density: androidx.compose.ui.unit.Density): Path =
-    when (val o = shape.createOutline(size, layoutDirection, density)) {
-        is Outline.Generic -> o.path
-        is Outline.Rectangle -> Path().apply { addRect(o.rect) }
-        is Outline.Rounded -> Path().apply { addRoundRect(o.roundRect) }
     }
 
 // ── Appliers: DrawScope ───────────────────────────────────────────────────────────────────────────────
@@ -231,12 +226,21 @@ private fun androidx.compose.ui.draw.CacheDrawScope.shapeToPath(shape: Shape, de
  * underneath becomes a lit, rounded form. A neutral/zero light draws nothing.
  */
 fun DrawScope.drawOGLight(outline: Path, light: OGLightSpec) {
+    ogLightPaint(outline, light)?.invoke(this)
+}
+
+/**
+ * Resolve [light] over [outline] into a ready-to-run draw: the spec is sanitized, its colours parsed and
+ * its gradients and strokes built here, once, so [Modifier.ogLight] can cache the result per size and
+ * replay it each frame. `null` when the light draws nothing.
+ */
+internal fun ogLightPaint(outline: Path, light: OGLightSpec): (DrawScope.() -> Unit)? {
     val s = light.sanitized()
     val litA = s.litAlpha()
     val shadeA = s.shadeAlpha()
-    if (litA <= 0f && shadeA <= 0f && s.rim <= 0f && s.occlusion <= 0f) return
+    if (litA <= 0f && shadeA <= 0f && s.rim <= 0f && s.occlusion <= 0f) return null
     val b = outline.getBounds()
-    if (b.width <= 0f || b.height <= 0f) return
+    if (b.width <= 0f || b.height <= 0f) return null
     val short = min(b.width, b.height)
     val litColor = s.color.toSpecColor() ?: Color.White
     val shadeColor = s.shadowColor?.toSpecColor() ?: Color.Black
@@ -245,58 +249,50 @@ fun DrawScope.drawOGLight(outline: Path, light: OGLightSpec) {
     val dir = s.direction()
     val litPt = Offset(c.x + dir.x * span, c.y + dir.y * span)   // lit extreme
     val darkPt = Offset(c.x - dir.x * span, c.y - dir.y * span)  // shadow extreme
-    clipPath(outline) {
-        // Core shadow on the far side: a translucent dark gradient multiplied onto the fill (darkens).
-        if (shadeA > 0f) {
-            drawRect(
-                brush = Brush.linearGradient(
-                    0f to shadeColor.copy(alpha = shadeA),
-                    0.55f to shadeColor.copy(alpha = 0f),
-                    1f to shadeColor.copy(alpha = 0f),
-                    start = darkPt,
-                    end = litPt,
-                ),
-                blendMode = BlendMode.Multiply,
-            )
-        }
-        // Highlight on the lit side: a translucent light gradient screened onto the fill (brightens).
-        if (litA > 0f) {
-            drawRect(
-                brush = Brush.linearGradient(
-                    0f to litColor.copy(alpha = litA),
-                    0.55f to litColor.copy(alpha = 0f),
-                    1f to litColor.copy(alpha = 0f),
-                    start = litPt,
-                    end = darkPt,
-                ),
-                blendMode = BlendMode.Screen,
-            )
-        }
-        // Ambient occlusion: a dark band hugging the INSIDE edge all around (an inner shadow) — the
-        // outline stroked and clipped to the shape, so only its inner half shows, multiplied to darken.
-        if (s.occlusion > 0f) {
-            drawPath(
-                outline,
-                color = shadeColor.copy(alpha = (s.occlusion * 0.8f).coerceIn(0f, 1f)),
-                style = Stroke(width = short * 0.14f),
-                blendMode = BlendMode.Multiply,
-            )
-        }
-        // Rim / back light: a bright inner band on the LIT edge — the outline stroked with a light
-        // gradient (bright at the lit extreme, gone by the middle) and clipped to the shape, screened on.
-        if (s.rim > 0f) {
-            drawPath(
-                outline,
-                brush = Brush.linearGradient(
-                    0f to litColor.copy(alpha = s.rim.coerceIn(0f, 1f)),
-                    0.5f to litColor.copy(alpha = 0f),
-                    1f to litColor.copy(alpha = 0f),
-                    start = litPt,
-                    end = darkPt,
-                ),
-                style = Stroke(width = short * 0.05f),
-                blendMode = BlendMode.Screen,
-            )
+    // Core shadow on the far side: a translucent dark gradient multiplied onto the fill (darkens).
+    val shadeBrush = if (shadeA > 0f) {
+        Brush.linearGradient(
+            0f to shadeColor.copy(alpha = shadeA),
+            0.55f to shadeColor.copy(alpha = 0f),
+            1f to shadeColor.copy(alpha = 0f),
+            start = darkPt,
+            end = litPt,
+        )
+    } else null
+    // Highlight on the lit side: a translucent light gradient screened onto the fill (brightens).
+    val litBrush = if (litA > 0f) {
+        Brush.linearGradient(
+            0f to litColor.copy(alpha = litA),
+            0.55f to litColor.copy(alpha = 0f),
+            1f to litColor.copy(alpha = 0f),
+            start = litPt,
+            end = darkPt,
+        )
+    } else null
+    // Ambient occlusion: a dark band hugging the INSIDE edge all around (an inner shadow) — the
+    // outline stroked and clipped to the shape, so only its inner half shows, multiplied to darken.
+    val occlusionColor = shadeColor.copy(alpha = (s.occlusion * 0.8f).coerceIn(0f, 1f))
+    val occlusionStroke = Stroke(width = short * 0.14f)
+    // Rim / back light: a bright inner band on the LIT edge — the outline stroked with a light
+    // gradient (bright at the lit extreme, gone by the middle) and clipped to the shape, screened on.
+    val rimBrush = if (s.rim > 0f) {
+        Brush.linearGradient(
+            0f to litColor.copy(alpha = s.rim.coerceIn(0f, 1f)),
+            0.5f to litColor.copy(alpha = 0f),
+            1f to litColor.copy(alpha = 0f),
+            start = litPt,
+            end = darkPt,
+        )
+    } else null
+    val rimStroke = Stroke(width = short * 0.05f)
+    return {
+        clipPath(outline) {
+            shadeBrush?.let { drawRect(brush = it, blendMode = BlendMode.Multiply) }
+            litBrush?.let { drawRect(brush = it, blendMode = BlendMode.Screen) }
+            if (s.occlusion > 0f) {
+                drawPath(outline, color = occlusionColor, style = occlusionStroke, blendMode = BlendMode.Multiply)
+            }
+            rimBrush?.let { drawPath(outline, brush = it, style = rimStroke, blendMode = BlendMode.Screen) }
         }
     }
 }
@@ -308,32 +304,44 @@ fun DrawScope.drawOGLight(outline: Path, light: OGLightSpec) {
  * copy hugs the base. A neutral/zero shadow draws nothing. The soft copies bulge outside the outline.
  */
 fun DrawScope.drawOGShadow(outline: Path, shadow: OGShadowSpec) {
+    ogShadowPaint(outline, shadow, size)?.invoke(this)
+}
+
+/**
+ * Resolve [shadow] for [outline] in an [area]-sized scope into a ready-to-run draw (spec sanitized,
+ * colour parsed, passes and offsets computed once), so [Modifier.ogShadow] can cache it per size.
+ * `null` when the shadow draws nothing.
+ */
+internal fun ogShadowPaint(outline: Path, shadow: OGShadowSpec, area: Size): (DrawScope.() -> Unit)? {
     val s = shadow.sanitized()
     val passes = s.dropPasses()
-    if (passes.isEmpty()) return
+    if (passes.isEmpty()) return null
     val b = outline.getBounds()
-    if (b.width <= 0f || b.height <= 0f) return
+    if (b.width <= 0f || b.height <= 0f) return null
     val tint = s.color.toSpecColor() ?: Color.Black
-    val short = min(size.width, size.height)
+    val short = min(area.width, area.height)
     val dir = s.direction()
     val ox = dir.x * s.distance * short
     val oy = dir.y * s.distance * short
     val pivot = b.center
-    // Outer (faint, wide) first so the tighter, darker inner copies layer on top — a soft-to-crisp penumbra.
-    for (i in passes.indices.reversed()) {
-        val (growth, alpha) = passes[i]
-        val sc = 1f + growth
-        translate(ox, oy) {
-            scale(sc, sc, pivot) {
-                drawPath(outline, color = tint.copy(alpha = alpha))
+    val passScale = FloatArray(passes.size) { 1f + passes[it].first }
+    val passColor = Array(passes.size) { tint.copy(alpha = passes[it].second) }
+    // Tight contact shadow: a near-zero-offset solid copy that seats the object on the surface.
+    val contactColor = if (s.contact > 0f) tint.copy(alpha = (s.opacity * s.contact).coerceIn(0f, 1f)) else null
+    return {
+        // Outer (faint, wide) first so the tighter, darker inner copies layer on top — a soft-to-crisp penumbra.
+        for (i in passes.indices.reversed()) {
+            val sc = passScale[i]
+            translate(ox, oy) {
+                scale(sc, sc, pivot) {
+                    drawPath(outline, color = passColor[i])
+                }
             }
         }
-    }
-    // Tight contact shadow: a near-zero-offset solid copy that seats the object on the surface.
-    if (s.contact > 0f) {
-        val ca = (s.opacity * s.contact).coerceIn(0f, 1f)
-        translate(ox * 0.2f, oy * 0.2f) {
-            drawPath(outline, color = tint.copy(alpha = ca))
+        if (contactColor != null) {
+            translate(ox * 0.2f, oy * 0.2f) {
+                drawPath(outline, color = contactColor)
+            }
         }
     }
 }
@@ -388,7 +396,7 @@ fun Modifier.ogSheen(sheen: OGSheenSpec, shape: Shape = RectangleShape): Modifie
         }
     }
     drawWithCache {
-        val outline = shapeToPath(shape, this)
+        val outline = shape.toPath(size, layoutDirection, this)
         onDrawWithContent {
             drawContent()
             drawOGSheen(outline, sheen, timeMs)

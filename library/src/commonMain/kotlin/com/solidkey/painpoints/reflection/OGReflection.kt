@@ -1,12 +1,10 @@
 package com.solidkey.painpoints.reflection
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -17,7 +15,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -25,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import com.solidkey.painpoints.ai.OGAiVector
 import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.shape.toPath
 import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -69,86 +67,108 @@ object OGReflection {
 
 // ── DrawScope ────────────────────────────────────────────────────────────────────────────────────────
 
+/** Ripple amplitude below which the shimmer strips are not drawn at all. */
+private const val RIPPLE_MIN = 0.05f
+
+/** `true` when this **sanitized** spec draws time-varying ripple strips, i.e. its output changes with
+ *  `timeSec`. Anything else renders the same frame at every time, so [OGReflectionView] runs no clock. */
+internal val OGReflectionSpec.isRippling: Boolean get() = !isIdentity && ripple > RIPPLE_MIN
+
 /**
  * Draws a reflection band onto this [DrawScope], clipped to [outline].
  *
  * @param timeSec  Elapsed seconds — drives ripple animation. Use `0f` for a static frame.
  */
 fun DrawScope.drawOGReflection(outline: Path, spec: OGReflectionSpec, timeSec: Float = 0f) {
-    val s = spec.sanitized()
-    if (s.isIdentity) return
-    val tint = s.reflectedColor.toSpecColor() ?: Color.White
-    val blendMode = if (s.mode == OGReflectionMode.WET_FLOOR) BlendMode.Multiply else BlendMode.Screen
-    val w = size.width
-    val h = size.height
-    val cx = w / 2f
-    val cy = h / 2f
-    val span = hypot(w, h) * 0.5f
-    val (dx, dy) = reflectionDirection(s.angleDeg)
+    ogReflectionPaint(spec.sanitized(), size)?.draw(this, outline, timeSec)
+}
 
-    clipPath(outline) {
-        // Reflection band: peaks at centre of gradient, fades to transparent at both ends
-        val bandStart = Offset(cx - dx * span, cy - dy * span)
-        val bandEnd   = Offset(cx + dx * span, cy + dy * span)
-        val zero = tint.copy(alpha = 0f)
-        val edge = tint.copy(alpha = s.intensity * (1f - s.fresnel * 0.5f) * 0.4f)
-        val peak = tint.copy(alpha = s.intensity)
-        drawRect(
-            brush = Brush.linearGradient(
-                0f to zero, 0.25f to edge, 0.5f to peak, 0.75f to edge, 1f to zero,
-                start = bandStart, end = bandEnd,
-            ),
-            size = size,
-            blendMode = blendMode,
-        )
+/**
+ * A reflection resolved for one draw-area size: the tint, blend mode and band / fresnel gradients are
+ * built once here, so a caller that caches it ([Modifier.ogReflection], [OGReflectionView]) only replays
+ * them and redraws the time-driven ripple strips each frame.
+ */
+private class OGReflectionPaint(
+    private val s: OGReflectionSpec,
+    private val area: Size,
+    private val tint: Color,
+    private val blendMode: BlendMode,
+    private val band: Brush,
+    private val fresnel: Brush?,
+) {
+    private val bands = 12
+    private val bandSize = Size(area.width, area.height / bands * 1.5f)
 
-        // Fresnel rim: radial gradient — transparent centre, tinted edges (grazing angle brightening)
-        if (s.fresnel > 0.05f) {
-            drawRect(
-                brush = Brush.radialGradient(
-                    0f to Color.Transparent,
-                    0.55f to Color.Transparent,
-                    1f to tint.copy(alpha = s.fresnel * s.intensity * 0.65f),
-                    center = Offset(cx, cy),
-                    radius = span,
-                ),
-                size = size,
-                blendMode = blendMode,
-            )
-        }
-
-        // Ripple bands: sinusoidal horizontal shimmer strips driven by timeSec
-        if (s.ripple > 0.05f) {
-            val bands = 12
-            val bandH = h / bands
-            repeat(bands) { i ->
-                val t = i / bands.toFloat()
-                val alpha = ((sin(t * 5f * PI.toFloat() + timeSec * 2.5f) + 1f) * 0.5f) *
-                        s.ripple * s.intensity * 0.45f
-                drawRect(
-                    color = tint.copy(alpha = alpha),
-                    topLeft = Offset(0f, i * bandH),
-                    size = Size(w, bandH * 1.5f),
-                    blendMode = blendMode,
-                )
+    fun draw(scope: DrawScope, outline: Path, timeSec: Float) = with(scope) {
+        clipPath(outline) {
+            drawRect(brush = band, size = area, blendMode = blendMode)
+            fresnel?.let { drawRect(brush = it, size = area, blendMode = blendMode) }
+            // Ripple bands: sinusoidal horizontal shimmer strips driven by timeSec
+            if (s.ripple > RIPPLE_MIN) {
+                val bandH = area.height / bands
+                repeat(bands) { i ->
+                    val t = i / bands.toFloat()
+                    val alpha = ((sin(t * 5f * PI.toFloat() + timeSec * 2.5f) + 1f) * 0.5f) *
+                            s.ripple * s.intensity * 0.45f
+                    drawRect(
+                        color = tint.copy(alpha = alpha),
+                        topLeft = Offset(0f, i * bandH),
+                        size = bandSize,
+                        blendMode = blendMode,
+                    )
+                }
             }
         }
     }
 }
 
-/** Apply a reflection band over this composable's content, clipped to [shape]. */
+/** Resolve a **sanitized** [s] for an [area]-sized scope; `null` when it draws nothing. */
+private fun ogReflectionPaint(s: OGReflectionSpec, area: Size): OGReflectionPaint? {
+    if (s.isIdentity) return null
+    val tint = s.reflectedColor.toSpecColor() ?: Color.White
+    val blendMode = if (s.mode == OGReflectionMode.WET_FLOOR) BlendMode.Multiply else BlendMode.Screen
+    val cx = area.width / 2f
+    val cy = area.height / 2f
+    val span = hypot(area.width, area.height) * 0.5f
+    val (dx, dy) = reflectionDirection(s.angleDeg)
+    // Reflection band: peaks at centre of gradient, fades to transparent at both ends
+    val zero = tint.copy(alpha = 0f)
+    val edge = tint.copy(alpha = s.intensity * (1f - s.fresnel * 0.5f) * 0.4f)
+    val peak = tint.copy(alpha = s.intensity)
+    val band = Brush.linearGradient(
+        0f to zero, 0.25f to edge, 0.5f to peak, 0.75f to edge, 1f to zero,
+        start = Offset(cx - dx * span, cy - dy * span),
+        end = Offset(cx + dx * span, cy + dy * span),
+    )
+    // Fresnel rim: radial gradient — transparent centre, tinted edges (grazing angle brightening)
+    val fresnel = if (s.fresnel > 0.05f) {
+        Brush.radialGradient(
+            0f to Color.Transparent,
+            0.55f to Color.Transparent,
+            1f to tint.copy(alpha = s.fresnel * s.intensity * 0.65f),
+            center = Offset(cx, cy),
+            radius = span,
+        )
+    } else null
+    return OGReflectionPaint(s, area, tint, blendMode, band, fresnel)
+}
+
+/** Apply a reflection band over this composable's content, clipped to [shape]. The silhouette and the
+ *  gradients are built once per size, not on every draw. */
 fun Modifier.ogReflection(spec: OGReflectionSpec, shape: Shape = RectangleShape): Modifier =
     this.drawWithCache {
-        val outline = shapeToPath(shape, this)
+        val outline = shape.toPath(size, layoutDirection, this)
+        val paint = ogReflectionPaint(spec.sanitized(), size)
         onDrawWithContent {
             drawContent()
-            drawOGReflection(outline, spec)
+            paint?.draw(this, outline, 0f)
         }
     }
 
 /**
- * Animated reflection view — a [Canvas] that renders a living water or wet-floor ripple.
- * For static modes (MIRROR, GLASS), prefer [Modifier.ogReflection] instead.
+ * Animated reflection view — a canvas that renders a living water or wet-floor ripple.
+ * For static modes (MIRROR, GLASS), prefer [Modifier.ogReflection] instead. The frame clock only runs
+ * while the spec actually ripples; a ripple-free spec draws one static frame.
  *
  * @param playing  `false` = paused on the first (static) frame.
  */
@@ -159,25 +179,19 @@ fun OGReflectionView(
     playing: Boolean = true,
 ) {
     val s = remember(spec) { spec.sanitized() }
-    var elapsed by remember(s) { mutableStateOf(0f) }
-    LaunchedEffect(s, playing) {
-        if (!playing) return@LaunchedEffect
-        val start = withFrameMillis { it }
-        while (true) withFrameMillis { elapsed = (it - start).toFloat() }
+    val elapsedMs = remember(s) { mutableLongStateOf(0L) }
+    if (playing && s.isRippling) {
+        LaunchedEffect(s) {
+            val start = withFrameMillis { it }
+            while (true) withFrameMillis { elapsedMs.longValue = it - start }
+        }
     }
-    Canvas(modifier.clipToBounds()) {
-        val outline = Path().apply { addRect(Rect(Offset.Zero, size)) }
-        drawOGReflection(outline, s, elapsed / 1000f)
-    }
-}
-
-// ── private helpers ──────────────────────────────────────────────────────────────────────────────────
-
-private fun androidx.compose.ui.draw.CacheDrawScope.shapeToPath(
-    shape: Shape,
-    density: androidx.compose.ui.unit.Density,
-): Path = when (val o = shape.createOutline(size, layoutDirection, density)) {
-    is Outline.Generic   -> o.path
-    is Outline.Rectangle -> Path().apply { addRect(o.rect) }
-    is Outline.Rounded   -> Path().apply { addRoundRect(o.roundRect) }
+    Spacer(
+        modifier.clipToBounds().drawWithCache {
+            val outline = Path().apply { addRect(Rect(Offset.Zero, size)) }
+            val paint = ogReflectionPaint(s, size)
+            // The clock is read only here, in the draw phase, so a tick redraws without recomposing.
+            onDrawBehind { paint?.draw(this, outline, elapsedMs.longValue / 1000f) }
+        },
+    )
 }

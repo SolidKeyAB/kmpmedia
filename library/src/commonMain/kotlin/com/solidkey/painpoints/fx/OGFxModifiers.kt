@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -160,26 +161,33 @@ fun Modifier.ogBloom(
     // rasterization time (frame end), not at drawLayer() time, so a single reused-and-reset layer
     // would rasterize every pass with the LAST effect (none). A layer per pass, whose blur is set
     // once and never reset, keeps each pass's gaussian intact. (alpha/blend ARE snapshotted per draw.)
-    val wide = rememberGraphicsLayer()
-    val core = rememberGraphicsLayer()
-    drawWithContent {
-        val passes = bloomPasses(radius.toPx(), intensity)
-        if (passes.isEmpty()) {
-            drawContent()
-            return@drawWithContent
-        }
+    val content = rememberGraphicsLayer()
+    val passLayers = listOf(rememberGraphicsLayer(), rememberGraphicsLayer())
+    val density = LocalDensity.current
+    remember(radius, intensity, color, density) {
+        // The pass plan, blur effects and tint depend only on the parameters, so they are built here
+        // once instead of on every draw.
+        val passes = bloomPasses(with(density) { radius.toPx() }, intensity)
+        val blurs = passes.map { (rPx, _) -> BlurEffect(radiusX = rPx, radiusY = rPx, edgeTreatment = TileMode.Decal) }
         val tint = color?.let { ColorFilter.tint(it) }
-        val layers = listOf(wide, core)
-        passes.forEachIndexed { i, (rPx, a) ->
-            val layer = layers[i]
-            layer.record { this@drawWithContent.drawContent() }
-            layer.renderEffect = BlurEffect(radiusX = rPx, radiusY = rPx, edgeTreatment = TileMode.Decal)
-            layer.blendMode = BlendMode.Plus
-            layer.colorFilter = tint
-            layer.alpha = a
-            drawLayer(layer)
+        Modifier.drawWithContent {
+            if (passes.isEmpty()) {
+                drawContent()
+                return@drawWithContent
+            }
+            // Record the content ONCE; each blur pass layer only references it.
+            content.record { this@drawWithContent.drawContent() }
+            passes.forEachIndexed { i, (_, a) ->
+                val layer = passLayers[i]
+                layer.record { drawLayer(content) }
+                layer.renderEffect = blurs[i]
+                layer.blendMode = BlendMode.Plus
+                layer.colorFilter = tint
+                layer.alpha = a
+                drawLayer(layer)
+            }
+            drawLayer(content) // the crisp current frame on top
         }
-        drawContent() // the crisp current frame on top
     }
 }
 
