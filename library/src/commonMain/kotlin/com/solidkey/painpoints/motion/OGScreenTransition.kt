@@ -40,7 +40,8 @@ enum class OGTransitionKind {
  * screen currently shown.
  *
  * Shape reveals are a clip path on the incoming screen (no shader, every platform), reusing one
- * [Path] — nothing is allocated per frame.
+ * [Path] — nothing is allocated per frame, and the running animation only redraws (it never
+ * recomposes the two screens).
  *
  * @param center iris origin as a fraction of the box (`0.5, 0.5` = middle) — e.g. the tapped tile.
  */
@@ -69,11 +70,12 @@ fun <T> OGScreenTransition(
 
     Box(modifier) {
         previous?.let { old -> key(old) { content(old) } }
-        val p = progress.value
+        // progress is read only inside the layer / draw lambdas, so a running transition redraws
+        // without recomposing either screen.
         val reveal = if (previous == null) Modifier else when (kind) {
-            OGTransitionKind.DISSOLVE -> Modifier.graphicsLayer { alpha = p }
+            OGTransitionKind.DISSOLVE -> Modifier.graphicsLayer { alpha = progress.value }
             else -> Modifier.drawWithContent {
-                ogTransitionReveal(path, kind, p, size, center)
+                ogTransitionReveal(path, kind, progress.value, size, center)
                 clipPath(path) { this@drawWithContent.drawContent() }
             }
         }

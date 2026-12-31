@@ -373,12 +373,34 @@ data class OGSVGStyle(
 // inline in buildSVGTree and attached to the element they target. See
 // parseAnimationElement below.
 
+/**
+ * Parses a SMIL clock value (SVG `dur`, `begin`, ...) to seconds: full clock `"01:02:03.5"`,
+ * partial clock `"02:03"`, or a timecount with an optional metric `"2s"`, `"500ms"`, `"1.5min"`,
+ * `"1h"`, `"3"` (bare number = seconds). Returns null for anything else (e.g. `"indefinite"`).
+ */
+internal fun parseSmilClockSeconds(raw: String): Float? {
+    val v = raw.trim()
+    if (':' in v) {
+        val parts = v.split(':')
+        if (parts.size !in 2..3) return null
+        val nums = parts.map { it.toFloatOrNull()?.takeIf { n -> n >= 0f } ?: return null }
+        return nums.fold(0f) { acc, n -> acc * 60f + n }
+    }
+    val unit = v.takeLastWhile { it.isLetter() }
+    val n = v.dropLast(unit.length).toFloatOrNull()?.takeIf { it >= 0f } ?: return null
+    return when (unit) {
+        "", "s" -> n
+        "ms" -> n / 1000f
+        "min" -> n * 60f
+        "h" -> n * 3600f
+        else -> null
+    }
+}
+
 internal fun parseAnimationElement(
     tagName: String,
     attributes: Map<String, String>
 ): OGSVGAnimation? {
-    Logger.e("SVG>>parseAnimationElement>> Parsing animation: $tagName")
-
     // <animateMotion> animates position along a path; treat it as a transform.
     val attributeName = attributes["attributeName"]
         ?: if (tagName.lowercase() == "animatemotion") "transform" else return null
@@ -386,7 +408,7 @@ internal fun parseAnimationElement(
     // <animateTransform type="translate|rotate|scale|skewX|skewY">
     val type = attributes["type"]?.trim()?.lowercase()
 
-    val dur = attributes["dur"]?.replace("s", "")?.trim()?.toFloatOrNull() ?: 1f
+    val dur = attributes["dur"]?.let(::parseSmilClockSeconds) ?: 1f
     val repeatCount = attributes["repeatCount"] ?: "indefinite"
 
     // from/to may be a single scalar ("360") OR a multi-component vector
