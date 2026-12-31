@@ -9,12 +9,12 @@ import kotlinx.coroutines.flow.first
 /**
  * The **settle / wake** frame loop shared by the event-driven views (particles, ripples): run [onFrame]
  * once per frame while [isSettled] is `false`; once it settles, park without touching the frame clock
- * until the snapshot-state counter [wakeCount] changes (e.g. a new burst or tap), then run again. An
+ * until the snapshot-state value [wakeCount] changes (e.g. a spawn counter, or a target value), then run again. An
  * idle view therefore costs nothing per frame. [onRunStart] fires before each run (reset a dt baseline).
  * Call it from a `LaunchedEffect`; it never returns.
  */
 internal suspend fun runFramesUntilSettled(
-    wakeCount: () -> Int,
+    wakeCount: () -> Any?,
     isSettled: () -> Boolean,
     onRunStart: () -> Unit = {},
     onFrame: (frameTimeNanos: Long) -> Unit,

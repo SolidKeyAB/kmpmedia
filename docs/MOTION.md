@@ -133,10 +133,9 @@ Compose's own `spring()` can't do).
 ```kotlin
 import com.solidkey.painpoints.motion.*
 
-// Live: one per joint / property, updated each frame (no allocation).
-val y = remember { OGSpringValue(0f) }
-y.update(target = targetY, dt = dtSeconds, spec = OGSpringSpec(stiffness = 220f, dampingRatio = 0.4f))
-Box(Modifier.graphicsLayer { translationY = y.value })
+// Live: a value that springs toward a (state-backed) target. The frame loop parks once settled.
+val y = rememberOGSpring(target = { targetY }, spec = OGSpringSpec(stiffness = 220f, dampingRatio = 0.4f), threshold = 0.5f)
+Box(Modifier.graphicsLayer { translationY = y() })   // read in the draw phase: no recomposition
 
 // Closed-form: scrub / export a from→to with a bouncy feel.
 val v = OGSpring.valueAt(OGSpringSpec(dampingRatio = 0.3f), t = positionSec, from = 0f, to = 1f)
@@ -212,6 +211,46 @@ closed form; scrub it with `OGCloths.sampleAt(spec, t, colliders, anchorAt)` (st
 **Still rejected-by-default:** 3-D cloth, self-collision, tearing, a public constraint/solver API, IK —
 that line is what keeps this a media primitive, not a physics engine.
 
+## Frame drivers: running the live steppers
+
+The live steppers (`OGSpringValue`, `OGFollowChain`, `OGClothStrip`, `OGTimeRampValue`) need a `dt`
+every frame. Three helpers supply it, so you don't hand-roll a `withFrameNanos` loop:
+
+- `rememberOGSpring(target, spec)`: a spring-smoothed reader of `target`. It parks when settled and
+  wakes when the target changes.
+- `rememberOGFrameTime(playing)`: a reader of the seconds played, for closed-form motion (`OGSway`,
+  `OGSpring.valueAt`, sprite frames). It holds its time while paused.
+- `OGFrameLoopEffect(wake) { dt -> stillMoving }`: the general driver. Step anything in the block and
+  return `false` to park until the state read by `wake` changes.
+
+Read the results in `graphicsLayer { }` / `drawBehind { }` so only drawing is invalidated.
+
+```kotlin
+val ramp = remember { OGTimeRampValue(OGTimeRamp.HIT_STOP) }
+var hits by remember { mutableIntStateOf(0) }        // on a hit: ramp.trigger(); hits++
+val timeScale = remember { mutableFloatStateOf(1f) }
+OGFrameLoopEffect(wake = { hits }) { dt ->
+    ramp.update(dt)
+    timeScale.floatValue = ramp.timeScale
+    ramp.isActive
+}
+```
+
+## Sprite sheets (flipbooks)
+
+`OGSpriteSheet(image, columns, rows, frameCount)` describes an even grid of frames read left to right,
+top to bottom. `OGSpriteView(sheet, frame = { ... })` draws one frame (one `drawImage`, read in the
+draw phase), and `sheet.frameAt(timeSec, fps, loop)` picks the frame for a time. `DrawScope.drawFrame`
+draws into your own canvas. Pixel art stays crisp by default (`FilterQuality.None`).
+
+```kotlin
+val sheet = remember(bitmap) { OGSpriteSheet(bitmap, columns = 8, rows = 2, frameCount = 14) }
+val t = rememberOGFrameTime(playing = running)
+OGSpriteView(sheet, frame = { sheet.frameAt(t(), fps = 12f) }, modifier = Modifier.size(64.dp, 96.dp))
+```
+
+Per-frame atlas rectangles (TexturePacker-style) and padding between frames are not supported.
+
 ## API summary
 
 | Piece | What it is |
@@ -223,6 +262,8 @@ that line is what keeps this a media primitive, not a physics engine.
 | [`Modifier.ogMotionPath`] | Move/orient a composable along a path (`graphicsLayer`, no recompose). |
 | [`OGDrawOnStroke`] / `drawOGStroke` | Progressive stroke reveal (draw-on). |
 | `OGSpringSpec` / `OGSpringValue` / `OGSpring` | Second-order spring: live stepper + closed-form (scrub/export). |
+| `rememberOGSpring` / `rememberOGFrameTime` / `OGFrameLoopEffect` | Frame drivers for the live steppers; park when settled. |
+| `OGSpriteSheet` / `OGSpriteView` / `drawFrame` | Grid sprite sheet (flipbook): frame maths + one-`drawImage` view. |
 | `OGFollowChain` | Trailing chain for follow-through (hair / cape / limbs). |
 | `OGSquash` / `OGSway` | Volume-preserving squash & stretch; noise-driven idle sway. |
 | `OGClothStrip` | 1-D Verlet cloth strip (inextensible, gravity + seeded wind): scarf / flag / banner / hair. Live stepper (fixed substep, deterministic). |
