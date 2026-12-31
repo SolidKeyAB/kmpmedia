@@ -2,9 +2,11 @@ package com.solidkey.painpoints.ai
 
 import androidx.compose.ui.graphics.Color
 import com.solidkey.painpoints.look.OGLookSpec
+import com.solidkey.painpoints.motion.OGEasing
 import com.solidkey.painpoints.motion.ease
 import com.solidkey.painpoints.motion.ogEasingOf
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -92,7 +94,7 @@ data class OGRegionMotion(
     val duration: Float = 4f,
     /** `loop` | `reverse` | `once` (aliases accepted). */
     val mode: String = "reverse",
-    /** Easing name (`linear`/`easeIn`/`easeOut`/`easeInOut`/`overshoot`/…) — see `ogEasingOf`. */
+    /** Easing (`linear`/`easeOut`/`overshoot`/`cubic-bezier(…)`/`steps(n)`/…) — see `ogEasingOf`. Unknown names throw. */
     val easing: String = "easeInOut",
     /** Seconds to wait before this region starts moving. */
     val delay: Float = 0f,
@@ -146,8 +148,11 @@ data class OGRegionMotion(
         }
     }
 
+    // Parsed once at construction / decode, so an unknown name fails there and phase() doesn't re-parse.
+    @Transient private val curve: OGEasing = ogEasingOf(easing)
+
     /** Eased timeline position `0..1` at time [t] seconds — the value the channels interpolate on. */
-    fun phase(t: Float): Float = ogEasingOf(easing).ease(rawPhase(t))
+    fun phase(t: Float): Float = curve.ease(rawPhase(t))
 }
 
 /** This region as it looks at time [t] seconds: vertices scaled/rotated about the centroid then
@@ -215,7 +220,7 @@ data class OGSceneMotion(
     val duration: Float = 8f,
     /** `loop` | `reverse` | `once` (aliases accepted). */
     val mode: String = "reverse",
-    /** Easing name — see `ogEasingOf`. */
+    /** Easing — see `ogEasingOf`. Unknown names throw. */
     val easing: String = "easeInOut",
     /** A whole-frame colour grade that interpolates from→to (apply with `Modifier.ogLook`). */
     val look: OGLookMotion? = null,
@@ -237,8 +242,11 @@ data class OGSceneMotion(
         }
     }
 
+    // Parsed once at construction / decode, so an unknown name fails there and phase() doesn't re-parse.
+    @Transient private val curve: OGEasing = ogEasingOf(easing)
+
     /** Eased timeline position `0..1` at time [t] seconds. */
-    fun phase(t: Float): Float = ogEasingOf(easing).ease(rawPhase(t))
+    fun phase(t: Float): Float = curve.ease(rawPhase(t))
 
     /** The resolved colour grade at time [t], or `null` if this timeline has no [look] channel. */
     fun lookAt(t: Float): OGLookSpec? = look?.at(phase(t))

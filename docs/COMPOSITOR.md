@@ -74,7 +74,9 @@ data class OGCompositionLayer(
 )
 
 // ---- keyframes ----
-enum class OGEasing { LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT }
+// OGEasing: the 7 named curves (LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT, OVERSHOOT, ANTICIPATE,
+// ANTICIPATE_OVERSHOOT) or a custom one: cubicBezier(x1,y1,x2,y2), steps(n), linear(points...).
+// JSON form is one string: "EASE_OUT", "cubic-bezier(0.4,0,0.2,1)", "steps(4)". See docs/MOTION.md.
 data class OGKeyframe(val timeMs: Long, val value: Float, val easing: OGEasing = OGEasing.LINEAR)
 data class OGKeyframedFloat(val default: Float, val keyframes: List<OGKeyframe> = emptyList()) {
     fun valueAt(timeMs: Long): Float

@@ -149,4 +149,25 @@ class OGSVGAnimationParseTest {
         assertTrue(a.fromPath!!.startsWith("M0 0"))
         assertEquals("M0 0 L20 20", a.toPath)
     }
+
+    @Test
+    fun durAcceptsEverySmilClockForm() {
+        fun dur(raw: String) = parseAnimationElement("animate", mapOf("attributeName" to "x", "dur" to raw))!!.duration
+        assertEquals(2f, dur("2s"))
+        assertEquals(0.5f, dur("500ms")) // regression: "500ms" used to become "500m" and fall back to 1s
+        assertEquals(1.5f, dur(" 1.5 "))
+        assertEquals(90f, dur("1.5min"))
+        assertEquals(3600f, dur("1h"))
+        assertEquals(123f, dur("02:03"))
+        assertEquals(3723.5f, dur("01:02:03.5"))
+    }
+
+    @Test
+    fun smilClockRejectsNonClockValues() {
+        assertNull(parseSmilClockSeconds("indefinite"))
+        assertNull(parseSmilClockSeconds("media"))
+        assertNull(parseSmilClockSeconds("2sec"))
+        assertNull(parseSmilClockSeconds("-1s"))
+        assertNull(parseSmilClockSeconds("1:2:3:4"))
+    }
 }

@@ -76,7 +76,7 @@ object OGMotions {
         {
           "name":    "<short name>",
           "stagger": <0..1 (0.5): spread of start offsets; 0 = all together, near 1 = one after another>,
-          "easing":  "<one of: linear, easeIn, easeOut, easeInOut (default), overshoot>",
+          "easing":  "<one of: linear, easeIn, easeOut, easeInOut (default), overshoot, or cubic-bezier(x1,y1,x2,y2) / steps(n)>",
           "reverse": <true|false (false): let the last element lead instead of the first>
         }
 

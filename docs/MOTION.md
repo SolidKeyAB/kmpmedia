@@ -103,7 +103,21 @@ items.forEachIndexed { i, item ->
 ```
 
 `stagger` is `0..1`: `0` = everyone together, near `1` = one after another. `reverse = true` makes the
-last element lead. Easings: `LINEAR`, `EASE_IN`, `EASE_OUT`, `EASE_IN_OUT`, `OVERSHOOT` (a pop).
+last element lead. Easings: `LINEAR`, `EASE_IN`, `EASE_OUT`, `EASE_IN_OUT`, `OVERSHOOT` (a pop),
+`ANTICIPATE`, `ANTICIPATE_OVERSHOOT`, or build your own:
+
+```kotlin
+OGEasing.cubicBezier(0.4f, 0f, 0.2f, 1f)   // CSS-style curve; y outside 0..1 overshoots
+OGEasing.steps(4)                           // 4 holds: a stepped, sprite-style move
+OGEasing.linear(0f, 1.15f, 0.95f, 1f)       // piecewise through evenly spaced values (bounce, elastic)
+OGEasing.of { t -> t * t * t }              // any function, code only (not JSON-encodable)
+```
+
+Every curve except `of` has one text form, used in every JSON spec (keyframes, stagger, dynamics,
+scene motion): `"EASE_OUT"`, `"easeOut"`, `"cubic-bezier(0.4,0,0.2,1)"`, `"steps(4)"`,
+`"steps(4,jump-start)"`, `"linear(0,1.15,0.95,1)"`, plus the CSS keywords `"ease"`, `"step-start"`,
+`"step-end"`. Names are read leniently; an unknown name or a malformed curve throws (`OGEasing.parse`,
+`ogEasingOf`), so a typo is caught at decode instead of silently changing the motion.
 
 ## Data form — author / decode packs
 

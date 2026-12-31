@@ -407,27 +407,6 @@ final enum class com.solidkey.painpoints.motion/OGClothPinMode : kotlin/Enum<com
     final fun values(): kotlin/Array<com.solidkey.painpoints.motion/OGClothPinMode> // com.solidkey.painpoints.motion/OGClothPinMode.values|values#static(){}[0]
 }
 
-final enum class com.solidkey.painpoints.motion/OGEasing : kotlin/Enum<com.solidkey.painpoints.motion/OGEasing> { // com.solidkey.painpoints.motion/OGEasing|null[0]
-    enum entry ANTICIPATE // com.solidkey.painpoints.motion/OGEasing.ANTICIPATE|null[0]
-    enum entry ANTICIPATE_OVERSHOOT // com.solidkey.painpoints.motion/OGEasing.ANTICIPATE_OVERSHOOT|null[0]
-    enum entry EASE_IN // com.solidkey.painpoints.motion/OGEasing.EASE_IN|null[0]
-    enum entry EASE_IN_OUT // com.solidkey.painpoints.motion/OGEasing.EASE_IN_OUT|null[0]
-    enum entry EASE_OUT // com.solidkey.painpoints.motion/OGEasing.EASE_OUT|null[0]
-    enum entry LINEAR // com.solidkey.painpoints.motion/OGEasing.LINEAR|null[0]
-    enum entry OVERSHOOT // com.solidkey.painpoints.motion/OGEasing.OVERSHOOT|null[0]
-
-    final val entries // com.solidkey.painpoints.motion/OGEasing.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<com.solidkey.painpoints.motion/OGEasing> // com.solidkey.painpoints.motion/OGEasing.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<com.solidkey.painpoints.motion/OGEasing> // com.solidkey.painpoints.motion/OGEasing.values|values#static(){}[0]
-
-    final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.solidkey.painpoints.motion/OGEasing.Companion|null[0]
-        final fun serializer(): kotlinx.serialization/KSerializer<com.solidkey.painpoints.motion/OGEasing> // com.solidkey.painpoints.motion/OGEasing.Companion.serializer|serializer(){}[0]
-        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.solidkey.painpoints.motion/OGEasing.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
-    }
-}
-
 final enum class com.solidkey.painpoints.motion/OGTransitionKind : kotlin/Enum<com.solidkey.painpoints.motion/OGTransitionKind> { // com.solidkey.painpoints.motion/OGTransitionKind|null[0]
     enum entry DIAGONAL_WIPE // com.solidkey.painpoints.motion/OGTransitionKind.DIAGONAL_WIPE|null[0]
     enum entry DISSOLVE // com.solidkey.painpoints.motion/OGTransitionKind.DISSOLVE|null[0]
@@ -647,6 +626,10 @@ abstract fun interface com.solidkey.painpoints.cutout/OGSegmenter { // com.solid
 
 abstract fun interface com.solidkey.painpoints.haptics/OGHaptics { // com.solidkey.painpoints.haptics/OGHaptics|null[0]
     abstract fun perform(com.solidkey.painpoints.haptics/OGHaptic) // com.solidkey.painpoints.haptics/OGHaptics.perform|perform(com.solidkey.painpoints.haptics.OGHaptic){}[0]
+}
+
+abstract fun interface com.solidkey.painpoints.motion/OGEasingFunction { // com.solidkey.painpoints.motion/OGEasingFunction|null[0]
+    abstract fun transform(kotlin/Float): kotlin/Float // com.solidkey.painpoints.motion/OGEasingFunction.transform|transform(kotlin.Float){}[0]
 }
 
 abstract fun interface com.solidkey.painpoints.stage/OGStageAuthor { // com.solidkey.painpoints.stage/OGStageAuthor|null[0]
@@ -3228,8 +3211,6 @@ final class com.solidkey.painpoints.compositor/OGKeyframe { // com.solidkey.pain
     }
 
     final object Companion { // com.solidkey.painpoints.compositor/OGKeyframe.Companion|null[0]
-        final val $childSerializers // com.solidkey.painpoints.compositor/OGKeyframe.Companion.$childSerializers|{}$childSerializers[0]
-
         final fun serializer(): kotlinx.serialization/KSerializer<com.solidkey.painpoints.compositor/OGKeyframe> // com.solidkey.painpoints.compositor/OGKeyframe.Companion.serializer|serializer(){}[0]
     }
 }
@@ -10392,6 +10373,36 @@ sealed class com.solidkey.painpoints.layer/OGLayerItem { // com.solidkey.painpoi
     open fun display(androidx.compose.runtime/Composer?, kotlin/Int) // com.solidkey.painpoints.layer/OGLayerItem.display|display(androidx.compose.runtime.Composer?;kotlin.Int){}[0]
 }
 
+sealed class com.solidkey.painpoints.motion/OGEasing { // com.solidkey.painpoints.motion/OGEasing|null[0]
+    abstract fun toString(): kotlin/String // com.solidkey.painpoints.motion/OGEasing.toString|toString(){}[0]
+
+    final object Companion { // com.solidkey.painpoints.motion/OGEasing.Companion|null[0]
+        final val ANTICIPATE // com.solidkey.painpoints.motion/OGEasing.Companion.ANTICIPATE|{}ANTICIPATE[0]
+            final fun <get-ANTICIPATE>(): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.ANTICIPATE.<get-ANTICIPATE>|<get-ANTICIPATE>(){}[0]
+        final val ANTICIPATE_OVERSHOOT // com.solidkey.painpoints.motion/OGEasing.Companion.ANTICIPATE_OVERSHOOT|{}ANTICIPATE_OVERSHOOT[0]
+            final fun <get-ANTICIPATE_OVERSHOOT>(): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.ANTICIPATE_OVERSHOOT.<get-ANTICIPATE_OVERSHOOT>|<get-ANTICIPATE_OVERSHOOT>(){}[0]
+        final val EASE_IN // com.solidkey.painpoints.motion/OGEasing.Companion.EASE_IN|{}EASE_IN[0]
+            final fun <get-EASE_IN>(): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.EASE_IN.<get-EASE_IN>|<get-EASE_IN>(){}[0]
+        final val EASE_IN_OUT // com.solidkey.painpoints.motion/OGEasing.Companion.EASE_IN_OUT|{}EASE_IN_OUT[0]
+            final fun <get-EASE_IN_OUT>(): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.EASE_IN_OUT.<get-EASE_IN_OUT>|<get-EASE_IN_OUT>(){}[0]
+        final val EASE_OUT // com.solidkey.painpoints.motion/OGEasing.Companion.EASE_OUT|{}EASE_OUT[0]
+            final fun <get-EASE_OUT>(): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.EASE_OUT.<get-EASE_OUT>|<get-EASE_OUT>(){}[0]
+        final val LINEAR // com.solidkey.painpoints.motion/OGEasing.Companion.LINEAR|{}LINEAR[0]
+            final fun <get-LINEAR>(): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.LINEAR.<get-LINEAR>|<get-LINEAR>(){}[0]
+        final val OVERSHOOT // com.solidkey.painpoints.motion/OGEasing.Companion.OVERSHOOT|{}OVERSHOOT[0]
+            final fun <get-OVERSHOOT>(): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.OVERSHOOT.<get-OVERSHOOT>|<get-OVERSHOOT>(){}[0]
+        final val entries // com.solidkey.painpoints.motion/OGEasing.Companion.entries|{}entries[0]
+            final fun <get-entries>(): kotlin.collections/List<com.solidkey.painpoints.motion/OGEasing> // com.solidkey.painpoints.motion/OGEasing.Companion.entries.<get-entries>|<get-entries>(){}[0]
+
+        final fun cubicBezier(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.cubicBezier|cubicBezier(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+        final fun linear(kotlin/FloatArray...): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.linear|linear(kotlin.FloatArray...){}[0]
+        final fun of(com.solidkey.painpoints.motion/OGEasingFunction): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.of|of(com.solidkey.painpoints.motion.OGEasingFunction){}[0]
+        final fun parse(kotlin/String): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.parse|parse(kotlin.String){}[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.solidkey.painpoints.motion/OGEasing> // com.solidkey.painpoints.motion/OGEasing.Companion.serializer|serializer(){}[0]
+        final fun steps(kotlin/Int, kotlin/Boolean = ...): com.solidkey.painpoints.motion/OGEasing // com.solidkey.painpoints.motion/OGEasing.Companion.steps|steps(kotlin.Int;kotlin.Boolean){}[0]
+    }
+}
+
 sealed class com.solidkey.painpoints.source/OGSource { // com.solidkey.painpoints.source/OGSource|null[0]
     final class FilePath : com.solidkey.painpoints.source/OGSource { // com.solidkey.painpoints.source/OGSource.FilePath|null[0]
         constructor <init>(kotlin/String, kotlin/String? = ...) // com.solidkey.painpoints.source/OGSource.FilePath.<init>|<init>(kotlin.String;kotlin.String?){}[0]
@@ -12238,6 +12249,9 @@ final val com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGCloths
 final val com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamics$stableprop // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamics$stableprop|#static{}com_solidkey_painpoints_motion_OGDynamics$stableprop[0]
 final val com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamicsSpec$stableprop // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamicsSpec$stableprop|#static{}com_solidkey_painpoints_motion_OGDynamicsSpec$stableprop[0]
 final val com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamicsSpec_$serializer$stableprop // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamicsSpec_$serializer$stableprop|#static{}com_solidkey_painpoints_motion_OGDynamicsSpec_$serializer$stableprop[0]
+final val com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasing$stableprop // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasing$stableprop|#static{}com_solidkey_painpoints_motion_OGEasing$stableprop[0]
+final val com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasingSerializer$stableprop // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasingSerializer$stableprop|#static{}com_solidkey_painpoints_motion_OGEasingSerializer$stableprop[0]
+final val com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasing_Custom$stableprop // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasing_Custom$stableprop|#static{}com_solidkey_painpoints_motion_OGEasing_Custom$stableprop[0]
 final val com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGFollowChain$stableprop // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGFollowChain$stableprop|#static{}com_solidkey_painpoints_motion_OGFollowChain$stableprop[0]
 final val com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGMotionPath$stableprop // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGMotionPath$stableprop|#static{}com_solidkey_painpoints_motion_OGMotionPath$stableprop[0]
 final val com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGMotionPathSpec$stableprop // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGMotionPathSpec$stableprop|#static{}com_solidkey_painpoints_motion_OGMotionPathSpec$stableprop[0]
@@ -13040,6 +13054,9 @@ final fun com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGCloths
 final fun com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamics$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamics$stableprop_getter|com_solidkey_painpoints_motion_OGDynamics$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamicsSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamicsSpec$stableprop_getter|com_solidkey_painpoints_motion_OGDynamicsSpec$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamicsSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGDynamicsSpec_$serializer$stableprop_getter|com_solidkey_painpoints_motion_OGDynamicsSpec_$serializer$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasing$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasing$stableprop_getter|com_solidkey_painpoints_motion_OGEasing$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasingSerializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasingSerializer$stableprop_getter|com_solidkey_painpoints_motion_OGEasingSerializer$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasing_Custom$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGEasing_Custom$stableprop_getter|com_solidkey_painpoints_motion_OGEasing_Custom$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGFollowChain$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGFollowChain$stableprop_getter|com_solidkey_painpoints_motion_OGFollowChain$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGMotionPath$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGMotionPath$stableprop_getter|com_solidkey_painpoints_motion_OGMotionPath$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGMotionPathSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.motion/com_solidkey_painpoints_motion_OGMotionPathSpec$stableprop_getter|com_solidkey_painpoints_motion_OGMotionPathSpec$stableprop_getter(){}[0]

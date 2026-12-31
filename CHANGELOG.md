@@ -6,6 +6,36 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Custom easing curves: `OGEasing.cubicBezier(x1, y1, x2, y2)` (CSS-style), `OGEasing.steps(n, jumpStart)`
+  (holds), `OGEasing.linear(vararg points)` (piecewise, for bounce and elastic shapes) and
+  `OGEasing.of { }` (any function, code only, via the new `OGEasingFunction`). They work everywhere an
+  easing does: keyframes, `OGStagger`, `OGStages.eased`, `ogEase`.
+- One text form for every curve, used by all JSON specs: `"EASE_OUT"`, `"cubic-bezier(0.4,0,0.2,1)"`,
+  `"steps(4)"`, `"linear(0,1.1,1)"`, plus the CSS keywords `"ease"`, `"step-start"`, `"step-end"`.
+  `OGEasing.parse(text)` reads it. Keyframe JSON for the named curves is byte-for-byte unchanged.
+  The stage, stagger and dynamics model prompts now mention `cubic-bezier` and `steps`.
+
+### Changed
+- Unknown easing names are now an error everywhere. `ogEasingOf("nonsense")` throws
+  `IllegalArgumentException` instead of returning `EASE_IN_OUT`, and `OGStaggerSpec`, `OGDynamicsSpec`,
+  `OGRegionMotion` and `OGSceneMotion` reject an unknown `easing` when built or decoded. Spelling is
+  still lenient (`"easeOut"`, `"ease_out"`, `"EASE_OUT"`, `"out"`). Keyframes already rejected unknown names.
+- Those four specs parse their easing once instead of on every frame (it used to allocate several
+  strings per call).
+
+### Changed (binary)
+- `OGEasing` is now a sealed class instead of an enum. Source using `OGEasing.EASE_OUT` (and the other
+  named curves), `OGEasing.entries`, `easing.ease(t)` and `ogEasingOf(...)` compiles unchanged; recompile
+  against this version. A `when (easing)` over the curves needs an `else` branch, and `valueOf()`,
+  `values()`, `name` and `ordinal` are gone: use `OGEasing.parse(text)` and `toString()`.
+
+### Fixed
+- SVG SMIL `dur` now parses every SMIL clock form: `"500ms"` used to become 1 s, and `"1.5min"`, `"1h"`,
+  `"02:03"` and `"01:02:03.5"` were not read. A per-animation debug line logged at error level is gone.
+- `OGScreenTransition` reads its progress only in the layer / draw phase, so a running transition no
+  longer recomposes both screens every frame.
+
 ## [1.68.0] — 2026-12-26
 
 > **Clouds and a tornado.** Shaped side-view clouds with a view angle, an opt-in cloud look for the sky

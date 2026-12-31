@@ -12,9 +12,9 @@ import kotlinx.serialization.json.floatOrNull
 
 /**
  * Easing curve applied to the segment that **ends** at a keyframe — i.e. the interpolation from the
- * previous keyframe up to this one uses this keyframe's [OGKeyframe.easing]. The same enum as
- * [com.solidkey.painpoints.motion.OGEasing], so keyframes can also use OVERSHOOT / ANTICIPATE /
- * ANTICIPATE_OVERSHOOT.
+ * previous keyframe up to this one uses this keyframe's [OGKeyframe.easing]. The same type as
+ * [com.solidkey.painpoints.motion.OGEasing], so keyframes can use every named curve and custom ones
+ * (JSON: `"easing":"cubic-bezier(0.4,0,0.2,1)"`, `"steps(4)"`, `"linear(0,1.1,1)"`).
  */
 typealias OGEasing = com.solidkey.painpoints.motion.OGEasing
 

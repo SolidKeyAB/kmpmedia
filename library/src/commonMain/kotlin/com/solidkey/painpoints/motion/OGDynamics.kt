@@ -2,6 +2,7 @@ package com.solidkey.painpoints.motion
 
 import com.solidkey.painpoints.ai.OGAiVector
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * The **data form of a motion "feel"** — a bundle of the dynamics knobs that make motion read as
@@ -14,7 +15,8 @@ import kotlinx.serialization.Serializable
  * @param followLinks length of a trailing [OGFollowChain] (0 = none) for hair / cape / limb follow-through.
  * @param squash squash-and-stretch intensity off speed (`0` = none; see [OGSquash]).
  * @param sway idle noise-sway amplitude (`0` = none; see [OGSway]).
- * @param easing an [OGEasing] name for discrete A→B moves ("anticipate", "overshoot", "easeOut", …).
+ * @param easing an [OGEasing] in text form for discrete A→B moves ("anticipate", "overshoot",
+ *   "cubic-bezier(0.4,0,0.2,1)", …). An unknown name throws when the spec is built or decoded.
  */
 @Serializable
 data class OGDynamicsSpec(
@@ -25,8 +27,11 @@ data class OGDynamicsSpec(
     val sway: Float = 0f,
     val easing: String = "easeOut",
 ) {
-    /** The [OGEasing] this spec's [easing] name resolves to. */
-    fun easingMode(): OGEasing = ogEasingOf(easing)
+    // Parsed once at construction / decode, so an unknown name fails there.
+    @Transient private val easingCurve: OGEasing = ogEasingOf(easing)
+
+    /** The [OGEasing] this spec's [easing] resolves to. */
+    fun easingMode(): OGEasing = easingCurve
 }
 
 /**
@@ -87,7 +92,7 @@ object OGDynamics {
           "followLinks": <int (0): length of a trailing chain for hair/cape/limb follow-through>,
           "squash":      <0..1 (0): squash-and-stretch intensity with speed>,
           "sway":        <0..1 (0): idle noise-sway amplitude so it is never a statue>,
-          "easing":      "<one of: linear, easeIn, easeOut, easeInOut, overshoot, anticipate, anticipateOvershoot>"
+          "easing":      "<one of: linear, easeIn, easeOut, easeInOut, overshoot, anticipate, anticipateOvershoot, or cubic-bezier(x1,y1,x2,y2) / steps(n)>"
         }
 
         Examples:

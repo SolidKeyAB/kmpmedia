@@ -1,6 +1,7 @@
 package com.solidkey.painpoints.motion
 
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class OGStaggerTest {
@@ -74,7 +75,7 @@ class OGStaggerTest {
         assertTrue(ogEasingOf("OVERSHOOT") == OGEasing.OVERSHOOT)
         assertTrue(ogEasingOf("anticipate") == OGEasing.ANTICIPATE)
         assertTrue(ogEasingOf("anticipateOvershoot") == OGEasing.ANTICIPATE_OVERSHOOT)
-        assertTrue(ogEasingOf("nonsense") == OGEasing.EASE_IN_OUT, "unknown falls back")
+        assertFailsWith<IllegalArgumentException>("unknown names are an error, not a silent fallback") { ogEasingOf("nonsense") }
     }
 
     @Test
