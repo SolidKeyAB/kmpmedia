@@ -8118,6 +8118,12 @@ public final class com/solidkey/painpoints/motion/OGFollowChain {
 	public final fun y (I)F
 }
 
+public final class com/solidkey/painpoints/motion/OGFrameDriverKt {
+	public static final fun OGFrameLoopEffect (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+	public static final fun rememberOGFrameTime (ZLandroidx/compose/runtime/Composer;II)Lkotlin/jvm/functions/Function0;
+	public static final fun rememberOGSpring (Lkotlin/jvm/functions/Function0;Lcom/solidkey/painpoints/motion/OGSpringSpec;Ljava/lang/Float;FLandroidx/compose/runtime/Composer;II)Lkotlin/jvm/functions/Function0;
+}
+
 public final class com/solidkey/painpoints/motion/OGMotionModifiersKt {
 	public static final fun OGDrawOnStroke-7v-spo0 (Lcom/solidkey/painpoints/motion/OGMotionPath;Lkotlin/jvm/functions/Function0;JFLandroidx/compose/ui/Modifier;ILkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 	public static final fun drawOGStroke-QyR3XfM (Landroidx/compose/ui/graphics/drawscope/DrawScope;Lcom/solidkey/painpoints/motion/OGMotionPath;FLandroidx/compose/ui/graphics/Brush;FIF)V
@@ -9669,6 +9675,26 @@ public final class com/solidkey/painpoints/source/OGSourceType$SourceType : java
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/solidkey/painpoints/source/OGSourceType$SourceType;
 	public static fun values ()[Lcom/solidkey/painpoints/source/OGSourceType$SourceType;
+}
+
+public final class com/solidkey/painpoints/sprite/OGSpriteSheet {
+	public static final field $stable I
+	public fun <init> (Landroidx/compose/ui/graphics/ImageBitmap;III)V
+	public synthetic fun <init> (Landroidx/compose/ui/graphics/ImageBitmap;IIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun frameAt (FFZ)I
+	public static synthetic fun frameAt$default (Lcom/solidkey/painpoints/sprite/OGSpriteSheet;FFZILjava/lang/Object;)I
+	public final fun frameOffset-Bjo55l4 (I)J
+	public final fun getColumns ()I
+	public final fun getFrameCount ()I
+	public final fun getFrameSize-YbymL2g ()J
+	public final fun getImage ()Landroidx/compose/ui/graphics/ImageBitmap;
+	public final fun getRows ()I
+}
+
+public final class com/solidkey/painpoints/sprite/OGSpriteSheetKt {
+	public static final fun OGSpriteView-DJqXB-Q (Lcom/solidkey/painpoints/sprite/OGSpriteSheet;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ILandroidx/compose/runtime/Composer;II)V
+	public static final fun drawFrame--TERNJw (Landroidx/compose/ui/graphics/drawscope/DrawScope;Lcom/solidkey/painpoints/sprite/OGSpriteSheet;II)V
+	public static synthetic fun drawFrame--TERNJw$default (Landroidx/compose/ui/graphics/drawscope/DrawScope;Lcom/solidkey/painpoints/sprite/OGSpriteSheet;IIILjava/lang/Object;)V
 }
 
 public final class com/solidkey/painpoints/stage/OGCutoutLayer {

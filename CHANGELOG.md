@@ -6,6 +6,20 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Frame drivers for the live steppers, so apps no longer write their own `withFrameNanos` loop:
+  - `rememberOGSpring(target, spec, initial, threshold)`: a draw-phase reader of a value springing
+    toward `target`. It parks when settled (snapping exactly onto the target) and wakes when the target changes.
+  - `rememberOGFrameTime(playing)`: a reader of the seconds played. It holds its time while paused.
+  - `OGFrameLoopEffect(wake) { dt -> stillMoving }`: the general settle/wake loop behind both.
+  Nothing is allocated per frame, and a settled driver takes no frames.
+- Sprite sheets (package `sprite`): `OGSpriteSheet(image, columns, rows, frameCount)` with `frameAt(timeSec,
+  fps, loop)` and `frameOffset`, `OGSpriteView(sheet, frame = { })` and `DrawScope.drawFrame`. One
+  `drawImage` per frame. The frame is read in the draw phase, and pixel art stays crisp by default.
+
+### Fixed
+- docs/MOTION.md: the live-spring example used an undefined `dtSeconds`; it now uses `rememberOGSpring`.
+
 ## [1.68.0] — 2026-12-26
 
 > **Clouds and a tornado.** Shaped side-view clouds with a view angle, an opt-in cloud look for the sky
