@@ -8079,7 +8079,8 @@ public final class com/solidkey/painpoints/motion/OGDynamicsSpec$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/solidkey/painpoints/motion/OGEasing : java/lang/Enum {
+public abstract class com/solidkey/painpoints/motion/OGEasing {
+	public static final field $stable I
 	public static final field ANTICIPATE Lcom/solidkey/painpoints/motion/OGEasing;
 	public static final field ANTICIPATE_OVERSHOOT Lcom/solidkey/painpoints/motion/OGEasing;
 	public static final field Companion Lcom/solidkey/painpoints/motion/OGEasing$Companion;
@@ -8088,13 +8089,22 @@ public final class com/solidkey/painpoints/motion/OGEasing : java/lang/Enum {
 	public static final field EASE_OUT Lcom/solidkey/painpoints/motion/OGEasing;
 	public static final field LINEAR Lcom/solidkey/painpoints/motion/OGEasing;
 	public static final field OVERSHOOT Lcom/solidkey/painpoints/motion/OGEasing;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/solidkey/painpoints/motion/OGEasing;
-	public static fun values ()[Lcom/solidkey/painpoints/motion/OGEasing;
+	public abstract fun toString ()Ljava/lang/String;
 }
 
 public final class com/solidkey/painpoints/motion/OGEasing$Companion {
+	public final fun cubicBezier (FFFF)Lcom/solidkey/painpoints/motion/OGEasing;
+	public final fun getEntries ()Ljava/util/List;
+	public final fun linear ([F)Lcom/solidkey/painpoints/motion/OGEasing;
+	public final fun of (Lcom/solidkey/painpoints/motion/OGEasingFunction;)Lcom/solidkey/painpoints/motion/OGEasing;
+	public final fun parse (Ljava/lang/String;)Lcom/solidkey/painpoints/motion/OGEasing;
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+	public final fun steps (IZ)Lcom/solidkey/painpoints/motion/OGEasing;
+	public static synthetic fun steps$default (Lcom/solidkey/painpoints/motion/OGEasing$Companion;IZILjava/lang/Object;)Lcom/solidkey/painpoints/motion/OGEasing;
+}
+
+public abstract interface class com/solidkey/painpoints/motion/OGEasingFunction {
+	public abstract fun transform (F)F
 }
 
 public final class com/solidkey/painpoints/motion/OGFollowChain {
