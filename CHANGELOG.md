@@ -26,10 +26,18 @@ All notable changes to **KMPMedia** are documented here. The format follows
   `OGSpringValue`. Built on the common `Popup`; anchors to its parent layout like a dropdown menu, opens
   `Below` or `Above`, flips when there is no room and stays inside the window. The spring runs only while
   it moves, and scale / fade are applied in the draw phase.
-- `OGSlider`: a hand-inked slider (inked track and thumb per `seed`, filled part, a squash while held).
-  Tap to jump, drag to slide, `steps` snaps like Material's slider, at least 44dp tall, range and
-  set-progress accessibility semantics. The value is read in the draw phase, so dragging never rebuilds
-  the outlines. `ogSliderFraction` / `ogSliderSnap` are the pure maths.
+- `OGSlider`: a **skinnable slider**. All the behaviour (tap to jump, drag to slide, `steps` snapping like
+  Material's slider, a press squash, at least 44dp tall, range and set-progress accessibility semantics)
+  with the look supplied as data or code:
+  - `OGSliderSpec` (`@Serializable`): track thickness, roundness, colours and an optional gradient; thumb
+    shape `circle` / `pill` / `square` / `diamond` / `polygon` (any outline, e.g. a star) / `glyph` (an
+    `OGInkGlyph`) / `none`; hand-drawn ink (or `null` for crisp); ticks at the steps; press scale.
+  - `OGSliders`: JSON codec, model prompt (`sliderPrompt`) and presets `ink`, `plain`, `thin`, `chunky`,
+    `star`, so an agent can author a slider look without code.
+  - `track` / `thumb` draw slots (`DrawScope.(OGSliderFrame) -> Unit`) replace that part of the spec's
+    drawing for a look the spec can't express.
+  The value is read in the draw phase, so dragging never rebuilds the outlines. `ogSliderFraction`,
+  `ogSliderSnap` and `ogSliderThumbOutline` are pure.
 - `inkOutline`: ink any outline with a *smooth* wobble that follows arc length (resampled every quarter
   wavelength), so tight arcs and long straight edges get the same gentle hand, with no zigzag. Closed
   outlines wrap seamlessly.

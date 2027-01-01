@@ -3540,6 +3540,182 @@ final class com.solidkey.painpoints.control/OGGarnishSpec { // com.solidkey.pain
     }
 }
 
+final class com.solidkey.painpoints.control/OGSliderFrame { // com.solidkey.painpoints.control/OGSliderFrame|null[0]
+    final var centerY // com.solidkey.painpoints.control/OGSliderFrame.centerY|{}centerY[0]
+        final fun <get-centerY>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderFrame.centerY.<get-centerY>|<get-centerY>(){}[0]
+    final var enabled // com.solidkey.painpoints.control/OGSliderFrame.enabled|{}enabled[0]
+        final fun <get-enabled>(): kotlin/Boolean // com.solidkey.painpoints.control/OGSliderFrame.enabled.<get-enabled>|<get-enabled>(){}[0]
+    final var fraction // com.solidkey.painpoints.control/OGSliderFrame.fraction|{}fraction[0]
+        final fun <get-fraction>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderFrame.fraction.<get-fraction>|<get-fraction>(){}[0]
+    final var press // com.solidkey.painpoints.control/OGSliderFrame.press|{}press[0]
+        final fun <get-press>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderFrame.press.<get-press>|<get-press>(){}[0]
+    final var steps // com.solidkey.painpoints.control/OGSliderFrame.steps|{}steps[0]
+        final fun <get-steps>(): kotlin/Int // com.solidkey.painpoints.control/OGSliderFrame.steps.<get-steps>|<get-steps>(){}[0]
+    final var thumbX // com.solidkey.painpoints.control/OGSliderFrame.thumbX|{}thumbX[0]
+        final fun <get-thumbX>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderFrame.thumbX.<get-thumbX>|<get-thumbX>(){}[0]
+    final var trackEnd // com.solidkey.painpoints.control/OGSliderFrame.trackEnd|{}trackEnd[0]
+        final fun <get-trackEnd>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderFrame.trackEnd.<get-trackEnd>|<get-trackEnd>(){}[0]
+    final var trackStart // com.solidkey.painpoints.control/OGSliderFrame.trackStart|{}trackStart[0]
+        final fun <get-trackStart>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderFrame.trackStart.<get-trackStart>|<get-trackStart>(){}[0]
+}
+
+final class com.solidkey.painpoints.control/OGSliderInkSpec { // com.solidkey.painpoints.control/OGSliderInkSpec|null[0]
+    constructor <init>(kotlin/String = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ...) // com.solidkey.painpoints.control/OGSliderInkSpec.<init>|<init>(kotlin.String;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+
+    final val color // com.solidkey.painpoints.control/OGSliderInkSpec.color|{}color[0]
+        final fun <get-color>(): kotlin/String // com.solidkey.painpoints.control/OGSliderInkSpec.color.<get-color>|<get-color>(){}[0]
+    final val wavelength // com.solidkey.painpoints.control/OGSliderInkSpec.wavelength|{}wavelength[0]
+        final fun <get-wavelength>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderInkSpec.wavelength.<get-wavelength>|<get-wavelength>(){}[0]
+    final val width // com.solidkey.painpoints.control/OGSliderInkSpec.width|{}width[0]
+        final fun <get-width>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderInkSpec.width.<get-width>|<get-width>(){}[0]
+    final val wobble // com.solidkey.painpoints.control/OGSliderInkSpec.wobble|{}wobble[0]
+        final fun <get-wobble>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderInkSpec.wobble.<get-wobble>|<get-wobble>(){}[0]
+
+    final fun component1(): kotlin/String // com.solidkey.painpoints.control/OGSliderInkSpec.component1|component1(){}[0]
+    final fun component2(): kotlin/Float // com.solidkey.painpoints.control/OGSliderInkSpec.component2|component2(){}[0]
+    final fun component3(): kotlin/Float // com.solidkey.painpoints.control/OGSliderInkSpec.component3|component3(){}[0]
+    final fun component4(): kotlin/Float // com.solidkey.painpoints.control/OGSliderInkSpec.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ...): com.solidkey.painpoints.control/OGSliderInkSpec // com.solidkey.painpoints.control/OGSliderInkSpec.copy|copy(kotlin.String;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.control/OGSliderInkSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.solidkey.painpoints.control/OGSliderInkSpec.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.solidkey.painpoints.control/OGSliderInkSpec.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.solidkey.painpoints.control/OGSliderInkSpec> { // com.solidkey.painpoints.control/OGSliderInkSpec.$serializer|null[0]
+        final val descriptor // com.solidkey.painpoints.control/OGSliderInkSpec.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.solidkey.painpoints.control/OGSliderInkSpec.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.solidkey.painpoints.control/OGSliderInkSpec.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.solidkey.painpoints.control/OGSliderInkSpec // com.solidkey.painpoints.control/OGSliderInkSpec.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.solidkey.painpoints.control/OGSliderInkSpec) // com.solidkey.painpoints.control/OGSliderInkSpec.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.solidkey.painpoints.control.OGSliderInkSpec){}[0]
+    }
+
+    final object Companion { // com.solidkey.painpoints.control/OGSliderInkSpec.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.solidkey.painpoints.control/OGSliderInkSpec> // com.solidkey.painpoints.control/OGSliderInkSpec.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.solidkey.painpoints.control/OGSliderSpec { // com.solidkey.painpoints.control/OGSliderSpec|null[0]
+    constructor <init>(kotlin/Float = ..., com.solidkey.painpoints.control/OGSliderTrackSpec = ..., com.solidkey.painpoints.control/OGSliderThumbSpec = ..., com.solidkey.painpoints.control/OGSliderInkSpec? = ..., kotlin/Boolean = ..., kotlin/Float = ..., kotlin/Float = ...) // com.solidkey.painpoints.control/OGSliderSpec.<init>|<init>(kotlin.Float;com.solidkey.painpoints.control.OGSliderTrackSpec;com.solidkey.painpoints.control.OGSliderThumbSpec;com.solidkey.painpoints.control.OGSliderInkSpec?;kotlin.Boolean;kotlin.Float;kotlin.Float){}[0]
+
+    final val disabledAlpha // com.solidkey.painpoints.control/OGSliderSpec.disabledAlpha|{}disabledAlpha[0]
+        final fun <get-disabledAlpha>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderSpec.disabledAlpha.<get-disabledAlpha>|<get-disabledAlpha>(){}[0]
+    final val height // com.solidkey.painpoints.control/OGSliderSpec.height|{}height[0]
+        final fun <get-height>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderSpec.height.<get-height>|<get-height>(){}[0]
+    final val ink // com.solidkey.painpoints.control/OGSliderSpec.ink|{}ink[0]
+        final fun <get-ink>(): com.solidkey.painpoints.control/OGSliderInkSpec? // com.solidkey.painpoints.control/OGSliderSpec.ink.<get-ink>|<get-ink>(){}[0]
+    final val pressScale // com.solidkey.painpoints.control/OGSliderSpec.pressScale|{}pressScale[0]
+        final fun <get-pressScale>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderSpec.pressScale.<get-pressScale>|<get-pressScale>(){}[0]
+    final val thumb // com.solidkey.painpoints.control/OGSliderSpec.thumb|{}thumb[0]
+        final fun <get-thumb>(): com.solidkey.painpoints.control/OGSliderThumbSpec // com.solidkey.painpoints.control/OGSliderSpec.thumb.<get-thumb>|<get-thumb>(){}[0]
+    final val ticks // com.solidkey.painpoints.control/OGSliderSpec.ticks|{}ticks[0]
+        final fun <get-ticks>(): kotlin/Boolean // com.solidkey.painpoints.control/OGSliderSpec.ticks.<get-ticks>|<get-ticks>(){}[0]
+    final val track // com.solidkey.painpoints.control/OGSliderSpec.track|{}track[0]
+        final fun <get-track>(): com.solidkey.painpoints.control/OGSliderTrackSpec // com.solidkey.painpoints.control/OGSliderSpec.track.<get-track>|<get-track>(){}[0]
+
+    final fun component1(): kotlin/Float // com.solidkey.painpoints.control/OGSliderSpec.component1|component1(){}[0]
+    final fun component2(): com.solidkey.painpoints.control/OGSliderTrackSpec // com.solidkey.painpoints.control/OGSliderSpec.component2|component2(){}[0]
+    final fun component3(): com.solidkey.painpoints.control/OGSliderThumbSpec // com.solidkey.painpoints.control/OGSliderSpec.component3|component3(){}[0]
+    final fun component4(): com.solidkey.painpoints.control/OGSliderInkSpec? // com.solidkey.painpoints.control/OGSliderSpec.component4|component4(){}[0]
+    final fun component5(): kotlin/Boolean // com.solidkey.painpoints.control/OGSliderSpec.component5|component5(){}[0]
+    final fun component6(): kotlin/Float // com.solidkey.painpoints.control/OGSliderSpec.component6|component6(){}[0]
+    final fun component7(): kotlin/Float // com.solidkey.painpoints.control/OGSliderSpec.component7|component7(){}[0]
+    final fun copy(kotlin/Float = ..., com.solidkey.painpoints.control/OGSliderTrackSpec = ..., com.solidkey.painpoints.control/OGSliderThumbSpec = ..., com.solidkey.painpoints.control/OGSliderInkSpec? = ..., kotlin/Boolean = ..., kotlin/Float = ..., kotlin/Float = ...): com.solidkey.painpoints.control/OGSliderSpec // com.solidkey.painpoints.control/OGSliderSpec.copy|copy(kotlin.Float;com.solidkey.painpoints.control.OGSliderTrackSpec;com.solidkey.painpoints.control.OGSliderThumbSpec;com.solidkey.painpoints.control.OGSliderInkSpec?;kotlin.Boolean;kotlin.Float;kotlin.Float){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.control/OGSliderSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.solidkey.painpoints.control/OGSliderSpec.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.solidkey.painpoints.control/OGSliderSpec.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.solidkey.painpoints.control/OGSliderSpec> { // com.solidkey.painpoints.control/OGSliderSpec.$serializer|null[0]
+        final val descriptor // com.solidkey.painpoints.control/OGSliderSpec.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.solidkey.painpoints.control/OGSliderSpec.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.solidkey.painpoints.control/OGSliderSpec.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.solidkey.painpoints.control/OGSliderSpec // com.solidkey.painpoints.control/OGSliderSpec.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.solidkey.painpoints.control/OGSliderSpec) // com.solidkey.painpoints.control/OGSliderSpec.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.solidkey.painpoints.control.OGSliderSpec){}[0]
+    }
+
+    final object Companion { // com.solidkey.painpoints.control/OGSliderSpec.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.solidkey.painpoints.control/OGSliderSpec> // com.solidkey.painpoints.control/OGSliderSpec.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.solidkey.painpoints.control/OGSliderThumbSpec { // com.solidkey.painpoints.control/OGSliderThumbSpec|null[0]
+    constructor <init>(kotlin/String = ..., kotlin/Float = ..., kotlin/String = ..., kotlin.collections/List<com.solidkey.painpoints.ai/OGPointSpec>? = ..., kotlin/String? = ...) // com.solidkey.painpoints.control/OGSliderThumbSpec.<init>|<init>(kotlin.String;kotlin.Float;kotlin.String;kotlin.collections.List<com.solidkey.painpoints.ai.OGPointSpec>?;kotlin.String?){}[0]
+
+    final val color // com.solidkey.painpoints.control/OGSliderThumbSpec.color|{}color[0]
+        final fun <get-color>(): kotlin/String // com.solidkey.painpoints.control/OGSliderThumbSpec.color.<get-color>|<get-color>(){}[0]
+    final val glyph // com.solidkey.painpoints.control/OGSliderThumbSpec.glyph|{}glyph[0]
+        final fun <get-glyph>(): kotlin/String? // com.solidkey.painpoints.control/OGSliderThumbSpec.glyph.<get-glyph>|<get-glyph>(){}[0]
+    final val points // com.solidkey.painpoints.control/OGSliderThumbSpec.points|{}points[0]
+        final fun <get-points>(): kotlin.collections/List<com.solidkey.painpoints.ai/OGPointSpec>? // com.solidkey.painpoints.control/OGSliderThumbSpec.points.<get-points>|<get-points>(){}[0]
+    final val shape // com.solidkey.painpoints.control/OGSliderThumbSpec.shape|{}shape[0]
+        final fun <get-shape>(): kotlin/String // com.solidkey.painpoints.control/OGSliderThumbSpec.shape.<get-shape>|<get-shape>(){}[0]
+    final val size // com.solidkey.painpoints.control/OGSliderThumbSpec.size|{}size[0]
+        final fun <get-size>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderThumbSpec.size.<get-size>|<get-size>(){}[0]
+
+    final fun component1(): kotlin/String // com.solidkey.painpoints.control/OGSliderThumbSpec.component1|component1(){}[0]
+    final fun component2(): kotlin/Float // com.solidkey.painpoints.control/OGSliderThumbSpec.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.solidkey.painpoints.control/OGSliderThumbSpec.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/List<com.solidkey.painpoints.ai/OGPointSpec>? // com.solidkey.painpoints.control/OGSliderThumbSpec.component4|component4(){}[0]
+    final fun component5(): kotlin/String? // com.solidkey.painpoints.control/OGSliderThumbSpec.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/Float = ..., kotlin/String = ..., kotlin.collections/List<com.solidkey.painpoints.ai/OGPointSpec>? = ..., kotlin/String? = ...): com.solidkey.painpoints.control/OGSliderThumbSpec // com.solidkey.painpoints.control/OGSliderThumbSpec.copy|copy(kotlin.String;kotlin.Float;kotlin.String;kotlin.collections.List<com.solidkey.painpoints.ai.OGPointSpec>?;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.control/OGSliderThumbSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.solidkey.painpoints.control/OGSliderThumbSpec.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.solidkey.painpoints.control/OGSliderThumbSpec.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.solidkey.painpoints.control/OGSliderThumbSpec> { // com.solidkey.painpoints.control/OGSliderThumbSpec.$serializer|null[0]
+        final val descriptor // com.solidkey.painpoints.control/OGSliderThumbSpec.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.solidkey.painpoints.control/OGSliderThumbSpec.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.solidkey.painpoints.control/OGSliderThumbSpec.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.solidkey.painpoints.control/OGSliderThumbSpec // com.solidkey.painpoints.control/OGSliderThumbSpec.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.solidkey.painpoints.control/OGSliderThumbSpec) // com.solidkey.painpoints.control/OGSliderThumbSpec.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.solidkey.painpoints.control.OGSliderThumbSpec){}[0]
+    }
+
+    final object Companion { // com.solidkey.painpoints.control/OGSliderThumbSpec.Companion|null[0]
+        final val $childSerializers // com.solidkey.painpoints.control/OGSliderThumbSpec.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.solidkey.painpoints.control/OGSliderThumbSpec> // com.solidkey.painpoints.control/OGSliderThumbSpec.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.solidkey.painpoints.control/OGSliderTrackSpec { // com.solidkey.painpoints.control/OGSliderTrackSpec|null[0]
+    constructor <init>(kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., com.solidkey.painpoints.ai/OGFillSpec? = ...) // com.solidkey.painpoints.control/OGSliderTrackSpec.<init>|<init>(kotlin.Float;kotlin.Float;kotlin.String;kotlin.String;com.solidkey.painpoints.ai.OGFillSpec?){}[0]
+
+    final val color // com.solidkey.painpoints.control/OGSliderTrackSpec.color|{}color[0]
+        final fun <get-color>(): kotlin/String // com.solidkey.painpoints.control/OGSliderTrackSpec.color.<get-color>|<get-color>(){}[0]
+    final val fill // com.solidkey.painpoints.control/OGSliderTrackSpec.fill|{}fill[0]
+        final fun <get-fill>(): com.solidkey.painpoints.ai/OGFillSpec? // com.solidkey.painpoints.control/OGSliderTrackSpec.fill.<get-fill>|<get-fill>(){}[0]
+    final val fillColor // com.solidkey.painpoints.control/OGSliderTrackSpec.fillColor|{}fillColor[0]
+        final fun <get-fillColor>(): kotlin/String // com.solidkey.painpoints.control/OGSliderTrackSpec.fillColor.<get-fillColor>|<get-fillColor>(){}[0]
+    final val roundness // com.solidkey.painpoints.control/OGSliderTrackSpec.roundness|{}roundness[0]
+        final fun <get-roundness>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderTrackSpec.roundness.<get-roundness>|<get-roundness>(){}[0]
+    final val thickness // com.solidkey.painpoints.control/OGSliderTrackSpec.thickness|{}thickness[0]
+        final fun <get-thickness>(): kotlin/Float // com.solidkey.painpoints.control/OGSliderTrackSpec.thickness.<get-thickness>|<get-thickness>(){}[0]
+
+    final fun component1(): kotlin/Float // com.solidkey.painpoints.control/OGSliderTrackSpec.component1|component1(){}[0]
+    final fun component2(): kotlin/Float // com.solidkey.painpoints.control/OGSliderTrackSpec.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.solidkey.painpoints.control/OGSliderTrackSpec.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.solidkey.painpoints.control/OGSliderTrackSpec.component4|component4(){}[0]
+    final fun component5(): com.solidkey.painpoints.ai/OGFillSpec? // com.solidkey.painpoints.control/OGSliderTrackSpec.component5|component5(){}[0]
+    final fun copy(kotlin/Float = ..., kotlin/Float = ..., kotlin/String = ..., kotlin/String = ..., com.solidkey.painpoints.ai/OGFillSpec? = ...): com.solidkey.painpoints.control/OGSliderTrackSpec // com.solidkey.painpoints.control/OGSliderTrackSpec.copy|copy(kotlin.Float;kotlin.Float;kotlin.String;kotlin.String;com.solidkey.painpoints.ai.OGFillSpec?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.control/OGSliderTrackSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.solidkey.painpoints.control/OGSliderTrackSpec.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.solidkey.painpoints.control/OGSliderTrackSpec.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.solidkey.painpoints.control/OGSliderTrackSpec> { // com.solidkey.painpoints.control/OGSliderTrackSpec.$serializer|null[0]
+        final val descriptor // com.solidkey.painpoints.control/OGSliderTrackSpec.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.solidkey.painpoints.control/OGSliderTrackSpec.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.solidkey.painpoints.control/OGSliderTrackSpec.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.solidkey.painpoints.control/OGSliderTrackSpec // com.solidkey.painpoints.control/OGSliderTrackSpec.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.solidkey.painpoints.control/OGSliderTrackSpec) // com.solidkey.painpoints.control/OGSliderTrackSpec.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.solidkey.painpoints.control.OGSliderTrackSpec){}[0]
+    }
+
+    final object Companion { // com.solidkey.painpoints.control/OGSliderTrackSpec.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.solidkey.painpoints.control/OGSliderTrackSpec> // com.solidkey.painpoints.control/OGSliderTrackSpec.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final class com.solidkey.painpoints.cutout/OGChromaKeySegmenter : com.solidkey.painpoints.cutout/OGSegmenter { // com.solidkey.painpoints.cutout/OGChromaKeySegmenter|null[0]
     constructor <init>(androidx.compose.ui.graphics/Color, kotlin/Float = ...) // com.solidkey.painpoints.cutout/OGChromaKeySegmenter.<init>|<init>(androidx.compose.ui.graphics.Color;kotlin.Float){}[0]
 
@@ -10897,6 +11073,21 @@ final object com.solidkey.painpoints.control/OGControls { // com.solidkey.painpo
     final fun preset(kotlin/String): com.solidkey.painpoints.control/OGControlSpec? // com.solidkey.painpoints.control/OGControls.preset|preset(kotlin.String){}[0]
 }
 
+final object com.solidkey.painpoints.control/OGSliders { // com.solidkey.painpoints.control/OGSliders|null[0]
+    final val json // com.solidkey.painpoints.control/OGSliders.json|{}json[0]
+        final fun <get-json>(): kotlinx.serialization.json/Json // com.solidkey.painpoints.control/OGSliders.json.<get-json>|<get-json>(){}[0]
+    final val presets // com.solidkey.painpoints.control/OGSliders.presets|{}presets[0]
+        final fun <get-presets>(): kotlin.collections/Map<kotlin/String, com.solidkey.painpoints.control/OGSliderSpec> // com.solidkey.painpoints.control/OGSliders.presets.<get-presets>|<get-presets>(){}[0]
+    final val starPoints // com.solidkey.painpoints.control/OGSliders.starPoints|{}starPoints[0]
+        final fun <get-starPoints>(): kotlin.collections/List<com.solidkey.painpoints.ai/OGPointSpec> // com.solidkey.painpoints.control/OGSliders.starPoints.<get-starPoints>|<get-starPoints>(){}[0]
+
+    final fun decodeSpec(kotlin/String): com.solidkey.painpoints.control/OGSliderSpec // com.solidkey.painpoints.control/OGSliders.decodeSpec|decodeSpec(kotlin.String){}[0]
+    final fun decodeSpecOrNull(kotlin/String): com.solidkey.painpoints.control/OGSliderSpec? // com.solidkey.painpoints.control/OGSliders.decodeSpecOrNull|decodeSpecOrNull(kotlin.String){}[0]
+    final fun encode(com.solidkey.painpoints.control/OGSliderSpec): kotlin/String // com.solidkey.painpoints.control/OGSliders.encode|encode(com.solidkey.painpoints.control.OGSliderSpec){}[0]
+    final fun preset(kotlin/String): com.solidkey.painpoints.control/OGSliderSpec? // com.solidkey.painpoints.control/OGSliders.preset|preset(kotlin.String){}[0]
+    final fun sliderPrompt(kotlin/String): kotlin/String // com.solidkey.painpoints.control/OGSliders.sliderPrompt|sliderPrompt(kotlin.String){}[0]
+}
+
 final object com.solidkey.painpoints.cutout/OGMaskContour { // com.solidkey.painpoints.cutout/OGMaskContour|null[0]
     final fun maskToPolygon(com.solidkey.painpoints.cutout/OGSegmentationMask, kotlin/Float = ..., kotlin/Float = ..., kotlin/Int = ...): com.solidkey.painpoints.shape/OGPolygonShape? // com.solidkey.painpoints.cutout/OGMaskContour.maskToPolygon|maskToPolygon(com.solidkey.painpoints.cutout.OGSegmentationMask;kotlin.Float;kotlin.Float;kotlin.Int){}[0]
 }
@@ -12130,6 +12321,16 @@ final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGCont
 final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGGarnishSpec$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGGarnishSpec$stableprop|#static{}com_solidkey_painpoints_control_OGGarnishSpec$stableprop[0]
 final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGGarnishSpec_$serializer$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGGarnishSpec_$serializer$stableprop|#static{}com_solidkey_painpoints_control_OGGarnishSpec_$serializer$stableprop[0]
 final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGPopoverPositionProvider$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGPopoverPositionProvider$stableprop|#static{}com_solidkey_painpoints_control_OGPopoverPositionProvider$stableprop[0]
+final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderFrame$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderFrame$stableprop|#static{}com_solidkey_painpoints_control_OGSliderFrame$stableprop[0]
+final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderInkSpec$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderInkSpec$stableprop|#static{}com_solidkey_painpoints_control_OGSliderInkSpec$stableprop[0]
+final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderInkSpec_$serializer$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderInkSpec_$serializer$stableprop|#static{}com_solidkey_painpoints_control_OGSliderInkSpec_$serializer$stableprop[0]
+final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderSpec$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderSpec$stableprop|#static{}com_solidkey_painpoints_control_OGSliderSpec$stableprop[0]
+final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderSpec_$serializer$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderSpec_$serializer$stableprop|#static{}com_solidkey_painpoints_control_OGSliderSpec_$serializer$stableprop[0]
+final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderThumbSpec$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderThumbSpec$stableprop|#static{}com_solidkey_painpoints_control_OGSliderThumbSpec$stableprop[0]
+final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderThumbSpec_$serializer$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderThumbSpec_$serializer$stableprop|#static{}com_solidkey_painpoints_control_OGSliderThumbSpec_$serializer$stableprop[0]
+final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderTrackSpec$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderTrackSpec$stableprop|#static{}com_solidkey_painpoints_control_OGSliderTrackSpec$stableprop[0]
+final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderTrackSpec_$serializer$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderTrackSpec_$serializer$stableprop|#static{}com_solidkey_painpoints_control_OGSliderTrackSpec_$serializer$stableprop[0]
+final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliders$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliders$stableprop|#static{}com_solidkey_painpoints_control_OGSliders$stableprop[0]
 final val com.solidkey.painpoints.control/com_solidkey_painpoints_control_PopoverAim$stableprop // com.solidkey.painpoints.control/com_solidkey_painpoints_control_PopoverAim$stableprop|#static{}com_solidkey_painpoints_control_PopoverAim$stableprop[0]
 final val com.solidkey.painpoints.cutout/com_solidkey_painpoints_cutout_OGChromaKeySegmenter$stableprop // com.solidkey.painpoints.cutout/com_solidkey_painpoints_cutout_OGChromaKeySegmenter$stableprop|#static{}com_solidkey_painpoints_cutout_OGChromaKeySegmenter$stableprop[0]
 final val com.solidkey.painpoints.cutout/com_solidkey_painpoints_cutout_OGLumaKeySegmenter$stableprop // com.solidkey.painpoints.cutout/com_solidkey_painpoints_cutout_OGLumaKeySegmenter$stableprop|#static{}com_solidkey_painpoints_cutout_OGLumaKeySegmenter$stableprop[0]
@@ -12817,7 +13018,7 @@ final fun com.solidkey.painpoints.control/OGControl(kotlin/String, kotlin/Functi
 final fun com.solidkey.painpoints.control/OGGameCard(androidx.compose.ui/Modifier?, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Color?, androidx.compose.ui.graphics/Color?, androidx.compose.ui.graphics/Color?, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, kotlin/Boolean, kotlin/Function3<androidx.compose.foundation.layout/BoxScope, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.control/OGGameCard|OGGameCard(androidx.compose.ui.Modifier?;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color?;androidx.compose.ui.graphics.Color?;androidx.compose.ui.graphics.Color?;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;kotlin.Boolean;kotlin.Function3<androidx.compose.foundation.layout.BoxScope,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.control/OGMedallion(com.solidkey.painpoints.control/OGMedallionShape, androidx.compose.ui/Modifier?, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Color, kotlin/Boolean, kotlin/Boolean, kotlin/Boolean, kotlin/Function0<kotlin/Unit>?, kotlin/Function0<kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.control/OGMedallion|OGMedallion(com.solidkey.painpoints.control.OGMedallionShape;androidx.compose.ui.Modifier?;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Function0<kotlin.Unit>?;kotlin.Function0<kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.control/OGPopover(kotlin/Boolean, kotlin/Function0<kotlin/Unit>, androidx.compose.ui/Modifier?, com.solidkey.painpoints.control/OGBalloonSpec?, com.solidkey.painpoints.control/OGPopoverPlacement?, androidx.compose.ui.unit/Dp, com.solidkey.painpoints.motion/OGSpringSpec?, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.control/OGPopover|OGPopover(kotlin.Boolean;kotlin.Function0<kotlin.Unit>;androidx.compose.ui.Modifier?;com.solidkey.painpoints.control.OGBalloonSpec?;com.solidkey.painpoints.control.OGPopoverPlacement?;androidx.compose.ui.unit.Dp;com.solidkey.painpoints.motion.OGSpringSpec?;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
-final fun com.solidkey.painpoints.control/OGSlider(kotlin/Float, kotlin/Function1<kotlin/Float, kotlin/Unit>, androidx.compose.ui/Modifier?, kotlin.ranges/ClosedFloatingPointRange<kotlin/Float>?, kotlin/Int, kotlin/Boolean, kotlin/Function0<kotlin/Unit>?, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Color, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, kotlin/Int, kotlin/String?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.control/OGSlider|OGSlider(kotlin.Float;kotlin.Function1<kotlin.Float,kotlin.Unit>;androidx.compose.ui.Modifier?;kotlin.ranges.ClosedFloatingPointRange<kotlin.Float>?;kotlin.Int;kotlin.Boolean;kotlin.Function0<kotlin.Unit>?;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;kotlin.Int;kotlin.String?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+final fun com.solidkey.painpoints.control/OGSlider(kotlin/Float, kotlin/Function1<kotlin/Float, kotlin/Unit>, androidx.compose.ui/Modifier?, kotlin.ranges/ClosedFloatingPointRange<kotlin/Float>?, kotlin/Int, kotlin/Boolean, kotlin/Function0<kotlin/Unit>?, com.solidkey.painpoints.control/OGSliderSpec?, kotlin/Int, kotlin/String?, kotlin/Function2<androidx.compose.ui.graphics.drawscope/DrawScope, com.solidkey.painpoints.control/OGSliderFrame, kotlin/Unit>?, kotlin/Function2<androidx.compose.ui.graphics.drawscope/DrawScope, com.solidkey.painpoints.control/OGSliderFrame, kotlin/Unit>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.control/OGSlider|OGSlider(kotlin.Float;kotlin.Function1<kotlin.Float,kotlin.Unit>;androidx.compose.ui.Modifier?;kotlin.ranges.ClosedFloatingPointRange<kotlin.Float>?;kotlin.Int;kotlin.Boolean;kotlin.Function0<kotlin.Unit>?;com.solidkey.painpoints.control.OGSliderSpec?;kotlin.Int;kotlin.String?;kotlin.Function2<androidx.compose.ui.graphics.drawscope.DrawScope,com.solidkey.painpoints.control.OGSliderFrame,kotlin.Unit>?;kotlin.Function2<androidx.compose.ui.graphics.drawscope.DrawScope,com.solidkey.painpoints.control.OGSliderFrame,kotlin.Unit>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGBalloonSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGBalloonSpec$stableprop_getter|com_solidkey_painpoints_control_OGBalloonSpec$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGBalloonTail$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGBalloonTail$stableprop_getter|com_solidkey_painpoints_control_OGBalloonTail$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGControlOutline$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGControlOutline$stableprop_getter|com_solidkey_painpoints_control_OGControlOutline$stableprop_getter(){}[0]
@@ -12828,6 +13029,16 @@ final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGCont
 final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGGarnishSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGGarnishSpec$stableprop_getter|com_solidkey_painpoints_control_OGGarnishSpec$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGGarnishSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGGarnishSpec_$serializer$stableprop_getter|com_solidkey_painpoints_control_OGGarnishSpec_$serializer$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGPopoverPositionProvider$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGPopoverPositionProvider$stableprop_getter|com_solidkey_painpoints_control_OGPopoverPositionProvider$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderFrame$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderFrame$stableprop_getter|com_solidkey_painpoints_control_OGSliderFrame$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderInkSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderInkSpec$stableprop_getter|com_solidkey_painpoints_control_OGSliderInkSpec$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderInkSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderInkSpec_$serializer$stableprop_getter|com_solidkey_painpoints_control_OGSliderInkSpec_$serializer$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderSpec$stableprop_getter|com_solidkey_painpoints_control_OGSliderSpec$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderSpec_$serializer$stableprop_getter|com_solidkey_painpoints_control_OGSliderSpec_$serializer$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderThumbSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderThumbSpec$stableprop_getter|com_solidkey_painpoints_control_OGSliderThumbSpec$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderThumbSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderThumbSpec_$serializer$stableprop_getter|com_solidkey_painpoints_control_OGSliderThumbSpec_$serializer$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderTrackSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderTrackSpec$stableprop_getter|com_solidkey_painpoints_control_OGSliderTrackSpec$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderTrackSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliderTrackSpec_$serializer$stableprop_getter|com_solidkey_painpoints_control_OGSliderTrackSpec_$serializer$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliders$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_OGSliders$stableprop_getter|com_solidkey_painpoints_control_OGSliders$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.control/com_solidkey_painpoints_control_PopoverAim$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.control/com_solidkey_painpoints_control_PopoverAim$stableprop_getter|com_solidkey_painpoints_control_PopoverAim$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.control/ogBalloonOutline(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, com.solidkey.painpoints.control/OGBalloonEdge?, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Int): kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint> // com.solidkey.painpoints.control/ogBalloonOutline|ogBalloonOutline(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;com.solidkey.painpoints.control.OGBalloonEdge?;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.control/ogControlOutline(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Int, kotlin/Int): kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint> // com.solidkey.painpoints.control/ogControlOutline|ogControlOutline(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Int){}[0]
@@ -12835,6 +13046,7 @@ final fun com.solidkey.painpoints.control/ogControlPressEffect(kotlin/String, an
 final fun com.solidkey.painpoints.control/ogGarnishRing(com.solidkey.painpoints.control/OGGarnishSpec, kotlin/Float, kotlin/Float, kotlin/Int, kotlin/Long, kotlin/Int = ...): kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint> // com.solidkey.painpoints.control/ogGarnishRing|ogGarnishRing(com.solidkey.painpoints.control.OGGarnishSpec;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Long;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.control/ogSliderFraction(kotlin/Float, kotlin.ranges/ClosedFloatingPointRange<kotlin/Float>): kotlin/Float // com.solidkey.painpoints.control/ogSliderFraction|ogSliderFraction(kotlin.Float;kotlin.ranges.ClosedFloatingPointRange<kotlin.Float>){}[0]
 final fun com.solidkey.painpoints.control/ogSliderSnap(kotlin/Float, kotlin.ranges/ClosedFloatingPointRange<kotlin/Float>, kotlin/Int): kotlin/Float // com.solidkey.painpoints.control/ogSliderSnap|ogSliderSnap(kotlin.Float;kotlin.ranges.ClosedFloatingPointRange<kotlin.Float>;kotlin.Int){}[0]
+final fun com.solidkey.painpoints.control/ogSliderThumbOutline(com.solidkey.painpoints.control/OGSliderThumbSpec, kotlin/Float): kotlin.collections/List<com.solidkey.painpoints.icon/OGInkStroke> // com.solidkey.painpoints.control/ogSliderThumbOutline|ogSliderThumbOutline(com.solidkey.painpoints.control.OGSliderThumbSpec;kotlin.Float){}[0]
 final fun com.solidkey.painpoints.cutout/autoCutoutPolygon(androidx.compose.ui.graphics/ImageBitmap, com.solidkey.painpoints.cutout/OGSegmenter, kotlin/Float = ..., kotlin/Float = ..., kotlin/Int = ...): com.solidkey.painpoints.shape/OGPolygonShape? // com.solidkey.painpoints.cutout/autoCutoutPolygon|autoCutoutPolygon(androidx.compose.ui.graphics.ImageBitmap;com.solidkey.painpoints.cutout.OGSegmenter;kotlin.Float;kotlin.Float;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.cutout/com_solidkey_painpoints_cutout_OGChromaKeySegmenter$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.cutout/com_solidkey_painpoints_cutout_OGChromaKeySegmenter$stableprop_getter|com_solidkey_painpoints_cutout_OGChromaKeySegmenter$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.cutout/com_solidkey_painpoints_cutout_OGLumaKeySegmenter$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.cutout/com_solidkey_painpoints_cutout_OGLumaKeySegmenter$stableprop_getter|com_solidkey_painpoints_cutout_OGLumaKeySegmenter$stableprop_getter(){}[0]

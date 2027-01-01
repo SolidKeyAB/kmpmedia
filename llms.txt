@@ -408,7 +408,13 @@ Every public entry point (composables, `Modifier.og*`, codec/preset objects, doc
 - `OGGameCard()` — A dimensional tactile Game Card / HUD Placard primitive.
 - `OGMedallion()` — A drop-in 3D Sculpted Game Medallion / Die-Cast Token composable.
 - `OGPopover()`
-- `OGSlider()` — A hand-inked slider: a rounded track with an inked rim, a filled part up to the value, and a round inked thumb that s…
+- `OGSliderFrame` — What an OGSlider draw slot gets each frame.
+- `OGSlider()` — A skinnable slider: all the behaviour (tap to jump, drag to slide, steps snapping like Material's slider, the press s…
+- `OGSliderSpec` — The skin of an OGSlider: a serializable, designer- or model-authorable description of its look.
+- `OGSliderTrackSpec` — The track: a bar of thickness with ends from square (`roundness = 0`) to pill (`1`).
+- `OGSliderThumbSpec` — The thumb: shape is `circle` | `pill` | `square` | `diamond` | `polygon` | `glyph` | `none`.
+- `OGSliderInkSpec` — Ink for the rims: pen width and how far (wobble) and how often (wavelength) it strays, in `dp`.
+- `OGSliders` — The codec for OGSliderSpec: decode a JSON `.slider` pack (designer- or model-authored), encode one back, and build a…
 
 ### `com.solidkey.painpoints.cutout`
 - `OGMaskContour` — Turns a OGSegmentationMask into a free-form OGPolygonShape lasso by tracing the outline of the subject — the genuinel…

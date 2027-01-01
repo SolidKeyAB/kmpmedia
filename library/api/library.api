@@ -2627,10 +2627,193 @@ public final class com/solidkey/painpoints/control/OGPopoverPlacement : java/lan
 	public static fun values ()[Lcom/solidkey/painpoints/control/OGPopoverPlacement;
 }
 
+public final class com/solidkey/painpoints/control/OGSliderFrame {
+	public static final field $stable I
+	public final fun getCenterY ()F
+	public final fun getEnabled ()Z
+	public final fun getFraction ()F
+	public final fun getPress ()F
+	public final fun getSteps ()I
+	public final fun getThumbX ()F
+	public final fun getTrackEnd ()F
+	public final fun getTrackStart ()F
+}
+
+public final class com/solidkey/painpoints/control/OGSliderInkSpec {
+	public static final field $stable I
+	public static final field Companion Lcom/solidkey/painpoints/control/OGSliderInkSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;FFF)V
+	public synthetic fun <init> (Ljava/lang/String;FFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun copy (Ljava/lang/String;FFF)Lcom/solidkey/painpoints/control/OGSliderInkSpec;
+	public static synthetic fun copy$default (Lcom/solidkey/painpoints/control/OGSliderInkSpec;Ljava/lang/String;FFFILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGSliderInkSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColor ()Ljava/lang/String;
+	public final fun getWavelength ()F
+	public final fun getWidth ()F
+	public final fun getWobble ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public synthetic class com/solidkey/painpoints/control/OGSliderInkSpec$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/solidkey/painpoints/control/OGSliderInkSpec$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/solidkey/painpoints/control/OGSliderInkSpec;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/solidkey/painpoints/control/OGSliderInkSpec;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class com/solidkey/painpoints/control/OGSliderInkSpec$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class com/solidkey/painpoints/control/OGSliderKt {
-	public static final fun OGSlider-nPO1jS0 (FLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlin/ranges/ClosedFloatingPointRange;IZLkotlin/jvm/functions/Function0;JJJJFFFILjava/lang/String;Landroidx/compose/runtime/Composer;III)V
+	public static final fun OGSlider (FLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlin/ranges/ClosedFloatingPointRange;IZLkotlin/jvm/functions/Function0;Lcom/solidkey/painpoints/control/OGSliderSpec;ILjava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 	public static final fun ogSliderFraction (FLkotlin/ranges/ClosedFloatingPointRange;)F
 	public static final fun ogSliderSnap (FLkotlin/ranges/ClosedFloatingPointRange;I)F
+}
+
+public final class com/solidkey/painpoints/control/OGSliderSpec {
+	public static final field $stable I
+	public static final field Companion Lcom/solidkey/painpoints/control/OGSliderSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (FLcom/solidkey/painpoints/control/OGSliderTrackSpec;Lcom/solidkey/painpoints/control/OGSliderThumbSpec;Lcom/solidkey/painpoints/control/OGSliderInkSpec;ZFF)V
+	public synthetic fun <init> (FLcom/solidkey/painpoints/control/OGSliderTrackSpec;Lcom/solidkey/painpoints/control/OGSliderThumbSpec;Lcom/solidkey/painpoints/control/OGSliderInkSpec;ZFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()Lcom/solidkey/painpoints/control/OGSliderTrackSpec;
+	public final fun component3 ()Lcom/solidkey/painpoints/control/OGSliderThumbSpec;
+	public final fun component4 ()Lcom/solidkey/painpoints/control/OGSliderInkSpec;
+	public final fun component5 ()Z
+	public final fun component6 ()F
+	public final fun component7 ()F
+	public final fun copy (FLcom/solidkey/painpoints/control/OGSliderTrackSpec;Lcom/solidkey/painpoints/control/OGSliderThumbSpec;Lcom/solidkey/painpoints/control/OGSliderInkSpec;ZFF)Lcom/solidkey/painpoints/control/OGSliderSpec;
+	public static synthetic fun copy$default (Lcom/solidkey/painpoints/control/OGSliderSpec;FLcom/solidkey/painpoints/control/OGSliderTrackSpec;Lcom/solidkey/painpoints/control/OGSliderThumbSpec;Lcom/solidkey/painpoints/control/OGSliderInkSpec;ZFFILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGSliderSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDisabledAlpha ()F
+	public final fun getHeight ()F
+	public final fun getInk ()Lcom/solidkey/painpoints/control/OGSliderInkSpec;
+	public final fun getPressScale ()F
+	public final fun getThumb ()Lcom/solidkey/painpoints/control/OGSliderThumbSpec;
+	public final fun getTicks ()Z
+	public final fun getTrack ()Lcom/solidkey/painpoints/control/OGSliderTrackSpec;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public synthetic class com/solidkey/painpoints/control/OGSliderSpec$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/solidkey/painpoints/control/OGSliderSpec$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/solidkey/painpoints/control/OGSliderSpec;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/solidkey/painpoints/control/OGSliderSpec;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class com/solidkey/painpoints/control/OGSliderSpec$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/solidkey/painpoints/control/OGSliderSpecKt {
+	public static final fun ogSliderThumbOutline (Lcom/solidkey/painpoints/control/OGSliderThumbSpec;F)Ljava/util/List;
+}
+
+public final class com/solidkey/painpoints/control/OGSliderThumbSpec {
+	public static final field $stable I
+	public static final field Companion Lcom/solidkey/painpoints/control/OGSliderThumbSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;FLjava/lang/String;Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;FLjava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()F
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;FLjava/lang/String;Ljava/util/List;Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGSliderThumbSpec;
+	public static synthetic fun copy$default (Lcom/solidkey/painpoints/control/OGSliderThumbSpec;Ljava/lang/String;FLjava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGSliderThumbSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColor ()Ljava/lang/String;
+	public final fun getGlyph ()Ljava/lang/String;
+	public final fun getPoints ()Ljava/util/List;
+	public final fun getShape ()Ljava/lang/String;
+	public final fun getSize ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public synthetic class com/solidkey/painpoints/control/OGSliderThumbSpec$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/solidkey/painpoints/control/OGSliderThumbSpec$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/solidkey/painpoints/control/OGSliderThumbSpec;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/solidkey/painpoints/control/OGSliderThumbSpec;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class com/solidkey/painpoints/control/OGSliderThumbSpec$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/solidkey/painpoints/control/OGSliderTrackSpec {
+	public static final field $stable I
+	public static final field Companion Lcom/solidkey/painpoints/control/OGSliderTrackSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (FFLjava/lang/String;Ljava/lang/String;Lcom/solidkey/painpoints/ai/OGFillSpec;)V
+	public synthetic fun <init> (FFLjava/lang/String;Ljava/lang/String;Lcom/solidkey/painpoints/ai/OGFillSpec;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/solidkey/painpoints/ai/OGFillSpec;
+	public final fun copy (FFLjava/lang/String;Ljava/lang/String;Lcom/solidkey/painpoints/ai/OGFillSpec;)Lcom/solidkey/painpoints/control/OGSliderTrackSpec;
+	public static synthetic fun copy$default (Lcom/solidkey/painpoints/control/OGSliderTrackSpec;FFLjava/lang/String;Ljava/lang/String;Lcom/solidkey/painpoints/ai/OGFillSpec;ILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGSliderTrackSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColor ()Ljava/lang/String;
+	public final fun getFill ()Lcom/solidkey/painpoints/ai/OGFillSpec;
+	public final fun getFillColor ()Ljava/lang/String;
+	public final fun getRoundness ()F
+	public final fun getThickness ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public synthetic class com/solidkey/painpoints/control/OGSliderTrackSpec$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/solidkey/painpoints/control/OGSliderTrackSpec$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/solidkey/painpoints/control/OGSliderTrackSpec;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/solidkey/painpoints/control/OGSliderTrackSpec;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class com/solidkey/painpoints/control/OGSliderTrackSpec$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/solidkey/painpoints/control/OGSliders {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/solidkey/painpoints/control/OGSliders;
+	public final fun decodeSpec (Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGSliderSpec;
+	public final fun decodeSpecOrNull (Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGSliderSpec;
+	public final fun encode (Lcom/solidkey/painpoints/control/OGSliderSpec;)Ljava/lang/String;
+	public final fun getJson ()Lkotlinx/serialization/json/Json;
+	public final fun getPresets ()Ljava/util/Map;
+	public final fun getStarPoints ()Ljava/util/List;
+	public final fun preset (Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGSliderSpec;
+	public final fun sliderPrompt (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class com/solidkey/painpoints/converter/OGImageConverter {

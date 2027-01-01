@@ -21,9 +21,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
@@ -35,36 +38,65 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.solidkey.painpoints.ai.toSpecColor
 import com.solidkey.painpoints.shape.OGPoint
 import com.solidkey.painpoints.style.inkOutline
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
- * A **hand-inked slider**: a rounded track with an inked rim, a filled part up to the value, and a
- * round inked thumb that squashes up a little while you hold it. Tap anywhere on the track to jump,
- * drag to slide; [steps] snaps to evenly spaced values. The rims are inked from [seed], so two sliders
- * never share a hand.
+ * What an [OGSlider] draw slot gets each frame. One instance is reused across frames: read it, don't
+ * keep it. All positions are pixels in the slider's own canvas.
+ */
+class OGSliderFrame internal constructor() {
+    /** Where the value sits, `0..1`. */
+    var fraction: Float = 0f; internal set
+    /** The press squash, `0` (released) .. `1` (held), springy on release. */
+    var press: Float = 0f; internal set
+    var enabled: Boolean = true; internal set
+    /** The track's start and end x: the thumb centre travels between them. */
+    var trackStart: Float = 0f; internal set
+    var trackEnd: Float = 0f; internal set
+    /** The vertical centre of the track. */
+    var centerY: Float = 0f; internal set
+    /** The thumb centre's x. */
+    var thumbX: Float = 0f; internal set
+    /** The number of snap points between the ends (`0` = continuous). */
+    var steps: Int = 0; internal set
+}
+
+/**
+ * A **skinnable slider**: all the behaviour (tap to jump, drag to slide, [steps] snapping like
+ * Material's slider, the press squash, accessibility) with the look supplied as data or code:
  *
- * Accessibility: it reports its range and value and accepts "set progress" from TalkBack / VoiceOver.
+ *  - [spec], an [OGSliderSpec] (JSON-authorable via [OGSliders], with presets). The default is a
+ *    hand-inked pill track with a round thumb; the spec can change the track shape and gradient, the
+ *    thumb shape (circle, pill, square, diamond, any polygon such as a star, an ink glyph, or none),
+ *    the ink, and ticks.
+ *  - [track] / [thumb] draw slots, for a look the spec can't express. Each replaces that part of the
+ *    spec's drawing. The [thumb] slot is called with the canvas moved to the thumb centre and scaled by
+ *    the press squash, so draw around `(0, 0)`.
+ *
+ * ```
+ * OGSlider(zoom, { zoom = it }, valueRange = 1f..4f, spec = OGSliders.preset("star")!!)
+ * OGSlider(level, { level = it }, thumb = { drawCircle(Color.Red, 14.dp.toPx()) })
+ * ```
  *
  * ### Cost
- * The inked track and thumb outlines are built once per size; moving the value only redraws (the
- * value is read in the draw phase), and nothing runs while idle. It is at least [height] tall (44dp
- * by default) so the thumb is easy to hit. Inside a vertical scroll, a vertical swipe scrolls.
+ * The spec's outlines are built once per size; moving the value only redraws (it is read in the draw
+ * phase), and nothing runs while idle. Slots run every drawn frame, so keep them allocation-free.
+ * Inside a vertical scroll, a vertical swipe scrolls.
  *
  * @param value the current value, inside [valueRange].
  * @param onValueChange called with the new (snapped) value while tapping or dragging.
  * @param valueRange the value at the left and right ends.
  * @param steps the number of snap points *between* the ends (`0` = continuous), as in Material.
  * @param onValueChangeFinished called when the finger lifts.
- * @param trackColor the empty track; [fillColor] the part up to the value; [thumbColor] the thumb;
- *   [inkColor] the rims.
- * @param trackHeight the track's thickness; [thumbSize] the thumb's diameter.
+ * @param spec the look as data; see [OGSliders.presets].
+ * @param seed varies the inked rims so two sliders never share a hand.
+ * @param track replaces the spec's track drawing (full canvas coordinates).
+ * @param thumb replaces the spec's thumb drawing (origin at the thumb centre, press-scaled).
  */
 @Composable
 fun OGSlider(
@@ -75,62 +107,45 @@ fun OGSlider(
     steps: Int = 0,
     enabled: Boolean = true,
     onValueChangeFinished: (() -> Unit)? = null,
-    trackColor: Color = Color(0xFFE8DCC0),
-    fillColor: Color = Color(0xFF54A69B),
-    thumbColor: Color = Color(0xFFFFF8E7),
-    inkColor: Color = Color(0xFF3B2A1A),
-    trackHeight: Dp = 10.dp,
-    thumbSize: Dp = 24.dp,
-    height: Dp = 44.dp,
+    spec: OGSliderSpec = OGSliderSpec(),
     seed: Int = 0,
     contentDescription: String? = null,
+    track: (DrawScope.(OGSliderFrame) -> Unit)? = null,
+    thumb: (DrawScope.(OGSliderFrame) -> Unit)? = null,
 ) {
     val fraction = rememberUpdatedState(ogSliderFraction(value, valueRange))
     val onChange = rememberUpdatedState(onValueChange)
     val onFinished = rememberUpdatedState(onValueChangeFinished)
+    val trackSlot = rememberUpdatedState(track)
+    val thumbSlot = rememberUpdatedState(thumb)
     var pressed by remember { mutableStateOf(false) }
     val press = animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
         animationSpec = if (pressed) tween(60) else spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
         label = "ogSliderPress",
     )
-    val dim = if (enabled) 1f else 0.45f
+    val thumbHalf = spec.thumb.size * spec.thumb.halfWidthFactor()
 
-    val draw = remember(trackColor, fillColor, thumbColor, inkColor, trackHeight, thumbSize, seed, dim) {
+    val draw = remember(spec, seed, enabled, steps) {
         Modifier.drawWithCache {
-            val thumbR = thumbSize.toPx() / 2f
-            val trackH = trackHeight.toPx()
-            val left = thumbR
-            val right = (size.width - thumbR).coerceAtLeast(left)
-            val cy = size.height / 2f
-            val pen = 2.dp.toPx()
-            val wobble = 0.8.dp.toPx()
-            val wave = 16.dp.toPx()
-            val trackTop = cy - trackH / 2f
-            val trackOutline = inkOutline(
-                roundedRectOutline(right - left + trackH, trackH, trackH / 2f, 0f, cornerSteps = 8)
-                    .map { OGPoint(it.x + left - trackH / 2f, it.y + trackTop) },
-                closed = true, amplitude = wobble, wavelength = wave, seed = seed,
-            ).toClosedPath()
-            val ring = List(32) {
-                val a = it * (2f * PI.toFloat() / 32f)
-                OGPoint(cos(a) * (thumbR - pen), sin(a) * (thumbR - pen))
+            val look = SliderLook(spec, seed, enabled, this, size)
+            val frame = OGSliderFrame().apply {
+                this.enabled = enabled
+                this.steps = steps
+                trackStart = look.start
+                trackEnd = look.end
+                centerY = look.cy
             }
-            val thumbOutline = inkOutline(ring, closed = true, amplitude = wobble, wavelength = wave / 2f, seed = seed + 7).toClosedPath()
-            val stroke = Stroke(pen, cap = StrokeCap.Round, join = StrokeJoin.Round)
             onDrawBehind {
-                val x = left + (right - left) * fraction.value
-                val corner = CornerRadius(trackH / 2f)
-                drawRoundRect(trackColor.copy(alpha = trackColor.alpha * dim), Offset(left - trackH / 2f, trackTop), Size(right - left + trackH, trackH), corner)
-                clipRect(right = x) {
-                    drawRoundRect(fillColor.copy(alpha = fillColor.alpha * dim), Offset(left - trackH / 2f, trackTop), Size(right - left + trackH, trackH), corner)
-                }
-                drawPath(trackOutline, inkColor.copy(alpha = inkColor.alpha * dim), style = stroke)
-                translate(x, cy) {
-                    val p = press.value
-                    scale(1f + 0.18f * p, 1f + 0.08f * p, pivot = Offset.Zero) {
-                        drawCircle(thumbColor.copy(alpha = thumbColor.alpha * dim), thumbR - pen, Offset.Zero)
-                        drawPath(thumbOutline, inkColor.copy(alpha = inkColor.alpha * dim), style = stroke)
+                frame.fraction = fraction.value
+                frame.press = press.value
+                frame.thumbX = look.start + (look.end - look.start) * frame.fraction
+                val customTrack = trackSlot.value
+                if (customTrack != null) customTrack(frame) else look.drawTrack(this, frame)
+                translate(frame.thumbX, look.cy) {
+                    scale(1f + spec.pressScale * frame.press, 1f + spec.pressScale * 0.45f * frame.press, pivot = Offset.Zero) {
+                        val customThumb = thumbSlot.value
+                        if (customThumb != null) customThumb(frame) else look.drawThumb(this)
                     }
                 }
             }
@@ -139,7 +154,7 @@ fun OGSlider(
 
     Box(
         modifier
-            .height(height)
+            .height(spec.height.dp)
             .semantics {
                 contentDescription?.let { this.contentDescription = it }
                 progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(valueRange), valueRange, steps)
@@ -154,11 +169,11 @@ fun OGSlider(
                 }
             }
             .then(
-                if (!enabled) Modifier else Modifier.pointerInput(valueRange, steps, thumbSize) {
-                    val thumbR = thumbSize.toPx() / 2f
+                if (!enabled) Modifier else Modifier.pointerInput(valueRange, steps, thumbHalf) {
+                    val inset = thumbHalf.dp.toPx()
                     fun valueAt(x: Float): Float {
-                        val span = (size.width - 2f * thumbR).coerceAtLeast(1f)
-                        val f = ((x - thumbR) / span).coerceIn(0f, 1f)
+                        val span = (size.width - 2f * inset).coerceAtLeast(1f)
+                        val f = ((x - inset) / span).coerceIn(0f, 1f)
                         return ogSliderSnap(valueRange.start + f * (valueRange.endInclusive - valueRange.start), valueRange, steps)
                     }
                     awaitEachGesture {
@@ -184,6 +199,95 @@ fun OGSlider(
     )
 }
 
+/** The spec's look resolved for one size: colours, brushes and inked paths, built once. */
+private class SliderLook(spec: OGSliderSpec, seed: Int, enabled: Boolean, density: Density, size: Size) {
+    private val alpha = if (enabled) 1f else spec.disabledAlpha.coerceIn(0f, 1f)
+    private fun color(s: String, fallback: Color) = (s.toSpecColor() ?: fallback).let { it.copy(alpha = it.alpha * alpha) }
+
+    val cy: Float = size.height / 2f
+    val start: Float
+    val end: Float
+    private val trackH: Float
+    private val corner: CornerRadius
+    private val pen: Float
+    private val tickH: Float
+    private val ticks: Boolean = spec.ticks
+    private val trackColor = color(spec.track.color, Color.LightGray)
+    private val fillColor = color(spec.track.fillColor, Color.Gray)
+    private val thumbColor = color(spec.thumb.color, Color.White)
+    private val inkColor: Color? = spec.ink?.let { color(it.color, Color.Black) }
+    private val fillBrush: Brush?
+    private val trackOutline: Path?
+    private val thumbFills: List<Path>
+    private val thumbInk: List<Path>
+    private val stroke: Stroke?
+
+    init {
+        with(density) {
+            trackH = spec.track.thickness.dp.toPx()
+            val thumbPx = spec.thumb.size.dp.toPx()
+            val half = thumbPx * spec.thumb.halfWidthFactor()
+            start = half
+            end = (size.width - half).coerceAtLeast(start)
+            val rad = trackH / 2f * spec.track.roundness.coerceIn(0f, 1f)
+            corner = CornerRadius(rad)
+            pen = spec.ink?.width?.dp?.toPx() ?: 0f
+            tickH = trackH + 6.dp.toPx()
+            val left = start - rad
+            val width = end - start + 2f * rad
+            val top = cy - trackH / 2f
+            fillBrush = spec.track.fill?.sanitized()?.toBrush(left, top, width, trackH)
+            val ink = spec.ink
+            val wobble = ink?.wobble?.dp?.toPx() ?: 0f
+            val wave = ink?.wavelength?.dp?.toPx() ?: 1f
+            trackOutline = ink?.let {
+                inkOutline(
+                    roundedRectOutline(width, trackH, rad, 0f, 8).map { OGPoint(it.x + left, it.y + top) },
+                    closed = true, amplitude = wobble, wavelength = wave, seed = seed,
+                ).toClosedPath()
+            }
+            val strokes = ogSliderThumbOutline(spec.thumb, (thumbPx - pen).coerceAtLeast(1f))
+            thumbFills = strokes.filter { it.closed }.map { it.points.toClosedPath() }
+            thumbInk = strokes.mapIndexed { i, s ->
+                val pts = if (ink != null) inkOutline(s.points, s.closed, wobble, wave / 2f, seed + 7 + i) else s.points
+                if (s.closed) pts.toClosedPath() else pts.toOpenPath()
+            }
+            // A glyph thumb has no body, so it always needs a pen.
+            val glyphPen = if (strokes.any { !it.closed }) thumbPx * 0.09f else 0f
+            stroke = if (pen > 0f || glyphPen > 0f) Stroke(maxOf(pen, glyphPen), cap = StrokeCap.Round, join = StrokeJoin.Round) else null
+        }
+    }
+
+    fun drawTrack(scope: DrawScope, frame: OGSliderFrame) = with(scope) {
+        val left = start - corner.x
+        val width = end - start + 2f * corner.x
+        val top = cy - trackH / 2f
+        drawRoundRect(trackColor, Offset(left, top), Size(width, trackH), corner)
+        clipRect(right = frame.thumbX) {
+            if (fillBrush != null) {
+                drawRoundRect(fillBrush, Offset(left, top), Size(width, trackH), corner, alpha = alpha)
+            } else {
+                drawRoundRect(fillColor, Offset(left, top), Size(width, trackH), corner)
+            }
+        }
+        val tickColor = inkColor ?: fillColor
+        if (ticks && frame.steps > 0) {
+            val n = frame.steps + 1
+            val w = if (pen > 0f) pen * 0.7f else 1.5.dp.toPx()
+            for (k in 0..n) {
+                val x = start + (end - start) * k / n
+                drawLine(tickColor, Offset(x, cy - tickH / 2f), Offset(x, cy + tickH / 2f), strokeWidth = w, cap = StrokeCap.Round)
+            }
+        }
+        if (trackOutline != null && inkColor != null && stroke != null) drawPath(trackOutline, inkColor, style = stroke)
+    }
+
+    fun drawThumb(scope: DrawScope) = with(scope) {
+        for (p in thumbFills) drawPath(p, thumbColor)
+        if (stroke != null) for (p in thumbInk) drawPath(p, inkColor ?: thumbColor, style = stroke)
+    }
+}
+
 /** Where [value] sits in [range], `0..1` (clamped; an empty range is `0`). Pure. */
 fun ogSliderFraction(value: Float, range: ClosedFloatingPointRange<Float>): Float {
     val span = range.endInclusive - range.start
@@ -197,4 +301,10 @@ fun ogSliderSnap(value: Float, range: ClosedFloatingPointRange<Float>, steps: In
     val intervals = steps + 1
     val f = (ogSliderFraction(v, range) * intervals).roundToInt() / intervals.toFloat()
     return range.start + f * (range.endInclusive - range.start)
+}
+
+private fun List<OGPoint>.toOpenPath(): Path = Path().apply {
+    if (isEmpty()) return@apply
+    moveTo(this@toOpenPath[0].x, this@toOpenPath[0].y)
+    for (i in 1 until size) lineTo(this@toOpenPath[i].x, this@toOpenPath[i].y)
 }
