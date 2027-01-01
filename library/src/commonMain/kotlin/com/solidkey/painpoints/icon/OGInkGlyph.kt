@@ -9,13 +9,15 @@ import kotlin.math.sin
 /**
  * One pen stroke of an [OGInkGlyph]: a polyline in the glyph's **unit box** (`0..1` on both axes,
  * y down). [closed] joins the last point back to the first (a ring, a balloon); open strokes keep
- * their two loose ends (an arrow shaft, a cross bar).
+ * their two loose ends (an arrow shaft, a cross bar). [fill] paints a closed stroke's interior solid with
+ * the ink (a filled dot, a solid speaker body); it has no effect on an open stroke.
  */
-data class OGInkStroke(val points: List<OGPoint>, val closed: Boolean = false)
+data class OGInkStroke(val points: List<OGPoint>, val closed: Boolean = false, val fill: Boolean = false)
 
 /**
- * A **hand-inked icon** as plain data: a few [strokes] in a unit box, drawn with round caps and
- * roughened per instance (see [inked]) so it matches the library's sketched controls and tiles.
+ * A **hand-inked icon** as plain data: a few [strokes] in a unit box, drawn with a round pen and
+ * roughened per instance (see [inked]) so it matches the library's sketched controls and tiles. The
+ * pen's weight and ink body are an [OGInkPenSpec].
  *
  * The companion holds a small standard set of UI glyphs. Your own glyphs are built the same way,
  * from points, so app-specific icons use the same engine:
@@ -47,14 +49,14 @@ data class OGInkGlyph(val strokes: List<OGInkStroke>) {
         val step = (spacing * unit).coerceAtLeast(1e-3f)
         return strokes.mapIndexed { i, stroke ->
             val scaled = stroke.points.map { OGPoint(it.x * width, it.y * height) }
-            if (amplitude <= 0f || scaled.size < 2 || extent(scaled) < amplitude * 4f) return@mapIndexed OGInkStroke(scaled, stroke.closed)
+            if (amplitude <= 0f || scaled.size < 2 || extent(scaled) < amplitude * 4f) return@mapIndexed stroke.copy(points = scaled)
             val edges = if (stroke.closed) scaled.size else scaled.size - 1
             val meanEdge = perimeter(scaled, stroke.closed) / edges
             val detail = (kotlin.math.round(meanEdge / step).toInt() - 1).coerceAtLeast(1)
             // roughenVertices subdivides a CLOSED ring; for an open stroke, drop the points it adds on
             // the closing edge (the last `detail`) so the loose ends stay loose.
             val rough = roughenVertices(scaled, amplitude, detail, seed * 31 + i)
-            OGInkStroke(if (stroke.closed) rough else rough.dropLast(detail), stroke.closed)
+            stroke.copy(points = if (stroke.closed) rough else rough.dropLast(detail))
         }
     }
 
@@ -80,7 +82,7 @@ data class OGInkGlyph(val strokes: List<OGInkStroke>) {
 
         /** Builds a glyph from strokes drawn on a [grid] × [grid] canvas (24 = the usual icon grid). */
         fun fromGrid(strokes: List<OGInkStroke>, grid: Float = 24f): OGInkGlyph =
-            OGInkGlyph(strokes.map { s -> OGInkStroke(s.points.map { OGPoint(it.x / grid, it.y / grid) }, s.closed) })
+            OGInkGlyph(strokes.map { s -> s.copy(points = s.points.map { OGPoint(it.x / grid, it.y / grid) }) })
 
         /** ← A left-pointing arrow. */
         val Back: OGInkGlyph = fromGrid(

@@ -7,6 +7,13 @@ All notable changes to **KMPMedia** are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `OGInkPenSpec` (`@Serializable`) + `OGInkGlyph.inkOutlines` / `toInkPath`: **inked icon weight**. An icon is
+  drawn as filled outlines: each stroke a ribbon with round ends and joins. `body` (`0..1`) makes the
+  width swell toward the middle, thin toward loose ends and breathe slowly along the line, so a stroke
+  icon reaches the visual weight of filled, roughened lettering (`OGStyledText`). `width` / `roughness`
+  are fractions of the icon size; `OGInkPenSpec.Bold` is a ready heavy pen. `OGInkStroke.fill` paints a
+  closed stroke's interior solid. `OGInkGlyphs` reads and writes `"fill"` per stroke and the pen
+  (`decodePen` / `encodePen`); `glyphPrompt` documents `fill`. The outline is built once per size.
 - `OGColorRoles` + `LocalOGColorRoles`: **theme roles for JSON skins**. Any colour in an `OGControlSpec`,
   `OGSliderSpec` or `OGBalloonSpec` (including gradient stops and garnish colours) may be `"@role"`
   instead of a hex value. The app provides the role colours from its theme once, near the root, so one
@@ -24,7 +31,8 @@ All notable changes to **KMPMedia** are documented here. The format follows
   keeping its outline, fill, depth and press effect. `OGControlSpec.width` fixes the face width in `dp`
   (`null` = from the modifier, as before).
 - `OGInkGlyph` + `OGInkStroke` + `OGInkIcon`: hand-inked icons as plain data. Strokes in a unit box,
-  roughened per `seed` with `roughenVertices` and drawn with round caps; the path is cached per size.
+  roughened per `seed` with `roughenVertices` and filled with an `OGInkPenSpec` (`pen` replaces a separate
+  stroke width and roughness); the outline is cached per size.
   Standard set: `Back`, `Close`, `Menu`, `Chat`, `Speaker`, `SpeakerOff`, `SpeakerMuted`, `Replay`,
   `Info`. Build your own with `OGInkGlyph.fromGrid`; `inked` is pure and `toPath` gives a cacheable
   `Path`.
