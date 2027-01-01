@@ -7,6 +7,14 @@ All notable changes to **KMPMedia** are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `OGTextField` + `OGTextFieldSpec` (`@Serializable`) + `OGTextFields`: a **hand-inked text field**. Standard
+  `BasicTextField` editing (keyboard options and actions, single or multi-line, selection, cursor,
+  accessibility) inside a tail-less inked panel frame, with a placeholder. The whole look is a JSON skin:
+  frame fill / rim / wobble / padding, a focused rim colour, text, placeholder, caret and selection
+  colours, font size, minimum height. Every colour may be a theme role (`"@ink"`) resolved from
+  `LocalOGColorRoles`. `OGTextFields` has the codec, `fieldPrompt` and presets `ink`, `clean`, `night` and
+  `roles` (fully themed: expects roles `panel`, `ink`, `muted`, `accent`). Colours resolve once per spec /
+  roles change; the frame outline is cached per size.
 - `OGInkPenSpec` (`@Serializable`) + `OGInkGlyph.inkOutlines` / `toInkPath`: **inked icon weight**. An icon is
   drawn as filled outlines: each stroke a ribbon with round ends and joins. `body` (`0..1`) makes the
   width swell toward the middle, thin toward loose ends and breathe slowly along the line, so a stroke
