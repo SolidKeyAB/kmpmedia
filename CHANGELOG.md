@@ -18,6 +18,21 @@ All notable changes to **KMPMedia** are documented here. The format follows
   Standard set: `Back`, `Close`, `Menu`, `Chat`, `Speaker`, `SpeakerOff`, `SpeakerMuted`, `Replay`,
   `Info`. Build your own with `OGInkGlyph.fromGrid`; `inked` is pure and `toPath` gives a cacheable
   `Path`.
+- `OGBalloonSpec` + `OGBalloonTail` + `Modifier.ogBalloon` + `drawOGBalloon` / `ogBalloonPath`: a hand-inked
+  balloon frame (cream fill, inked rim, a tail on any edge at any position). `tail = null` is a tail-less
+  inked **panel**, so the one primitive skins speech bubbles, popovers and dialog containers. The outline
+  is built once per size; `ogBalloonOutline` is the pure geometry.
+- `OGPopover`: content in a balloon whose tail points at its anchor, springing open from the tail tip with
+  `OGSpringValue`. Built on the common `Popup`; anchors to its parent layout like a dropdown menu, opens
+  `Below` or `Above`, flips when there is no room and stays inside the window. The spring runs only while
+  it moves, and scale / fade are applied in the draw phase.
+- `OGSlider`: a hand-inked slider (inked track and thumb per `seed`, filled part, a squash while held).
+  Tap to jump, drag to slide, `steps` snaps like Material's slider, at least 44dp tall, range and
+  set-progress accessibility semantics. The value is read in the draw phase, so dragging never rebuilds
+  the outlines. `ogSliderFraction` / `ogSliderSnap` are the pure maths.
+- `inkOutline`: ink any outline with a *smooth* wobble that follows arc length (resampled every quarter
+  wavelength), so tight arcs and long straight edges get the same gentle hand, with no zigzag. Closed
+  outlines wrap seamlessly.
 
 ### Changed (binary)
 - `OGControlSpec` gained a last `width` parameter, so its JVM constructor and `copy` signatures changed.

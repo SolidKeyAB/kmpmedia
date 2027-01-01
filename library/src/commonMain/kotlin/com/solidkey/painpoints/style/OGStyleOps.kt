@@ -132,6 +132,59 @@ fun waveVertices(
     }
 }
 
+/**
+ * **Ink** an outline: resample it every [wavelength] / 4 along its length and push each point by a
+ * *smooth* static noise of up to [amplitude] on each axis, whose value changes once per [wavelength]
+ * of arc length. Unlike [roughenVertices] (one random push per vertex), the wobble follows the
+ * distance travelled, so a shape with tiny arc edges and long straight edges gets the same gentle
+ * hand on both: no zigzag in tight corners. A [closed] outline's noise wraps seamlessly. Deterministic
+ * from [seed]; pure. `amplitude <= 0`, `wavelength <= 0` or fewer than 2 points returns the input.
+ */
+fun inkOutline(points: List<OGPoint>, closed: Boolean, amplitude: Float, wavelength: Float, seed: Int): List<OGPoint> {
+    if (amplitude <= 0f || wavelength <= 0f || points.size < 2) return points
+    val edges = if (closed) points.size else points.size - 1
+    var total = 0f
+    for (k in 0 until edges) total += dist(points[k], points[(k + 1) % points.size])
+    if (total <= 0f) return points
+    // Whole knots for a closed ring so the noise meets itself at the seam.
+    val knots = if (closed) maxOf(2, kotlin.math.round(total / wavelength).toInt()) else 0
+    val perUnit = if (closed) knots / total else 1f / wavelength
+    val step = wavelength / 4f
+    val out = ArrayList<OGPoint>((total / step).toInt() + points.size + 2)
+    fun noise(u: Float, axis: Int): Float {
+        val i = kotlin.math.floor(u).toInt()
+        val f = u - i
+        val sf = f * f * (3f - 2f * f)
+        val a = if (closed) i.mod(knots) else i
+        val b = if (closed) (i + 1).mod(knots) else i + 1
+        return hashNoise(a, axis, seed) * (1f - sf) + hashNoise(b, axis, seed) * sf
+    }
+    fun emit(x: Float, y: Float, s: Float) {
+        val u = s * perUnit
+        out.add(OGPoint(x + noise(u, 0) * amplitude, y + noise(u, 1) * amplitude))
+    }
+    var s = 0f
+    for (k in 0 until edges) {
+        val a = points[k]
+        val b = points[(k + 1) % points.size]
+        val len = dist(a, b)
+        val pieces = maxOf(1, kotlin.math.ceil(len / step).toInt())
+        for (j in 0 until pieces) {
+            val t = j / pieces.toFloat()
+            emit(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, s + len * t)
+        }
+        s += len
+    }
+    if (!closed) emit(points.last().x, points.last().y, s)
+    return out
+}
+
+private fun dist(a: OGPoint, b: OGPoint): Float {
+    val dx = b.x - a.x
+    val dy = b.y - a.y
+    return sqrt(dx * dx + dy * dy)
+}
+
 private const val TWO_PI = (2.0 * PI).toFloat()
 
 /** Static pseudo-random value in ~`[-1, 1]` from an integer hash (no RNG, no time) — matches [OGBoil]'s hash. */

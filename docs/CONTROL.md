@@ -64,6 +64,34 @@ standard set is `Back`, `Close`, `Menu`, `Chat`, `Speaker`, `SpeakerOff`, `Speak
 `OGInkGlyph.fromGrid(strokes)` on a 24-unit grid. `OGInkGlyph.inked(...)` is pure and unit-tested;
 `toPath(...)` gives a cacheable `Path` for your own canvas.
 
+## Balloons, panels and popovers
+
+`Modifier.ogBalloon(spec)` draws a hand-inked balloon behind its content (cream fill, inked rim,
+a tail on any edge) and pads the content clear of the rim and tail. With `tail = null` it is an
+inked panel for dialogs and cards:
+
+```kotlin
+Column(Modifier.ogBalloon(OGBalloonSpec(tail = null, seed = 2))) { /* dialog body */ }
+```
+
+`OGPopover` puts content in a balloon whose tail points at the trigger and springs it open from the
+tail tip. Like a dropdown menu it anchors to its parent layout, so it goes in the same `Box` as the
+trigger:
+
+```kotlin
+Box {
+    OGControl(onClick = { open = true }, contentDescription = "Menu", spec = OGControlSpec().round()) {
+        OGInkIcon(OGInkGlyph.Menu, contentDescription = null, color = Color.White)
+    }
+    OGPopover(expanded = open, onDismissRequest = { open = false }) { /* rows */ }
+}
+```
+
+## Slider
+
+`OGSlider(value, onValueChange, valueRange = 0f..1f, steps = 0, …)` is an inked track and thumb with
+the same tap / drag / snap behaviour as Material's slider, accessibility semantics included.
+
 ## The skin is data
 
 `OGControlSpec` / `OGControlOutline` / `OGGarnishSpec` are `@Serializable`. The *live* colours and

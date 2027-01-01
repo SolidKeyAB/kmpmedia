@@ -2349,6 +2349,72 @@ public final class com/solidkey/painpoints/compositor/OGResolvedLayer {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/solidkey/painpoints/control/OGBalloonEdge : java/lang/Enum {
+	public static final field Bottom Lcom/solidkey/painpoints/control/OGBalloonEdge;
+	public static final field Left Lcom/solidkey/painpoints/control/OGBalloonEdge;
+	public static final field Right Lcom/solidkey/painpoints/control/OGBalloonEdge;
+	public static final field Top Lcom/solidkey/painpoints/control/OGBalloonEdge;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGBalloonEdge;
+	public static fun values ()[Lcom/solidkey/painpoints/control/OGBalloonEdge;
+}
+
+public final class com/solidkey/painpoints/control/OGBalloonKt {
+	public static final fun drawOGBalloon (Landroidx/compose/ui/graphics/drawscope/DrawScope;Landroidx/compose/ui/graphics/Path;Lcom/solidkey/painpoints/control/OGBalloonSpec;)V
+	public static final fun ogBalloon (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/control/OGBalloonSpec;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun ogBalloon$default (Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/control/OGBalloonSpec;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
+	public static final fun ogBalloonOutline (FFFFLcom/solidkey/painpoints/control/OGBalloonEdge;FFFFFI)Ljava/util/List;
+	public static final fun ogBalloonPath-12SF9DM (Landroidx/compose/ui/unit/Density;JLcom/solidkey/painpoints/control/OGBalloonSpec;)Landroidx/compose/ui/graphics/Path;
+}
+
+public final class com/solidkey/painpoints/control/OGBalloonSpec {
+	public static final field $stable I
+	public synthetic fun <init> (JJFFLcom/solidkey/painpoints/control/OGBalloonTail;FFFIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JJFFLcom/solidkey/painpoints/control/OGBalloonTail;FFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-0d7_KjU ()J
+	public final fun component2-0d7_KjU ()J
+	public final fun component3-D9Ej5fM ()F
+	public final fun component4-D9Ej5fM ()F
+	public final fun component5 ()Lcom/solidkey/painpoints/control/OGBalloonTail;
+	public final fun component6-D9Ej5fM ()F
+	public final fun component7-D9Ej5fM ()F
+	public final fun component8-D9Ej5fM ()F
+	public final fun component9 ()I
+	public final fun copy-POZ1DaY (JJFFLcom/solidkey/painpoints/control/OGBalloonTail;FFFI)Lcom/solidkey/painpoints/control/OGBalloonSpec;
+	public static synthetic fun copy-POZ1DaY$default (Lcom/solidkey/painpoints/control/OGBalloonSpec;JJFFLcom/solidkey/painpoints/control/OGBalloonTail;FFFIILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGBalloonSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCornerRadius-D9Ej5fM ()F
+	public final fun getFill-0d7_KjU ()J
+	public final fun getPadding-D9Ej5fM ()F
+	public final fun getRimColor-0d7_KjU ()J
+	public final fun getRimWidth-D9Ej5fM ()F
+	public final fun getSeed ()I
+	public final fun getTail ()Lcom/solidkey/painpoints/control/OGBalloonTail;
+	public final fun getWavelength-D9Ej5fM ()F
+	public final fun getWobble-D9Ej5fM ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/solidkey/painpoints/control/OGBalloonTail {
+	public static final field $stable I
+	public synthetic fun <init> (Lcom/solidkey/painpoints/control/OGBalloonEdge;FFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/solidkey/painpoints/control/OGBalloonEdge;FFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/solidkey/painpoints/control/OGBalloonEdge;
+	public final fun component2 ()F
+	public final fun component3-D9Ej5fM ()F
+	public final fun component4-D9Ej5fM ()F
+	public final fun copy-4j6BHR0 (Lcom/solidkey/painpoints/control/OGBalloonEdge;FFF)Lcom/solidkey/painpoints/control/OGBalloonTail;
+	public static synthetic fun copy-4j6BHR0$default (Lcom/solidkey/painpoints/control/OGBalloonTail;Lcom/solidkey/painpoints/control/OGBalloonEdge;FFFILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGBalloonTail;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEdge ()Lcom/solidkey/painpoints/control/OGBalloonEdge;
+	public final fun getLength-D9Ej5fM ()F
+	public final fun getPosition ()F
+	public final fun getWidth-D9Ej5fM ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/solidkey/painpoints/control/OGControlKt {
 	public static final fun OGControl-lPpT5c8 (Lkotlin/jvm/functions/Function0;Ljava/lang/String;Landroidx/compose/ui/Modifier;JJLandroidx/compose/ui/graphics/Brush;ZILcom/solidkey/painpoints/control/OGControlSpec;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public static final fun OGControl-mrykkfk (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;JJLandroidx/compose/ui/graphics/Brush;ZILcom/solidkey/painpoints/control/OGControlSpec;Lcom/solidkey/painpoints/style/OGStyle;Lcom/solidkey/painpoints/text/OGTextFont;Lkotlin/jvm/functions/Function3;Ljava/lang/String;FLandroidx/compose/runtime/Composer;III)V
@@ -2547,6 +2613,24 @@ public final class com/solidkey/painpoints/control/OGMedallionShape : java/lang/
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGMedallionShape;
 	public static fun values ()[Lcom/solidkey/painpoints/control/OGMedallionShape;
+}
+
+public final class com/solidkey/painpoints/control/OGPopoverKt {
+	public static final fun OGPopover-eHTjO5g (ZLkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lcom/solidkey/painpoints/control/OGBalloonSpec;Lcom/solidkey/painpoints/control/OGPopoverPlacement;FLcom/solidkey/painpoints/motion/OGSpringSpec;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/solidkey/painpoints/control/OGPopoverPlacement : java/lang/Enum {
+	public static final field Above Lcom/solidkey/painpoints/control/OGPopoverPlacement;
+	public static final field Below Lcom/solidkey/painpoints/control/OGPopoverPlacement;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGPopoverPlacement;
+	public static fun values ()[Lcom/solidkey/painpoints/control/OGPopoverPlacement;
+}
+
+public final class com/solidkey/painpoints/control/OGSliderKt {
+	public static final fun OGSlider-nPO1jS0 (FLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlin/ranges/ClosedFloatingPointRange;IZLkotlin/jvm/functions/Function0;JJJJFFFILjava/lang/String;Landroidx/compose/runtime/Composer;III)V
+	public static final fun ogSliderFraction (FLkotlin/ranges/ClosedFloatingPointRange;)F
+	public static final fun ogSliderSnap (FLkotlin/ranges/ClosedFloatingPointRange;I)F
 }
 
 public final class com/solidkey/painpoints/converter/OGImageConverter {
@@ -10892,6 +10976,7 @@ public final class com/solidkey/painpoints/style/OGStyleOp$Companion {
 }
 
 public final class com/solidkey/painpoints/style/OGStyleOpsKt {
+	public static final fun inkOutline (Ljava/util/List;ZFFI)Ljava/util/List;
 	public static final fun roughenVertices (Ljava/util/List;FII)Ljava/util/List;
 	public static final fun smoothOutline (Ljava/util/List;FI)Ljava/util/List;
 	public static final fun subdivideOutline (Ljava/util/List;I)Ljava/util/List;
