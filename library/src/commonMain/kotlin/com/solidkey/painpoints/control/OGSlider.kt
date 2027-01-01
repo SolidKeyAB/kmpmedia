@@ -202,7 +202,7 @@ fun OGSlider(
 /** The spec's look resolved for one size: colours, brushes and inked paths, built once. */
 private class SliderLook(spec: OGSliderSpec, seed: Int, enabled: Boolean, density: Density, size: Size) {
     private val alpha = if (enabled) 1f else spec.disabledAlpha.coerceIn(0f, 1f)
-    private fun color(s: String, fallback: Color) = (s.toSpecColor() ?: fallback).let { it.copy(alpha = it.alpha * alpha) }
+    private fun color(s: String) = (s.toSpecColor() ?: Color.Transparent).let { it.copy(alpha = it.alpha * alpha) }
 
     val cy: Float = size.height / 2f
     val start: Float
@@ -212,10 +212,10 @@ private class SliderLook(spec: OGSliderSpec, seed: Int, enabled: Boolean, densit
     private val pen: Float
     private val tickH: Float
     private val ticks: Boolean = spec.ticks
-    private val trackColor = color(spec.track.color, Color.LightGray)
-    private val fillColor = color(spec.track.fillColor, Color.Gray)
-    private val thumbColor = color(spec.thumb.color, Color.White)
-    private val inkColor: Color? = spec.ink?.let { color(it.color, Color.Black) }
+    private val trackColor = color(spec.track.color)
+    private val fillColor = color(spec.track.fillColor)
+    private val thumbColor = color(spec.thumb.color)
+    private val inkColor: Color? = spec.ink?.let { color(it.color) }
     private val fillBrush: Brush?
     private val trackOutline: Path?
     private val thumbFills: List<Path>

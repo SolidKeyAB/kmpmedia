@@ -73,6 +73,41 @@ OGDepthField(focalDepth = 0.5f, modifier = Modifier.fillMaxSize()) {
 }
 ```
 
+**"Give me round hand-drawn icon buttons and a menu that pops out of one."**
+```kotlin
+Box {
+    OGControl(onClick = { open = true }, contentDescription = "Menu", seed = 2, spec = OGControlSpec().round()) {
+        OGInkIcon(OGInkGlyph.Menu, contentDescription = null, color = Color.White)
+    }
+    OGPopover(expanded = open, onDismissRequest = { open = false }) { /* rows */ }
+}
+```
+
+**"Skin the dialogs as inked panels and the zoom control as a thermometer slider."**
+```kotlin
+Column(Modifier.ogBalloon(OGBalloons.preset("panel")!!)) { /* dialog */ }
+OGSlider(zoom, { zoom = it }, valueRange = 1f..4f, spec = OGSliders.preset("star")!!)
+```
+
+### Looks as data: let the model write the skin
+
+The UI chrome skins are `@Serializable` data with a codec, a constraining prompt and presets, so an
+agent (or your app's own model) can author a look as JSON without writing Kotlin:
+
+| Look | Spec | Codec / prompt | Presets |
+|---|---|---|---|
+| Button | `OGControlSpec` | `OGControls.decodeSpec` / `controlPrompt` | plain, sketch, slime, snow, game… |
+| Balloon, popover frame, dialog panel | `OGBalloonSpec` | `OGBalloons.decodeSpec` / `balloonPrompt` | speech, panel, banner, tooltip, night |
+| Slider | `OGSliderSpec` | `OGSliders.decodeSpec` / `sliderPrompt` | ink, plain, thin, chunky, star |
+| Icon | `OGInkGlyph` (strokes on a 24 grid) | `OGInkGlyphs.decodeGlyph` / `glyphPrompt` | `OGInkGlyph.standard` |
+
+```kotlin
+val panel = OGBalloons.decodeSpec(model.complete(OGBalloons.balloonPrompt("a spooky dialog panel")))
+val trophy = OGInkGlyphs.decodeGlyph(model.complete(OGInkGlyphs.glyphPrompt("a trophy")))
+```
+The decoders tolerate code fences, stray prose and unknown keys; an unparseable colour draws
+transparent, as in the SVG renderer.
+
 ## Common mistakes to avoid (agent guardrails)
 
 - Don't pass a raw `String` as a `source`; wrap it: `OGImageUrlType(...)`, `OGVideoUrlType(...)`, `OGSvgUrlType(...)`.
@@ -80,6 +115,8 @@ OGDepthField(focalDepth = 0.5f, modifier = Modifier.fillMaxSize()) {
 - Don't write `OGShapeType.TRIANGLE` — it's `TRIANGLE_UP` / `TRIANGLE_DOWN`.
 - Don't forget `OGImageView`'s required `onEventTriggered`, or `OGAVPlayer`'s required `action` and `onError`.
 - Prefer these primitives over hand-rolled `Canvas`/`drawScope` — that's the whole point of the library.
+- An icon-only `OGControl` needs a `contentDescription` (it is a required parameter); give neighbouring buttons different `seed`s.
+- `OGPopover` anchors to its **parent** layout: put it in the same `Box` as its trigger, like a dropdown menu.
 
 ## What would make it fully "AI-ready"
 

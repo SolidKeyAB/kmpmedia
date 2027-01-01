@@ -91,3 +91,29 @@ class OGBalloonTest {
         assertEquals(OGBalloonEdge.Bottom, aim.edge)
     }
 }
+
+class OGBalloonsCodecTest {
+    @Test
+    fun presets_roundTrip() {
+        for ((name, spec) in OGBalloons.presets) assertEquals(spec, OGBalloons.decodeSpec(OGBalloons.encode(spec)), name)
+    }
+
+    @Test
+    fun prompt_formatsDecode_nullTailIsAPanel_andEdgesAreLowercase() {
+        val panel = OGBalloons.decodeSpec("```json\n{\"tail\":null,\"cornerRadius\":18,\"mystery\":1}\n```")
+        assertEquals(null, panel.tail)
+        assertEquals(18f, panel.cornerRadius)
+        val top = OGBalloons.decodeSpec("""{"fill":"#2B2340","tail":{"edge":"top","position":0.8}}""")
+        assertEquals(OGBalloonEdge.Top, top.tail?.edge)
+        assertTrue(OGBalloons.encode(top).contains("\"top\""))
+        assertEquals(null, OGBalloons.decodeSpecOrNull("nope"))
+        assertTrue(OGBalloons.balloonPrompt("a spooky panel").endsWith("Task: a spooky panel"))
+    }
+
+    @Test
+    fun colours_parseOnce_andAnUnparseableOneIsTransparentLikeTheSvgRenderer() {
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFFFF8E7), OGBalloonSpec().fillColor)
+        val spec = OGBalloons.decodeSpec("""{"fill":"not-a-colour"}""")
+        assertEquals(androidx.compose.ui.graphics.Color.Transparent, spec.fillColor)
+    }
+}

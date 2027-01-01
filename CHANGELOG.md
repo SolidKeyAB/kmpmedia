@@ -22,6 +22,12 @@ All notable changes to **KMPMedia** are documented here. The format follows
   balloon frame (cream fill, inked rim, a tail on any edge at any position). `tail = null` is a tail-less
   inked **panel**, so the one primitive skins speech bubbles, popovers and dialog containers. The outline
   is built once per size; `ogBalloonOutline` is the pure geometry.
+- `OGBalloons`: JSON codec, model prompt (`balloonPrompt`) and presets `speech`, `panel`, `banner`,
+  `tooltip`, `night`. `OGBalloonSpec` is `@Serializable` (colour strings, sizes in dp).
+- `OGInkGlyphs`: a model or designer draws an icon as JSON strokes on a 24 grid; `decodeGlyph` turns it
+  into an `OGInkGlyph` (points clamped to the grid, degenerate strokes dropped), `encode` writes one
+  back, and `glyphPrompt` constrains a model to a clean line icon.
+- `OGControls.controlPrompt` documents the new `width` (round icon buttons as JSON).
 - `OGPopover`: content in a balloon whose tail points at its anchor, springing open from the tail tip with
   `OGSpringValue`. Built on the common `Popup`; anchors to its parent layout like a dropdown menu, opens
   `Below` or `Above`, flips when there is no room and stays inside the window. The spring runs only while

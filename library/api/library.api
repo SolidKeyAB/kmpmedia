@@ -2351,12 +2351,17 @@ public final class com/solidkey/painpoints/compositor/OGResolvedLayer {
 
 public final class com/solidkey/painpoints/control/OGBalloonEdge : java/lang/Enum {
 	public static final field Bottom Lcom/solidkey/painpoints/control/OGBalloonEdge;
+	public static final field Companion Lcom/solidkey/painpoints/control/OGBalloonEdge$Companion;
 	public static final field Left Lcom/solidkey/painpoints/control/OGBalloonEdge;
 	public static final field Right Lcom/solidkey/painpoints/control/OGBalloonEdge;
 	public static final field Top Lcom/solidkey/painpoints/control/OGBalloonEdge;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGBalloonEdge;
 	public static fun values ()[Lcom/solidkey/painpoints/control/OGBalloonEdge;
+}
+
+public final class com/solidkey/painpoints/control/OGBalloonEdge$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
 public final class com/solidkey/painpoints/control/OGBalloonKt {
@@ -2369,50 +2374,96 @@ public final class com/solidkey/painpoints/control/OGBalloonKt {
 
 public final class com/solidkey/painpoints/control/OGBalloonSpec {
 	public static final field $stable I
-	public synthetic fun <init> (JJFFLcom/solidkey/painpoints/control/OGBalloonTail;FFFIILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (JJFFLcom/solidkey/painpoints/control/OGBalloonTail;FFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1-0d7_KjU ()J
-	public final fun component2-0d7_KjU ()J
-	public final fun component3-D9Ej5fM ()F
-	public final fun component4-D9Ej5fM ()F
+	public static final field Companion Lcom/solidkey/painpoints/control/OGBalloonSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;FFLcom/solidkey/painpoints/control/OGBalloonTail;FFFI)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;FFLcom/solidkey/painpoints/control/OGBalloonTail;FFFIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()F
+	public final fun component4 ()F
 	public final fun component5 ()Lcom/solidkey/painpoints/control/OGBalloonTail;
-	public final fun component6-D9Ej5fM ()F
-	public final fun component7-D9Ej5fM ()F
-	public final fun component8-D9Ej5fM ()F
+	public final fun component6 ()F
+	public final fun component7 ()F
+	public final fun component8 ()F
 	public final fun component9 ()I
-	public final fun copy-POZ1DaY (JJFFLcom/solidkey/painpoints/control/OGBalloonTail;FFFI)Lcom/solidkey/painpoints/control/OGBalloonSpec;
-	public static synthetic fun copy-POZ1DaY$default (Lcom/solidkey/painpoints/control/OGBalloonSpec;JJFFLcom/solidkey/painpoints/control/OGBalloonTail;FFFIILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGBalloonSpec;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;FFLcom/solidkey/painpoints/control/OGBalloonTail;FFFI)Lcom/solidkey/painpoints/control/OGBalloonSpec;
+	public static synthetic fun copy$default (Lcom/solidkey/painpoints/control/OGBalloonSpec;Ljava/lang/String;Ljava/lang/String;FFLcom/solidkey/painpoints/control/OGBalloonTail;FFFIILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGBalloonSpec;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCornerRadius-D9Ej5fM ()F
-	public final fun getFill-0d7_KjU ()J
-	public final fun getPadding-D9Ej5fM ()F
-	public final fun getRimColor-0d7_KjU ()J
-	public final fun getRimWidth-D9Ej5fM ()F
+	public final fun getCornerRadius ()F
+	public final fun getFill ()Ljava/lang/String;
+	public final fun getPadding ()F
+	public final fun getRimColor ()Ljava/lang/String;
+	public final fun getRimWidth ()F
 	public final fun getSeed ()I
 	public final fun getTail ()Lcom/solidkey/painpoints/control/OGBalloonTail;
-	public final fun getWavelength-D9Ej5fM ()F
-	public final fun getWobble-D9Ej5fM ()F
+	public final fun getWavelength ()F
+	public final fun getWobble ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
+public synthetic class com/solidkey/painpoints/control/OGBalloonSpec$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/solidkey/painpoints/control/OGBalloonSpec$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/solidkey/painpoints/control/OGBalloonSpec;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/solidkey/painpoints/control/OGBalloonSpec;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class com/solidkey/painpoints/control/OGBalloonSpec$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class com/solidkey/painpoints/control/OGBalloonTail {
 	public static final field $stable I
+	public static final field Companion Lcom/solidkey/painpoints/control/OGBalloonTail$Companion;
+	public fun <init> ()V
+	public fun <init> (Lcom/solidkey/painpoints/control/OGBalloonEdge;FFF)V
 	public synthetic fun <init> (Lcom/solidkey/painpoints/control/OGBalloonEdge;FFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lcom/solidkey/painpoints/control/OGBalloonEdge;FFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/solidkey/painpoints/control/OGBalloonEdge;
 	public final fun component2 ()F
-	public final fun component3-D9Ej5fM ()F
-	public final fun component4-D9Ej5fM ()F
-	public final fun copy-4j6BHR0 (Lcom/solidkey/painpoints/control/OGBalloonEdge;FFF)Lcom/solidkey/painpoints/control/OGBalloonTail;
-	public static synthetic fun copy-4j6BHR0$default (Lcom/solidkey/painpoints/control/OGBalloonTail;Lcom/solidkey/painpoints/control/OGBalloonEdge;FFFILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGBalloonTail;
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun copy (Lcom/solidkey/painpoints/control/OGBalloonEdge;FFF)Lcom/solidkey/painpoints/control/OGBalloonTail;
+	public static synthetic fun copy$default (Lcom/solidkey/painpoints/control/OGBalloonTail;Lcom/solidkey/painpoints/control/OGBalloonEdge;FFFILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGBalloonTail;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEdge ()Lcom/solidkey/painpoints/control/OGBalloonEdge;
-	public final fun getLength-D9Ej5fM ()F
+	public final fun getLength ()F
 	public final fun getPosition ()F
-	public final fun getWidth-D9Ej5fM ()F
+	public final fun getWidth ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public synthetic class com/solidkey/painpoints/control/OGBalloonTail$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/solidkey/painpoints/control/OGBalloonTail$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/solidkey/painpoints/control/OGBalloonTail;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/solidkey/painpoints/control/OGBalloonTail;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class com/solidkey/painpoints/control/OGBalloonTail$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/solidkey/painpoints/control/OGBalloons {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/solidkey/painpoints/control/OGBalloons;
+	public final fun balloonPrompt (Ljava/lang/String;)Ljava/lang/String;
+	public final fun decodeSpec (Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGBalloonSpec;
+	public final fun decodeSpecOrNull (Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGBalloonSpec;
+	public final fun encode (Lcom/solidkey/painpoints/control/OGBalloonSpec;)Ljava/lang/String;
+	public final fun getJson ()Lkotlinx/serialization/json/Json;
+	public final fun getPresets ()Ljava/util/Map;
+	public final fun preset (Ljava/lang/String;)Lcom/solidkey/painpoints/control/OGBalloonSpec;
 }
 
 public final class com/solidkey/painpoints/control/OGControlKt {
@@ -5706,6 +5757,19 @@ public final class com/solidkey/painpoints/icon/OGInkGlyph$Companion {
 	public final fun getSpeakerMuted ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
 	public final fun getSpeakerOff ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
 	public final fun getStandard ()Ljava/util/Map;
+}
+
+public final class com/solidkey/painpoints/icon/OGInkGlyphs {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/solidkey/painpoints/icon/OGInkGlyphs;
+	public final fun decodeGlyph (Ljava/lang/String;F)Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public static synthetic fun decodeGlyph$default (Lcom/solidkey/painpoints/icon/OGInkGlyphs;Ljava/lang/String;FILjava/lang/Object;)Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun decodeGlyphOrNull (Ljava/lang/String;F)Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public static synthetic fun decodeGlyphOrNull$default (Lcom/solidkey/painpoints/icon/OGInkGlyphs;Ljava/lang/String;FILjava/lang/Object;)Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun encode (Lcom/solidkey/painpoints/icon/OGInkGlyph;F)Ljava/lang/String;
+	public static synthetic fun encode$default (Lcom/solidkey/painpoints/icon/OGInkGlyphs;Lcom/solidkey/painpoints/icon/OGInkGlyph;FILjava/lang/Object;)Ljava/lang/String;
+	public final fun getJson ()Lkotlinx/serialization/json/Json;
+	public final fun glyphPrompt (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class com/solidkey/painpoints/icon/OGInkIconKt {

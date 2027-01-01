@@ -18,7 +18,8 @@ import kotlin.math.sin
  * can live in a `.slider` JSON pack, round-tripped by [OGSliders]. For a look this can't express, pass
  * the composable's `track` / `thumb` draw slots instead.
  *
- * Sizes are in `dp`; colours are SVG colour strings (`#RRGGBB`, `#AARRGGBB`, `rgb()`, names).
+ * Sizes are in `dp`; colours are SVG colour strings (`#RRGGBB`, `#AARRGGBB`, `rgb()`, names); an
+ * unparseable colour draws transparent, as in the SVG renderer.
  */
 @Serializable
 data class OGSliderSpec(
