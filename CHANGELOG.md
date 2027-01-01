@@ -7,6 +7,16 @@ All notable changes to **KMPMedia** are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `OGColorRoles` + `LocalOGColorRoles`: **theme roles for JSON skins**. Any colour in an `OGControlSpec`,
+  `OGSliderSpec` or `OGBalloonSpec` (including gradient stops and garnish colours) may be `"@role"`
+  instead of a hex value. The app provides the role colours from its theme once, near the root, so one
+  skin, written by hand or by a model, follows every theme the app has. Role names are case-insensitive.
+  An unknown role is an error (`color` throws, naming the role and the known ones); check model-authored
+  JSON first with `unknownRoles(json)`, and add `promptHint()` to any skin prompt so the model uses the
+  app's roles. Colours resolve once per spec/size, never per frame. `Modifier.ogBalloon` takes `roles`;
+  `OGPopover`, `OGSlider` and `OGControl` read `LocalOGColorRoles`.
+- `OGControlSpec.background` / `content`: the face and label/ink colours can live in the skin (hex or a
+  role); `null` (default) keeps the composable's `backgroundColor` / `contentColor` arguments.
 - `OGControl(onClick, contentDescription, …, content)`: a **content-slot** overload with the same fill,
   ink outline, depth lip, garnish and `ogButton` press feedback, for icon buttons. The label overload is
   now built on it. A disabled control halves the content's opacity, as it did the label's.
@@ -18,7 +28,7 @@ All notable changes to **KMPMedia** are documented here. The format follows
   Standard set: `Back`, `Close`, `Menu`, `Chat`, `Speaker`, `SpeakerOff`, `SpeakerMuted`, `Replay`,
   `Info`. Build your own with `OGInkGlyph.fromGrid`; `inked` is pure and `toPath` gives a cacheable
   `Path`.
-- `OGBalloonSpec` + `OGBalloonTail` + `Modifier.ogBalloon` + `drawOGBalloon` / `ogBalloonPath`: a hand-inked
+- `OGBalloonSpec` + `OGBalloonTail` + `Modifier.ogBalloon` / `ogBalloonPath`: a hand-inked
   balloon frame (cream fill, inked rim, a tail on any edge at any position). `tail = null` is a tail-less
   inked **panel**, so the one primitive skins speech bubbles, popovers and dialog containers. The outline
   is built once per size; `ogBalloonOutline` is the pure geometry.

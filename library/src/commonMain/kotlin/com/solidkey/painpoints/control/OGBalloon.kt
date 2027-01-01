@@ -13,11 +13,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.solidkey.painpoints.ai.OGAiVector
-import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.ai.OGColorRoles
 import com.solidkey.painpoints.shape.OGPoint
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import com.solidkey.painpoints.style.inkOutline
 
 /** Which side of an [OGBalloonSpec] body a [OGBalloonTail] sticks out of. Absolute (not flipped in RTL),
@@ -49,8 +48,9 @@ data class OGBalloonTail(
  * **panel** for dialogs, cards and banners. One primitive for all three.
  *
  * It is plain `@Serializable` data, so a designer or a model can author it as JSON ([OGBalloons]).
- * Sizes are in `dp`; colours are SVG colour strings (`#RRGGBB`, `#AARRGGBB`, `rgb()`, names); an
- * unparseable colour draws transparent, as in the SVG renderer.
+ * Sizes are in `dp`; colours are SVG colour strings (`#RRGGBB`, `#AARRGGBB`, `rgb()`, names) or theme
+ * roles such as `"@panel"` (see `OGColorRoles`); an unparseable colour draws transparent, as in the
+ * SVG renderer.
  *
  * @param fill the body colour (cream by default).
  * @param rimColor the ink colour of the outline.
@@ -73,26 +73,25 @@ data class OGBalloonSpec(
     val wavelength: Float = 18f,
     val padding: Float = 12f,
     val seed: Int = 0,
-) {
-    // Parsed once per spec instance, never per frame. An unparseable colour draws transparent, like the
-    // SVG renderer and every other spec in the library.
-    @Transient internal val fillColor: Color = fill.toSpecColor() ?: Color.Transparent
-    @Transient internal val rimInk: Color = rimColor.toSpecColor() ?: Color.Transparent
-}
+)
 
 /**
  * Draws an [OGBalloonSpec] frame behind the content and insets the content by [OGBalloonSpec.padding]
  * (plus the tail length on the tail side). The inked outline is built once per size.
  * `Modifier.ogBalloon(OGBalloonSpec(tail = null))` is an inked dialog panel.
  */
-fun Modifier.ogBalloon(spec: OGBalloonSpec = OGBalloonSpec()): Modifier {
+fun Modifier.ogBalloon(spec: OGBalloonSpec = OGBalloonSpec(), roles: OGColorRoles = OGColorRoles.None): Modifier {
     val t = spec.tail
     val tailLen = (t?.length ?: 0f).dp
     val pad = spec.padding.dp
     return this
         .drawWithCache {
+            // Resolved once per size/spec, never per frame. An unparseable colour draws transparent,
+            // like the SVG renderer and every other spec in the library; an unknown role throws.
             val path = ogBalloonPath(size, spec)
-            onDrawBehind { drawOGBalloon(path, spec) }
+            val fill = roles.color(spec.fill) ?: Color.Transparent
+            val rim = roles.color(spec.rimColor) ?: Color.Transparent
+            onDrawBehind { drawOGBalloon(path, spec.rimWidth, fill, rim) }
         }
         .absolutePadding(
             left = pad + if (t?.edge == OGBalloonEdge.Left) tailLen else 0.dp,
@@ -122,11 +121,11 @@ fun Density.ogBalloonPath(size: Size, spec: OGBalloonSpec): Path {
     return pts.toClosedPath()
 }
 
-/** Fills [path] with the spec's fill and inks its rim. Pair with a cached [ogBalloonPath]. */
-fun DrawScope.drawOGBalloon(path: Path, spec: OGBalloonSpec) {
-    drawPath(path, spec.fillColor)
-    if (spec.rimWidth > 0f) {
-        drawPath(path, spec.rimInk, style = Stroke(spec.rimWidth.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+/** Fills [path] with [fill] and inks its rim [rimWidth] `dp` wide in [rim]. */
+private fun DrawScope.drawOGBalloon(path: Path, rimWidth: Float, fill: Color, rim: Color) {
+    drawPath(path, fill)
+    if (rimWidth > 0f) {
+        drawPath(path, rim, style = Stroke(rimWidth.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 

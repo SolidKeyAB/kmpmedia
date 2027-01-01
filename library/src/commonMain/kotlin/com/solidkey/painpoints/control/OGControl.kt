@@ -32,7 +32,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.ai.LocalOGColorRoles
+import com.solidkey.painpoints.ai.OGColorRoles
 import com.solidkey.painpoints.gesture.OGPressEffect
 import com.solidkey.painpoints.gesture.ogButton
 import com.solidkey.painpoints.shape.OGPoint
@@ -119,6 +120,7 @@ fun OGControl(
     labelPadding: Dp = 14.dp,
 ) {
     val style = remember(spec.labelStyle, labelStyle) { spec.labelStyle?.toStyle() ?: labelStyle }
+    val labelColor = LocalOGColorRoles.current.colorOr(spec.content, contentColor)
     OGControl(
         onClick = onClick,
         contentDescription = contentDescription,
@@ -136,7 +138,7 @@ fun OGControl(
                 text = label,
                 style = style,
                 fontSize = spec.fontSize.sp,
-                color = contentColor,
+                color = labelColor,
                 font = font,
                 animated = false,
             )
@@ -178,15 +180,17 @@ fun OGControl(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val effect = remember(spec.pressEffect, spec.depth) { ogControlPressEffect(spec.pressEffect, spec.depth.dp) }
-    val fillColor = if (enabled) backgroundColor else backgroundColor.copy(alpha = spec.disabledAlpha)
+    val roles = LocalOGColorRoles.current
+    val face = roles.colorOr(spec.background, backgroundColor)
+    val fillColor = if (enabled) face else face.copy(alpha = spec.disabledAlpha)
     val inkColor = spec.outline?.let {
-        contentColor.copy(alpha = if (enabled) it.inkAlpha else it.inkAlpha * 0.44f)
+        roles.colorOr(spec.content, contentColor).copy(alpha = if (enabled) it.inkAlpha else it.inkAlpha * 0.44f)
     }
-    val specFill = spec.fill
+    val specFill = remember(spec.fill, roles) { spec.fill?.let(roles::resolve) }
     val hasDepth = spec.depth > 0f
 
-    val resolvedLipColor = remember(spec.lipColor, fillColor) {
-        spec.lipColor?.toSpecColor() ?: Color(
+    val resolvedLipColor = remember(spec.lipColor, fillColor, roles) {
+        spec.lipColor?.let { roles.color(it) ?: Color.Transparent } ?: Color(
             red = (fillColor.red * 0.72f).coerceIn(0f, 1f),
             green = (fillColor.green * 0.72f).coerceIn(0f, 1f),
             blue = (fillColor.blue * 0.72f).coerceIn(0f, 1f),
@@ -281,7 +285,7 @@ fun OGControl(
         if (enabled) {
             when {
                 garnish != null -> garnish()
-                spec.garnish != null -> OGControlGarnish(spec.garnish, seed)
+                spec.garnish != null -> OGControlGarnish(spec.garnish, seed, roles)
             }
         }
         Box(
@@ -303,15 +307,15 @@ fun ogControlPressEffect(name: String, depth: Dp = 4.dp): OGPressEffect = when (
 
 /** The live seasonal garnish — green goo / snow / … oozing off one edge, drawn from [ogGarnishRing]. */
 @Composable
-private fun OGControlGarnish(spec: OGGarnishSpec, seed: Int) {
+private fun OGControlGarnish(spec: OGGarnishSpec, seed: Int, roles: OGColorRoles) {
     var timeMs by remember { mutableStateOf(0L) }
     LaunchedEffect(spec, seed) {
         val start = withFrameMillis { it }
         while (true) withFrameMillis { timeMs = it - start }
     }
-    val body = remember(spec.color) { spec.color.toSpecColor() ?: Color.Transparent }
-    val deep = remember(spec.deepColor) { spec.deepColor?.toSpecColor() }
-    val shine = remember(spec.shineColor) { spec.shineColor?.toSpecColor() }
+    val body = remember(spec.color, roles) { roles.color(spec.color) ?: Color.Transparent }
+    val deep = remember(spec.deepColor, roles) { spec.deepColor?.let(roles::color) }
+    val shine = remember(spec.shineColor, roles) { spec.shineColor?.let(roles::color) }
     Canvas(Modifier.fillMaxSize()) {
         val ring = ogGarnishRing(spec, size.width, size.height, seed, timeMs)
         if (ring.size < 3) return@Canvas
@@ -335,6 +339,11 @@ private fun OGControlGarnish(spec: OGGarnishSpec, seed: Int) {
         }
     }
 }
+
+/** A skin colour override resolved against these roles, or [fallback] when the skin leaves it unset. */
+@Composable
+private fun OGColorRoles.colorOr(value: String?, fallback: Color): Color =
+    remember(value, this, fallback) { value?.let { color(it) ?: Color.Transparent } ?: fallback }
 
 /** A closed polyline [Path] through these points (shared by the control package's inked frames). */
 internal fun List<OGPoint>.toClosedPath(): Path = Path().apply {

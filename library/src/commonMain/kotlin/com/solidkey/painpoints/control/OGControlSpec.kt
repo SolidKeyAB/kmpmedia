@@ -14,8 +14,9 @@ import kotlin.math.sin
 /**
  * The **skin** of an [OGControl] — a serializable, model-/designer-authorable description of a
  * one-call button: its rounded-rect geometry, its hand-drawn ink [outline], an optional gradient
- * [fill] and a seasonal [garnish]. The *live* colours (background / content) and the click handler
- * stay runtime arguments on the composable; everything here is the look that can live in a `.control`
+ * [fill] and a seasonal [garnish]. The face and label colours default to the composable's arguments and
+ * can be set here ([background] / [content]); every colour may be a theme role such as `"@ink"`
+ * (see `OGColorRoles`). The click handler stays in code; everything here is the look that can live in a `.control`
  * JSON pack (round-tripped by [OGControls]) and so can be authored by a model exactly like a `.look`
  * or a `.style`.
  *
@@ -53,6 +54,12 @@ data class OGControlSpec(
     /** Fixed face width in `dp`; `null` (default) = the width comes from the modifier the caller passes
      *  (or the content's natural width). [round] sets it equal to [height]. */
     val width: Float? = null,
+    /** Face colour (`#RRGGBB` or a theme role like `"@panel"`, see `OGColorRoles`); `null` (default) =
+     *  the composable's `backgroundColor` argument. [fill] still wins over it. */
+    val background: String? = null,
+    /** Label and ink-edge colour (hex or a theme role like `"@ink"`); `null` (default) = the
+     *  composable's `contentColor` argument. */
+    val content: String? = null,
 ) {
     /**
      * This skin as a **circle** of [diameter] `dp`: [width] = [height] = [diameter] and [cornerRadius] =

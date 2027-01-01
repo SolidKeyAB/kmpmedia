@@ -113,8 +113,8 @@ object OGControls {
      */
     fun controlPrompt(instruction: String): String = """
         You output ONLY a JSON object describing a button "control" skin for the KMPMedia library.
-        Every field is optional; omit a field to accept its default. Live colours (the fill and text)
-        and the click are set in code, NOT here — this is purely the look.
+        Every field is optional; omit a field to accept its default. The label text and the click are
+        set in code, NOT here: this is purely the look.
 
         Schema (defaults in parentheses):
         {
@@ -122,6 +122,8 @@ object OGControls {
           "height":       <dp (46)>,
           "width":        <dp (null): fixed face width; width = height and cornerRadius = height/2 = a round icon button>,
           "depth":        <dp (0): 3D bottom extrusion lip, e.g. 4.5>,
+          "background":   <#RRGGBB (null): face colour; null = the app's colour>,
+          "content":      <#RRGGBB (null): label + ink-edge colour; null = the app's colour>,
           "lipColor":     <#RRGGBB (null): 3D lip shade>,
           "highlight":    <bool (false): top-edge gloss shine>,
           "fontSize":     <sp (13)>,
