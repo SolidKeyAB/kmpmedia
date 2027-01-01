@@ -6,6 +6,24 @@ All notable changes to **KMPMedia** are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `OGControl(onClick, contentDescription, …, content)`: a **content-slot** overload with the same fill,
+  ink outline, depth lip, garnish and `ogButton` press feedback, for icon buttons. The label overload is
+  now built on it. A disabled control halves the content's opacity, as it did the label's.
+- `OGControlSpec.round(diameter = 44f)`: any skin as a circle (width = height = diameter, corners = half),
+  keeping its outline, fill, depth and press effect. `OGControlSpec.width` fixes the face width in `dp`
+  (`null` = from the modifier, as before).
+- `OGInkGlyph` + `OGInkStroke` + `OGInkIcon`: hand-inked icons as plain data. Strokes in a unit box,
+  roughened per `seed` with `roughenVertices` and drawn with round caps; the path is cached per size.
+  Standard set: `Back`, `Close`, `Menu`, `Chat`, `Speaker`, `SpeakerOff`, `SpeakerMuted`, `Replay`,
+  `Info`. Build your own with `OGInkGlyph.fromGrid`; `inked` is pure and `toPath` gives a cacheable
+  `Path`.
+
+### Changed (binary)
+- `OGControlSpec` gained a last `width` parameter, so its JVM constructor and `copy` signatures changed.
+  The change is source-compatible, but code compiled against 1.68.0 that builds an `OGControlSpec` must
+  be recompiled.
+
 ## [1.68.0] — 2026-12-26
 
 > **Clouds and a tornado.** Shaped side-view clouds with a view angle, an opt-in cloud look for the sky

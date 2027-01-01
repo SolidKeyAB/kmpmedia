@@ -41,6 +41,29 @@ What it draws, in order:
 garnish, and makes the tap a **consumed no-op** — a disabled control never leaks taps to content
 behind it.
 
+## Icon buttons (content slot + round)
+
+A second overload takes any composable instead of a text label. `OGControlSpec.round(diameter)` turns
+any skin into a circle (default 44dp, the minimum comfortable touch target) and keeps its outline,
+fill, depth and press effect, so it composes with presets:
+
+```kotlin
+OGControl(
+    onClick = ::goBack,
+    contentDescription = "Back",         // required: an icon has no text to speak
+    seed = 3,                            // a different ink edge per button
+    spec = OGControlSpec().round(),      // or OGControls.preset("slime")!!.round(48f)
+) {
+    OGInkIcon(OGInkGlyph.Back, contentDescription = null, color = Color.White)
+}
+```
+
+`OGInkIcon` draws an `OGInkGlyph` (strokes in a unit box, roughened per `seed`, round caps). The
+standard set is `Back`, `Close`, `Menu`, `Chat`, `Speaker`, `SpeakerOff`, `SpeakerMuted`, `Replay` and
+`Info` (also by name in `OGInkGlyph.standard`). Your own glyphs use the same engine:
+`OGInkGlyph.fromGrid(strokes)` on a 24-unit grid. `OGInkGlyph.inked(...)` is pure and unit-tested;
+`toPath(...)` gives a cacheable `Path` for your own canvas.
+
 ## The skin is data
 
 `OGControlSpec` / `OGControlOutline` / `OGGarnishSpec` are `@Serializable`. The *live* colours and
