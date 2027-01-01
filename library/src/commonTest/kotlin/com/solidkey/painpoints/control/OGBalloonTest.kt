@@ -111,9 +111,10 @@ class OGBalloonsCodecTest {
     }
 
     @Test
-    fun colours_parseOnce_andAnUnparseableOneIsTransparentLikeTheSvgRenderer() {
-        assertEquals(androidx.compose.ui.graphics.Color(0xFFFFF8E7), OGBalloonSpec().fillColor)
-        val spec = OGBalloons.decodeSpec("""{"fill":"not-a-colour"}""")
-        assertEquals(androidx.compose.ui.graphics.Color.Transparent, spec.fillColor)
+    fun colours_resolveThroughRoles_andAnUnparseableOneIsTransparentLikeTheSvgRenderer() {
+        val roles = com.solidkey.painpoints.ai.OGColorRoles("panel" to androidx.compose.ui.graphics.Color.White)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFFFF8E7), roles.color(OGBalloonSpec().fill))
+        assertEquals(androidx.compose.ui.graphics.Color.Transparent, roles.color(OGBalloons.decodeSpec("""{"fill":"not-a-colour"}""").fill))
+        assertEquals(androidx.compose.ui.graphics.Color.White, roles.color(OGBalloons.decodeSpec("""{"fill":"@panel"}""").fill))
     }
 }

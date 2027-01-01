@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.solidkey.painpoints.ai.LocalOGColorRoles
 import com.solidkey.painpoints.motion.OGSpringSpec
 import com.solidkey.painpoints.motion.OGSpringValue
 import kotlin.math.abs
@@ -103,6 +104,7 @@ fun OGPopover(
     val provider = remember(placement, gapPx) {
         OGPopoverPositionProvider(placement, gapPx) { if (it != aim) aim = it }
     }
+    val roles = LocalOGColorRoles.current
     val placed = spec.tail?.let { spec.copy(tail = it.copy(edge = aim.edge, position = aim.position)) } ?: spec
     val origin = TransformOrigin(aim.position, if (aim.edge == OGBalloonEdge.Top) 0f else 1f)
 
@@ -121,7 +123,7 @@ fun OGPopover(
                     alpha = p.coerceIn(0f, 1f)
                     transformOrigin = origin
                 }
-                .ogBalloon(placed),
+                .ogBalloon(placed, roles),
         ) { content() }
     }
 }

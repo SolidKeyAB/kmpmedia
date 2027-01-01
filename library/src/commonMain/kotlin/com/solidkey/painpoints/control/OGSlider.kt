@@ -40,7 +40,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.solidkey.painpoints.ai.toSpecColor
+import com.solidkey.painpoints.ai.LocalOGColorRoles
+import com.solidkey.painpoints.ai.OGColorRoles
 import com.solidkey.painpoints.shape.OGPoint
 import com.solidkey.painpoints.style.inkOutline
 import kotlin.math.roundToInt
@@ -126,9 +127,10 @@ fun OGSlider(
     )
     val thumbHalf = spec.thumb.size * spec.thumb.halfWidthFactor()
 
-    val draw = remember(spec, seed, enabled, steps) {
+    val roles = LocalOGColorRoles.current
+    val draw = remember(spec, seed, enabled, steps, roles) {
         Modifier.drawWithCache {
-            val look = SliderLook(spec, seed, enabled, this, size)
+            val look = SliderLook(spec, roles, seed, enabled, this, size)
             val frame = OGSliderFrame().apply {
                 this.enabled = enabled
                 this.steps = steps
@@ -200,9 +202,9 @@ fun OGSlider(
 }
 
 /** The spec's look resolved for one size: colours, brushes and inked paths, built once. */
-private class SliderLook(spec: OGSliderSpec, seed: Int, enabled: Boolean, density: Density, size: Size) {
+private class SliderLook(spec: OGSliderSpec, private val roles: OGColorRoles, seed: Int, enabled: Boolean, density: Density, size: Size) {
     private val alpha = if (enabled) 1f else spec.disabledAlpha.coerceIn(0f, 1f)
-    private fun color(s: String) = (s.toSpecColor() ?: Color.Transparent).let { it.copy(alpha = it.alpha * alpha) }
+    private fun color(s: String) = (roles.color(s) ?: Color.Transparent).let { it.copy(alpha = it.alpha * alpha) }
 
     val cy: Float = size.height / 2f
     val start: Float
@@ -236,7 +238,7 @@ private class SliderLook(spec: OGSliderSpec, seed: Int, enabled: Boolean, densit
             val left = start - rad
             val width = end - start + 2f * rad
             val top = cy - trackH / 2f
-            fillBrush = spec.track.fill?.sanitized()?.toBrush(left, top, width, trackH)
+            fillBrush = spec.track.fill?.let(roles::resolve)?.sanitized()?.toBrush(left, top, width, trackH)
             val ink = spec.ink
             val wobble = ink?.wobble?.dp?.toPx() ?: 0f
             val wave = ink?.wavelength?.dp?.toPx() ?: 1f
