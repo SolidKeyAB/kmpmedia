@@ -97,7 +97,7 @@ fun ogSliderThumbOutline(spec: OGSliderThumbSpec, size: Float): List<OGInkStroke
             ?.let { pts -> listOf(OGInkStroke(pts.map { OGPoint((it.x - 0.5f) * size, (it.y - 0.5f) * size) }, closed = true)) }
             .orEmpty()
         "glyph" -> spec.glyph?.let { OGInkGlyph.standard[it] }
-            ?.strokes?.map { s -> OGInkStroke(s.points.map { OGPoint((it.x - 0.5f) * size, (it.y - 0.5f) * size) }, s.closed) }
+            ?.strokes?.map { s -> s.copy(points = s.points.map { OGPoint((it.x - 0.5f) * size, (it.y - 0.5f) * size) }) }
             .orEmpty()
         else -> emptyList()
     }

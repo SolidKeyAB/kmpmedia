@@ -6262,17 +6262,55 @@ final class com.solidkey.painpoints.icon/OGInkGlyph { // com.solidkey.painpoints
     }
 }
 
+final class com.solidkey.painpoints.icon/OGInkPenSpec { // com.solidkey.painpoints.icon/OGInkPenSpec|null[0]
+    constructor <init>(kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ...) // com.solidkey.painpoints.icon/OGInkPenSpec.<init>|<init>(kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+
+    final val body // com.solidkey.painpoints.icon/OGInkPenSpec.body|{}body[0]
+        final fun <get-body>(): kotlin/Float // com.solidkey.painpoints.icon/OGInkPenSpec.body.<get-body>|<get-body>(){}[0]
+    final val roughness // com.solidkey.painpoints.icon/OGInkPenSpec.roughness|{}roughness[0]
+        final fun <get-roughness>(): kotlin/Float // com.solidkey.painpoints.icon/OGInkPenSpec.roughness.<get-roughness>|<get-roughness>(){}[0]
+    final val width // com.solidkey.painpoints.icon/OGInkPenSpec.width|{}width[0]
+        final fun <get-width>(): kotlin/Float // com.solidkey.painpoints.icon/OGInkPenSpec.width.<get-width>|<get-width>(){}[0]
+
+    final fun component1(): kotlin/Float // com.solidkey.painpoints.icon/OGInkPenSpec.component1|component1(){}[0]
+    final fun component2(): kotlin/Float // com.solidkey.painpoints.icon/OGInkPenSpec.component2|component2(){}[0]
+    final fun component3(): kotlin/Float // com.solidkey.painpoints.icon/OGInkPenSpec.component3|component3(){}[0]
+    final fun copy(kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ...): com.solidkey.painpoints.icon/OGInkPenSpec // com.solidkey.painpoints.icon/OGInkPenSpec.copy|copy(kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.icon/OGInkPenSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.solidkey.painpoints.icon/OGInkPenSpec.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.solidkey.painpoints.icon/OGInkPenSpec.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.solidkey.painpoints.icon/OGInkPenSpec> { // com.solidkey.painpoints.icon/OGInkPenSpec.$serializer|null[0]
+        final val descriptor // com.solidkey.painpoints.icon/OGInkPenSpec.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.solidkey.painpoints.icon/OGInkPenSpec.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.solidkey.painpoints.icon/OGInkPenSpec.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.solidkey.painpoints.icon/OGInkPenSpec // com.solidkey.painpoints.icon/OGInkPenSpec.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.solidkey.painpoints.icon/OGInkPenSpec) // com.solidkey.painpoints.icon/OGInkPenSpec.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.solidkey.painpoints.icon.OGInkPenSpec){}[0]
+    }
+
+    final object Companion { // com.solidkey.painpoints.icon/OGInkPenSpec.Companion|null[0]
+        final val Bold // com.solidkey.painpoints.icon/OGInkPenSpec.Companion.Bold|{}Bold[0]
+            final fun <get-Bold>(): com.solidkey.painpoints.icon/OGInkPenSpec // com.solidkey.painpoints.icon/OGInkPenSpec.Companion.Bold.<get-Bold>|<get-Bold>(){}[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.solidkey.painpoints.icon/OGInkPenSpec> // com.solidkey.painpoints.icon/OGInkPenSpec.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final class com.solidkey.painpoints.icon/OGInkStroke { // com.solidkey.painpoints.icon/OGInkStroke|null[0]
-    constructor <init>(kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint>, kotlin/Boolean = ...) // com.solidkey.painpoints.icon/OGInkStroke.<init>|<init>(kotlin.collections.List<com.solidkey.painpoints.shape.OGPoint>;kotlin.Boolean){}[0]
+    constructor <init>(kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint>, kotlin/Boolean = ..., kotlin/Boolean = ...) // com.solidkey.painpoints.icon/OGInkStroke.<init>|<init>(kotlin.collections.List<com.solidkey.painpoints.shape.OGPoint>;kotlin.Boolean;kotlin.Boolean){}[0]
 
     final val closed // com.solidkey.painpoints.icon/OGInkStroke.closed|{}closed[0]
         final fun <get-closed>(): kotlin/Boolean // com.solidkey.painpoints.icon/OGInkStroke.closed.<get-closed>|<get-closed>(){}[0]
+    final val fill // com.solidkey.painpoints.icon/OGInkStroke.fill|{}fill[0]
+        final fun <get-fill>(): kotlin/Boolean // com.solidkey.painpoints.icon/OGInkStroke.fill.<get-fill>|<get-fill>(){}[0]
     final val points // com.solidkey.painpoints.icon/OGInkStroke.points|{}points[0]
         final fun <get-points>(): kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint> // com.solidkey.painpoints.icon/OGInkStroke.points.<get-points>|<get-points>(){}[0]
 
     final fun component1(): kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint> // com.solidkey.painpoints.icon/OGInkStroke.component1|component1(){}[0]
     final fun component2(): kotlin/Boolean // com.solidkey.painpoints.icon/OGInkStroke.component2|component2(){}[0]
-    final fun copy(kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint> = ..., kotlin/Boolean = ...): com.solidkey.painpoints.icon/OGInkStroke // com.solidkey.painpoints.icon/OGInkStroke.copy|copy(kotlin.collections.List<com.solidkey.painpoints.shape.OGPoint>;kotlin.Boolean){}[0]
+    final fun component3(): kotlin/Boolean // com.solidkey.painpoints.icon/OGInkStroke.component3|component3(){}[0]
+    final fun copy(kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint> = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): com.solidkey.painpoints.icon/OGInkStroke // com.solidkey.painpoints.icon/OGInkStroke.copy|copy(kotlin.collections.List<com.solidkey.painpoints.shape.OGPoint>;kotlin.Boolean;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.solidkey.painpoints.icon/OGInkStroke.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.solidkey.painpoints.icon/OGInkStroke.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.solidkey.painpoints.icon/OGInkStroke.toString|toString(){}[0]
@@ -11605,7 +11643,10 @@ final object com.solidkey.painpoints.icon/OGInkGlyphs { // com.solidkey.painpoin
 
     final fun decodeGlyph(kotlin/String, kotlin/Float = ...): com.solidkey.painpoints.icon/OGInkGlyph // com.solidkey.painpoints.icon/OGInkGlyphs.decodeGlyph|decodeGlyph(kotlin.String;kotlin.Float){}[0]
     final fun decodeGlyphOrNull(kotlin/String, kotlin/Float = ...): com.solidkey.painpoints.icon/OGInkGlyph? // com.solidkey.painpoints.icon/OGInkGlyphs.decodeGlyphOrNull|decodeGlyphOrNull(kotlin.String;kotlin.Float){}[0]
+    final fun decodePen(kotlin/String): com.solidkey.painpoints.icon/OGInkPenSpec // com.solidkey.painpoints.icon/OGInkGlyphs.decodePen|decodePen(kotlin.String){}[0]
+    final fun decodePenOrNull(kotlin/String): com.solidkey.painpoints.icon/OGInkPenSpec? // com.solidkey.painpoints.icon/OGInkGlyphs.decodePenOrNull|decodePenOrNull(kotlin.String){}[0]
     final fun encode(com.solidkey.painpoints.icon/OGInkGlyph, kotlin/Float = ...): kotlin/String // com.solidkey.painpoints.icon/OGInkGlyphs.encode|encode(com.solidkey.painpoints.icon.OGInkGlyph;kotlin.Float){}[0]
+    final fun encodePen(com.solidkey.painpoints.icon/OGInkPenSpec): kotlin/String // com.solidkey.painpoints.icon/OGInkGlyphs.encodePen|encodePen(com.solidkey.painpoints.icon.OGInkPenSpec){}[0]
     final fun glyphPrompt(kotlin/String): kotlin/String // com.solidkey.painpoints.icon/OGInkGlyphs.glyphPrompt|glyphPrompt(kotlin.String){}[0]
 }
 
@@ -12557,6 +12598,8 @@ final val com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyph$s
 final val com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs$stableprop // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs$stableprop|#static{}com_solidkey_painpoints_icon_OGInkGlyphs$stableprop[0]
 final val com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs_GlyphJson_$serializer$stableprop // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs_GlyphJson_$serializer$stableprop|#static{}com_solidkey_painpoints_icon_OGInkGlyphs_GlyphJson_$serializer$stableprop[0]
 final val com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs_StrokeJson_$serializer$stableprop // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs_StrokeJson_$serializer$stableprop|#static{}com_solidkey_painpoints_icon_OGInkGlyphs_StrokeJson_$serializer$stableprop[0]
+final val com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkPenSpec$stableprop // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkPenSpec$stableprop|#static{}com_solidkey_painpoints_icon_OGInkPenSpec$stableprop[0]
+final val com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkPenSpec_$serializer$stableprop // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkPenSpec_$serializer$stableprop|#static{}com_solidkey_painpoints_icon_OGInkPenSpec_$serializer$stableprop[0]
 final val com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkStroke$stableprop // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkStroke$stableprop|#static{}com_solidkey_painpoints_icon_OGInkStroke$stableprop[0]
 final val com.solidkey.painpoints.image.animating/com_solidkey_painpoints_image_animating_OGAnimationImage$stableprop // com.solidkey.painpoints.image.animating/com_solidkey_painpoints_image_animating_OGAnimationImage$stableprop|#static{}com_solidkey_painpoints_image_animating_OGAnimationImage$stableprop[0]
 final val com.solidkey.painpoints.image.animating/com_solidkey_painpoints_image_animating_OGAnimationSpec$stableprop // com.solidkey.painpoints.image.animating/com_solidkey_painpoints_image_animating_OGAnimationSpec$stableprop|#static{}com_solidkey_painpoints_image_animating_OGAnimationSpec$stableprop[0]
@@ -12967,6 +13010,8 @@ final fun (com.solidkey.painpoints.depth/OGPerspectiveCamera).com.solidkey.painp
 final fun (com.solidkey.painpoints.depth/OGPerspectiveCamera).com.solidkey.painpoints.depth/screenYAt(kotlin/Float, kotlin/Float): kotlin/Float // com.solidkey.painpoints.depth/screenYAt|screenYAt@com.solidkey.painpoints.depth.OGPerspectiveCamera(kotlin.Float;kotlin.Float){}[0]
 final fun (com.solidkey.painpoints.depth/OGPerspectiveCamera).com.solidkey.painpoints.depth/screenYForHeight(kotlin/Float, kotlin/Float, kotlin/Float): kotlin/Float // com.solidkey.painpoints.depth/screenYForHeight|screenYForHeight@com.solidkey.painpoints.depth.OGPerspectiveCamera(kotlin.Float;kotlin.Float;kotlin.Float){}[0]
 final fun (com.solidkey.painpoints.depth/OGScrollLayer).com.solidkey.painpoints.depth/resolveColors(): com.solidkey.painpoints.depth/OGScrollLayerColors // com.solidkey.painpoints.depth/resolveColors|resolveColors@com.solidkey.painpoints.depth.OGScrollLayer(){}[0]
+final fun (com.solidkey.painpoints.icon/OGInkGlyph).com.solidkey.painpoints.icon/inkOutlines(kotlin/Float, kotlin/Float, kotlin/Float, com.solidkey.painpoints.icon/OGInkPenSpec = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ...): kotlin.collections/List<kotlin.collections/List<com.solidkey.painpoints.shape/OGPoint>> // com.solidkey.painpoints.icon/inkOutlines|inkOutlines@com.solidkey.painpoints.icon.OGInkGlyph(kotlin.Float;kotlin.Float;kotlin.Float;com.solidkey.painpoints.icon.OGInkPenSpec;kotlin.Int;kotlin.Float;kotlin.Float){}[0]
+final fun (com.solidkey.painpoints.icon/OGInkGlyph).com.solidkey.painpoints.icon/toInkPath(kotlin/Float, kotlin/Float, kotlin/Float, com.solidkey.painpoints.icon/OGInkPenSpec = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ...): androidx.compose.ui.graphics/Path // com.solidkey.painpoints.icon/toInkPath|toInkPath@com.solidkey.painpoints.icon.OGInkGlyph(kotlin.Float;kotlin.Float;kotlin.Float;com.solidkey.painpoints.icon.OGInkPenSpec;kotlin.Int;kotlin.Float;kotlin.Float){}[0]
 final fun (com.solidkey.painpoints.icon/OGInkGlyph).com.solidkey.painpoints.icon/toPath(kotlin/Float, kotlin/Float, kotlin/Float = ..., kotlin/Int = ..., kotlin/Float = ..., kotlin/Float = ...): androidx.compose.ui.graphics/Path // com.solidkey.painpoints.icon/toPath|toPath@com.solidkey.painpoints.icon.OGInkGlyph(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Float;kotlin.Float){}[0]
 final fun (com.solidkey.painpoints.image.processing/OGImageTransformation).com.solidkey.painpoints.image.processing/safeCopy(): com.solidkey.painpoints.image.processing/OGImageTransformation // com.solidkey.painpoints.image.processing/safeCopy|safeCopy@com.solidkey.painpoints.image.processing.OGImageTransformation(){}[0]
 final fun (com.solidkey.painpoints.image.transform/OGImageTransformConfig).com.solidkey.painpoints.image.transform/toTransformations(): kotlin.collections/List<com.solidkey.painpoints.image.processing/OGImageTransformation> // com.solidkey.painpoints.image.transform/toTransformations|toTransformations@com.solidkey.painpoints.image.transform.OGImageTransformConfig(){}[0]
@@ -13320,11 +13365,13 @@ final fun com.solidkey.painpoints.glass/com_solidkey_painpoints_glass_OGGlass$st
 final fun com.solidkey.painpoints.glass/com_solidkey_painpoints_glass_OGGlassSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.glass/com_solidkey_painpoints_glass_OGGlassSpec$stableprop_getter|com_solidkey_painpoints_glass_OGGlassSpec$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.glass/com_solidkey_painpoints_glass_OGGlassSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.glass/com_solidkey_painpoints_glass_OGGlassSpec_$serializer$stableprop_getter|com_solidkey_painpoints_glass_OGGlassSpec_$serializer$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.haptics/rememberOGHaptics(androidx.compose.runtime/Composer?, kotlin/Int): com.solidkey.painpoints.haptics/OGHaptics // com.solidkey.painpoints.haptics/rememberOGHaptics|rememberOGHaptics(androidx.compose.runtime.Composer?;kotlin.Int){}[0]
-final fun com.solidkey.painpoints.icon/OGInkIcon(com.solidkey.painpoints.icon/OGInkGlyph, kotlin/String?, androidx.compose.ui/Modifier?, androidx.compose.ui.unit/Dp, androidx.compose.ui.graphics/Color, androidx.compose.ui.unit/Dp, kotlin/Float, kotlin/Int, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.icon/OGInkIcon|OGInkIcon(com.solidkey.painpoints.icon.OGInkGlyph;kotlin.String?;androidx.compose.ui.Modifier?;androidx.compose.ui.unit.Dp;androidx.compose.ui.graphics.Color;androidx.compose.ui.unit.Dp;kotlin.Float;kotlin.Int;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.solidkey.painpoints.icon/OGInkIcon(com.solidkey.painpoints.icon/OGInkGlyph, kotlin/String?, androidx.compose.ui/Modifier?, androidx.compose.ui.unit/Dp, androidx.compose.ui.graphics/Color, com.solidkey.painpoints.icon/OGInkPenSpec?, kotlin/Int, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.icon/OGInkIcon|OGInkIcon(com.solidkey.painpoints.icon.OGInkGlyph;kotlin.String?;androidx.compose.ui.Modifier?;androidx.compose.ui.unit.Dp;androidx.compose.ui.graphics.Color;com.solidkey.painpoints.icon.OGInkPenSpec?;kotlin.Int;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyph$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyph$stableprop_getter|com_solidkey_painpoints_icon_OGInkGlyph$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs$stableprop_getter|com_solidkey_painpoints_icon_OGInkGlyphs$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs_GlyphJson_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs_GlyphJson_$serializer$stableprop_getter|com_solidkey_painpoints_icon_OGInkGlyphs_GlyphJson_$serializer$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs_StrokeJson_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkGlyphs_StrokeJson_$serializer$stableprop_getter|com_solidkey_painpoints_icon_OGInkGlyphs_StrokeJson_$serializer$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkPenSpec$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkPenSpec$stableprop_getter|com_solidkey_painpoints_icon_OGInkPenSpec$stableprop_getter(){}[0]
+final fun com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkPenSpec_$serializer$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkPenSpec_$serializer$stableprop_getter|com_solidkey_painpoints_icon_OGInkPenSpec_$serializer$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkStroke$stableprop_getter(): kotlin/Int // com.solidkey.painpoints.icon/com_solidkey_painpoints_icon_OGInkStroke$stableprop_getter|com_solidkey_painpoints_icon_OGInkStroke$stableprop_getter(){}[0]
 final fun com.solidkey.painpoints.image.animating/OGAnimatedContainer(kotlin.collections/Set<com.solidkey.painpoints.image.animating/OGAnimationType>, androidx.compose.ui/Modifier?, kotlin/Int, kotlin/Float, kotlin/Float, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.image.animating/OGAnimatedContainer|OGAnimatedContainer(kotlin.collections.Set<com.solidkey.painpoints.image.animating.OGAnimationType>;androidx.compose.ui.Modifier?;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.solidkey.painpoints.image.animating/OGAnimatedImage(com.solidkey.painpoints.source/OGSourceType, kotlin.collections/Set<com.solidkey.painpoints.image.animating/OGAnimationType>, kotlin/Float, kotlin/Float, androidx.compose.ui/Modifier?, kotlin/Int, kotlin/Float, kotlin/Float, kotlin/Function1<kotlin/String, kotlin/Unit>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.solidkey.painpoints.image.animating/OGAnimatedImage|OGAnimatedImage(com.solidkey.painpoints.source.OGSourceType;kotlin.collections.Set<com.solidkey.painpoints.image.animating.OGAnimationType>;kotlin.Float;kotlin.Float;androidx.compose.ui.Modifier?;kotlin.Int;kotlin.Float;kotlin.Float;kotlin.Function1<kotlin.String,kotlin.Unit>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
