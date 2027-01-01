@@ -120,6 +120,7 @@ object OGControls {
         {
           "cornerRadius": <dp (11)>,
           "height":       <dp (46)>,
+          "width":        <dp (null): fixed face width; width = height and cornerRadius = height/2 = a round icon button>,
           "depth":        <dp (0): 3D bottom extrusion lip, e.g. 4.5>,
           "lipColor":     <#RRGGBB (null): 3D lip shade>,
           "highlight":    <bool (false): top-edge gloss shine>,

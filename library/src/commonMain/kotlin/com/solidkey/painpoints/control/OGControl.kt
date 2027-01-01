@@ -336,7 +336,8 @@ private fun OGControlGarnish(spec: OGGarnishSpec, seed: Int) {
     }
 }
 
-private fun List<OGPoint>.toClosedPath(): Path = Path().apply {
+/** A closed polyline [Path] through these points (shared by the control package's inked frames). */
+internal fun List<OGPoint>.toClosedPath(): Path = Path().apply {
     if (isEmpty()) return@apply
     moveTo(this@toClosedPath[0].x, this@toClosedPath[0].y)
     for (i in 1 until size) lineTo(this@toClosedPath[i].x, this@toClosedPath[i].y)

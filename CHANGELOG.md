@@ -18,6 +18,35 @@ All notable changes to **KMPMedia** are documented here. The format follows
   Standard set: `Back`, `Close`, `Menu`, `Chat`, `Speaker`, `SpeakerOff`, `SpeakerMuted`, `Replay`,
   `Info`. Build your own with `OGInkGlyph.fromGrid`; `inked` is pure and `toPath` gives a cacheable
   `Path`.
+- `OGBalloonSpec` + `OGBalloonTail` + `Modifier.ogBalloon` + `drawOGBalloon` / `ogBalloonPath`: a hand-inked
+  balloon frame (cream fill, inked rim, a tail on any edge at any position). `tail = null` is a tail-less
+  inked **panel**, so the one primitive skins speech bubbles, popovers and dialog containers. The outline
+  is built once per size; `ogBalloonOutline` is the pure geometry.
+- `OGBalloons`: JSON codec, model prompt (`balloonPrompt`) and presets `speech`, `panel`, `banner`,
+  `tooltip`, `night`. `OGBalloonSpec` is `@Serializable` (colour strings, sizes in dp).
+- `OGInkGlyphs`: a model or designer draws an icon as JSON strokes on a 24 grid; `decodeGlyph` turns it
+  into an `OGInkGlyph` (points clamped to the grid, degenerate strokes dropped), `encode` writes one
+  back, and `glyphPrompt` constrains a model to a clean line icon.
+- `OGControls.controlPrompt` documents the new `width` (round icon buttons as JSON).
+- `OGPopover`: content in a balloon whose tail points at its anchor, springing open from the tail tip with
+  `OGSpringValue`. Built on the common `Popup`; anchors to its parent layout like a dropdown menu, opens
+  `Below` or `Above`, flips when there is no room and stays inside the window. The spring runs only while
+  it moves, and scale / fade are applied in the draw phase.
+- `OGSlider`: a **skinnable slider**. All the behaviour (tap to jump, drag to slide, `steps` snapping like
+  Material's slider, a press squash, at least 44dp tall, range and set-progress accessibility semantics)
+  with the look supplied as data or code:
+  - `OGSliderSpec` (`@Serializable`): track thickness, roundness, colours and an optional gradient; thumb
+    shape `circle` / `pill` / `square` / `diamond` / `polygon` (any outline, e.g. a star) / `glyph` (an
+    `OGInkGlyph`) / `none`; hand-drawn ink (or `null` for crisp); ticks at the steps; press scale.
+  - `OGSliders`: JSON codec, model prompt (`sliderPrompt`) and presets `ink`, `plain`, `thin`, `chunky`,
+    `star`, so an agent can author a slider look without code.
+  - `track` / `thumb` draw slots (`DrawScope.(OGSliderFrame) -> Unit`) replace that part of the spec's
+    drawing for a look the spec can't express.
+  The value is read in the draw phase, so dragging never rebuilds the outlines. `ogSliderFraction`,
+  `ogSliderSnap` and `ogSliderThumbOutline` are pure.
+- `inkOutline`: ink any outline with a *smooth* wobble that follows arc length (resampled every quarter
+  wavelength), so tight arcs and long straight edges get the same gentle hand, with no zigzag. Closed
+  outlines wrap seamlessly.
 
 ### Changed (binary)
 - `OGControlSpec` gained a last `width` parameter, so its JVM constructor and `copy` signatures changed.
