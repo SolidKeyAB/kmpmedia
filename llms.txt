@@ -542,6 +542,11 @@ Every public entry point (composables, `Modifier.og*`, codec/preset objects, doc
 ### `com.solidkey.painpoints.haptics`
 - `OGHaptics` — Plays OGHaptic feedback through the platform's own system haptics.
 
+### `com.solidkey.painpoints.icon`
+- `OGInkStroke` — One pen stroke of an OGInkGlyph: a polyline in the glyph's unit box (`0..1` on both axes, y down).
+- `OGInkGlyph` — A hand-inked icon as plain data: a few strokes in a unit box, drawn with round caps and roughened per instance (see i…
+- `OGInkIcon()` — A hand-inked icon: an OGInkGlyph stroked with round caps and a per-seed rough edge, so it reads as drawn with the sam…
+
 ### `com.solidkey.painpoints.image`
 - `OGImageView()`
 

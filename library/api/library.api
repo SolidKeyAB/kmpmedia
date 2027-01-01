@@ -2350,6 +2350,7 @@ public final class com/solidkey/painpoints/compositor/OGResolvedLayer {
 }
 
 public final class com/solidkey/painpoints/control/OGControlKt {
+	public static final fun OGControl-lPpT5c8 (Lkotlin/jvm/functions/Function0;Ljava/lang/String;Landroidx/compose/ui/Modifier;JJLandroidx/compose/ui/graphics/Brush;ZILcom/solidkey/painpoints/control/OGControlSpec;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public static final fun OGControl-mrykkfk (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;JJLandroidx/compose/ui/graphics/Brush;ZILcom/solidkey/painpoints/control/OGControlSpec;Lcom/solidkey/painpoints/style/OGStyle;Lcom/solidkey/painpoints/text/OGTextFont;Lkotlin/jvm/functions/Function3;Ljava/lang/String;FLandroidx/compose/runtime/Composer;III)V
 	public static final fun ogControlPressEffect-3ABfNKs (Ljava/lang/String;F)Lcom/solidkey/painpoints/gesture/OGPressEffect;
 	public static synthetic fun ogControlPressEffect-3ABfNKs$default (Ljava/lang/String;FILjava/lang/Object;)Lcom/solidkey/painpoints/gesture/OGPressEffect;
@@ -2397,12 +2398,13 @@ public final class com/solidkey/painpoints/control/OGControlSpec {
 	public static final field $stable I
 	public static final field Companion Lcom/solidkey/painpoints/control/OGControlSpec$Companion;
 	public fun <init> ()V
-	public fun <init> (FFFLjava/lang/String;ZFLjava/lang/String;FLcom/solidkey/painpoints/control/OGControlOutline;Lcom/solidkey/painpoints/style/OGStyleSpec;Lcom/solidkey/painpoints/ai/OGFillSpec;Lcom/solidkey/painpoints/control/OGGarnishSpec;)V
-	public synthetic fun <init> (FFFLjava/lang/String;ZFLjava/lang/String;FLcom/solidkey/painpoints/control/OGControlOutline;Lcom/solidkey/painpoints/style/OGStyleSpec;Lcom/solidkey/painpoints/ai/OGFillSpec;Lcom/solidkey/painpoints/control/OGGarnishSpec;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (FFFLjava/lang/String;ZFLjava/lang/String;FLcom/solidkey/painpoints/control/OGControlOutline;Lcom/solidkey/painpoints/style/OGStyleSpec;Lcom/solidkey/painpoints/ai/OGFillSpec;Lcom/solidkey/painpoints/control/OGGarnishSpec;Ljava/lang/Float;)V
+	public synthetic fun <init> (FFFLjava/lang/String;ZFLjava/lang/String;FLcom/solidkey/painpoints/control/OGControlOutline;Lcom/solidkey/painpoints/style/OGStyleSpec;Lcom/solidkey/painpoints/ai/OGFillSpec;Lcom/solidkey/painpoints/control/OGGarnishSpec;Ljava/lang/Float;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()F
 	public final fun component10 ()Lcom/solidkey/painpoints/style/OGStyleSpec;
 	public final fun component11 ()Lcom/solidkey/painpoints/ai/OGFillSpec;
 	public final fun component12 ()Lcom/solidkey/painpoints/control/OGGarnishSpec;
+	public final fun component13 ()Ljava/lang/Float;
 	public final fun component2 ()F
 	public final fun component3 ()F
 	public final fun component4 ()Ljava/lang/String;
@@ -2411,8 +2413,8 @@ public final class com/solidkey/painpoints/control/OGControlSpec {
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()F
 	public final fun component9 ()Lcom/solidkey/painpoints/control/OGControlOutline;
-	public final fun copy (FFFLjava/lang/String;ZFLjava/lang/String;FLcom/solidkey/painpoints/control/OGControlOutline;Lcom/solidkey/painpoints/style/OGStyleSpec;Lcom/solidkey/painpoints/ai/OGFillSpec;Lcom/solidkey/painpoints/control/OGGarnishSpec;)Lcom/solidkey/painpoints/control/OGControlSpec;
-	public static synthetic fun copy$default (Lcom/solidkey/painpoints/control/OGControlSpec;FFFLjava/lang/String;ZFLjava/lang/String;FLcom/solidkey/painpoints/control/OGControlOutline;Lcom/solidkey/painpoints/style/OGStyleSpec;Lcom/solidkey/painpoints/ai/OGFillSpec;Lcom/solidkey/painpoints/control/OGGarnishSpec;ILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGControlSpec;
+	public final fun copy (FFFLjava/lang/String;ZFLjava/lang/String;FLcom/solidkey/painpoints/control/OGControlOutline;Lcom/solidkey/painpoints/style/OGStyleSpec;Lcom/solidkey/painpoints/ai/OGFillSpec;Lcom/solidkey/painpoints/control/OGGarnishSpec;Ljava/lang/Float;)Lcom/solidkey/painpoints/control/OGControlSpec;
+	public static synthetic fun copy$default (Lcom/solidkey/painpoints/control/OGControlSpec;FFFLjava/lang/String;ZFLjava/lang/String;FLcom/solidkey/painpoints/control/OGControlOutline;Lcom/solidkey/painpoints/style/OGStyleSpec;Lcom/solidkey/painpoints/ai/OGFillSpec;Lcom/solidkey/painpoints/control/OGGarnishSpec;Ljava/lang/Float;ILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGControlSpec;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCornerRadius ()F
 	public final fun getDepth ()F
@@ -2426,7 +2428,10 @@ public final class com/solidkey/painpoints/control/OGControlSpec {
 	public final fun getLipColor ()Ljava/lang/String;
 	public final fun getOutline ()Lcom/solidkey/painpoints/control/OGControlOutline;
 	public final fun getPressEffect ()Ljava/lang/String;
+	public final fun getWidth ()Ljava/lang/Float;
 	public fun hashCode ()I
+	public final fun round (F)Lcom/solidkey/painpoints/control/OGControlSpec;
+	public static synthetic fun round$default (Lcom/solidkey/painpoints/control/OGControlSpec;FILjava/lang/Object;)Lcom/solidkey/painpoints/control/OGControlSpec;
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -5402,6 +5407,59 @@ public abstract interface class com/solidkey/painpoints/haptics/OGHaptics {
 
 public final class com/solidkey/painpoints/haptics/OGHaptics_androidKt {
 	public static final fun rememberOGHaptics (Landroidx/compose/runtime/Composer;I)Lcom/solidkey/painpoints/haptics/OGHaptics;
+}
+
+public final class com/solidkey/painpoints/icon/OGInkGlyph {
+	public static final field $stable I
+	public static final field Companion Lcom/solidkey/painpoints/icon/OGInkGlyph$Companion;
+	public static final field DEFAULT_ROUGHNESS F
+	public static final field DEFAULT_SPACING F
+	public fun <init> (Ljava/util/List;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;)Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public static synthetic fun copy$default (Lcom/solidkey/painpoints/icon/OGInkGlyph;Ljava/util/List;ILjava/lang/Object;)Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getStrokes ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun inked (FFFIF)Ljava/util/List;
+	public static synthetic fun inked$default (Lcom/solidkey/painpoints/icon/OGInkGlyph;FFFIFILjava/lang/Object;)Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/solidkey/painpoints/icon/OGInkGlyph$Companion {
+	public final fun fromGrid (Ljava/util/List;F)Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public static synthetic fun fromGrid$default (Lcom/solidkey/painpoints/icon/OGInkGlyph$Companion;Ljava/util/List;FILjava/lang/Object;)Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun getBack ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun getChat ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun getClose ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun getInfo ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun getMenu ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun getReplay ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun getSpeaker ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun getSpeakerMuted ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun getSpeakerOff ()Lcom/solidkey/painpoints/icon/OGInkGlyph;
+	public final fun getStandard ()Ljava/util/Map;
+}
+
+public final class com/solidkey/painpoints/icon/OGInkIconKt {
+	public static final fun OGInkIcon-xGWUyYY (Lcom/solidkey/painpoints/icon/OGInkGlyph;Ljava/lang/String;Landroidx/compose/ui/Modifier;FJFFILandroidx/compose/runtime/Composer;II)V
+	public static final fun toPath (Lcom/solidkey/painpoints/icon/OGInkGlyph;FFFIFF)Landroidx/compose/ui/graphics/Path;
+	public static synthetic fun toPath$default (Lcom/solidkey/painpoints/icon/OGInkGlyph;FFFIFFILjava/lang/Object;)Landroidx/compose/ui/graphics/Path;
+}
+
+public final class com/solidkey/painpoints/icon/OGInkStroke {
+	public static final field $stable I
+	public fun <init> (Ljava/util/List;Z)V
+	public synthetic fun <init> (Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/util/List;Z)Lcom/solidkey/painpoints/icon/OGInkStroke;
+	public static synthetic fun copy$default (Lcom/solidkey/painpoints/icon/OGInkStroke;Ljava/util/List;ZILjava/lang/Object;)Lcom/solidkey/painpoints/icon/OGInkStroke;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClosed ()Z
+	public final fun getPoints ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/solidkey/painpoints/image/OGBrush : com/solidkey/painpoints/image/OGColorBase {

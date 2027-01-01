@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,6 +95,7 @@ private val DefaultControlLabelStyle: OGStyle =
  * @param garnish a custom overlay slot drawn above the fill and below the label (wins over the spec
  *   garnish); handy for an app-specific flourish the data garnish can't express.
  * @param contentDescription spoken label for TalkBack / VoiceOver (defaults to [label]).
+ * @see OGControl the content-slot overload, for icon buttons (with [OGControlSpec.round]).
  * @param labelPadding horizontal breathing room reserved around the label. This is what gives a
  *   width-less (shrink-wrapped) control its natural width, so the sketch edge never clips the first
  *   or last glyph. Callers that drive the width explicitly (`Modifier.width`/`weight`) still get this
@@ -116,9 +119,66 @@ fun OGControl(
     labelPadding: Dp = 14.dp,
 ) {
     val style = remember(spec.labelStyle, labelStyle) { spec.labelStyle?.toStyle() ?: labelStyle }
+    OGControl(
+        onClick = onClick,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        backgroundColor = backgroundColor,
+        contentColor = contentColor,
+        fill = fill,
+        enabled = enabled,
+        seed = seed,
+        spec = spec,
+        garnish = garnish,
+    ) {
+        Box(Modifier.padding(horizontal = labelPadding)) {
+            OGStyledText(
+                text = label,
+                style = style,
+                fontSize = spec.fontSize.sp,
+                color = contentColor,
+                font = font,
+                animated = false,
+            )
+        }
+    }
+}
+
+/**
+ * The **content-slot** [OGControl]: the same fill, hand-drawn ink outline, depth lip, garnish and
+ * [ogButton] press feedback, with any composable on top instead of a text label: an icon, an icon plus
+ * a badge, a counter. The label overload is built on this one.
+ *
+ * Pair it with [OGControlSpec.round] for a **circular** icon button:
+ * ```
+ * OGControl(onClick = ::goBack, contentDescription = "Back", seed = 3, spec = OGControlSpec().round()) {
+ *     OGInkIcon(OGInkGlyph.Back, contentDescription = null, color = Color.White)
+ * }
+ * ```
+ * The outline is sketched from [seed], so give neighbouring buttons different seeds and no two edges
+ * match. `enabled == false` also halves the [content]'s opacity (like the label overload's text).
+ *
+ * @param contentDescription spoken label for TalkBack / VoiceOver. Required because an icon-only
+ *   button has no text of its own; pass `null` only when the [content] already supplies semantics.
+ * @param content drawn centred on the face (above the garnish). It keeps its own size; add padding
+ *   inside it if you need breathing room.
+ */
+@Composable
+fun OGControl(
+    onClick: () -> Unit,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = Color(0xFF54A69B),
+    contentColor: Color = Color.White,
+    fill: Brush? = null,
+    enabled: Boolean = true,
+    seed: Int = 0,
+    spec: OGControlSpec = OGControlSpec(),
+    garnish: (@Composable BoxScope.() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val effect = remember(spec.pressEffect, spec.depth) { ogControlPressEffect(spec.pressEffect, spec.depth.dp) }
     val fillColor = if (enabled) backgroundColor else backgroundColor.copy(alpha = spec.disabledAlpha)
-    val textColor = if (enabled) contentColor else contentColor.copy(alpha = 0.5f)
     val inkColor = spec.outline?.let {
         contentColor.copy(alpha = if (enabled) it.inkAlpha else it.inkAlpha * 0.44f)
     }
@@ -136,6 +196,7 @@ fun OGControl(
 
     Box(
         modifier
+            .then(if (spec.width != null) Modifier.width(spec.width.dp) else Modifier)
             .height((spec.height + spec.depth).dp)
             .clip(RoundedCornerShape(spec.cornerRadius.dp))
             .drawWithCache {
@@ -166,7 +227,7 @@ fun OGControl(
                             color = resolvedLipColor,
                             topLeft = Offset(0f, 0f),
                             size = Size(size.width, size.height),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadiusPx),
+                            cornerRadius = CornerRadius(cornerRadiusPx),
                         )
                     }
 
@@ -176,7 +237,7 @@ fun OGControl(
                             brush,
                             topLeft = Offset(0f, 0f),
                             size = Size(size.width, faceH),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadiusPx),
+                            cornerRadius = CornerRadius(cornerRadiusPx),
                             alpha = if (enabled) 1f else spec.disabledAlpha,
                         )
                     } else {
@@ -184,7 +245,7 @@ fun OGControl(
                             fillColor,
                             topLeft = Offset(0f, 0f),
                             size = Size(size.width, faceH),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadiusPx),
+                            cornerRadius = CornerRadius(cornerRadiusPx),
                         )
                     }
 
@@ -198,7 +259,7 @@ fun OGControl(
                             ),
                             topLeft = Offset(0f, 0f),
                             size = Size(size.width, faceH * 0.44f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadiusPx),
+                            cornerRadius = CornerRadius(cornerRadiusPx),
                         )
                     }
 
@@ -223,16 +284,11 @@ fun OGControl(
                 spec.garnish != null -> OGControlGarnish(spec.garnish, seed)
             }
         }
-        Box(Modifier.padding(horizontal = labelPadding)) {
-            OGStyledText(
-                text = label,
-                style = style,
-                fontSize = spec.fontSize.sp,
-                color = textColor,
-                font = font,
-                animated = false,
-            )
-        }
+        Box(
+            if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.5f },
+            contentAlignment = Alignment.Center,
+            content = content,
+        )
     }
 }
 

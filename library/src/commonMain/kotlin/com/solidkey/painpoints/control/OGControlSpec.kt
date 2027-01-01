@@ -27,7 +27,7 @@ import kotlin.math.sin
 data class OGControlSpec(
     /** Corner radius in `dp`. */
     val cornerRadius: Float = 11f,
-    /** Control height in `dp` (width comes from the modifier the caller passes). */
+    /** Control height in `dp`. */
     val height: Float = 46f,
     /** 3D extrusion bottom lip depth in `dp`. `0` = flat button, `3..6` = juicy 3D game button. */
     val depth: Float = 0f,
@@ -50,7 +50,20 @@ data class OGControlSpec(
     val fill: OGFillSpec? = null,
     /** Optional seasonal garnish dripping on the control (e.g. Halloween slime, winter snow). */
     val garnish: OGGarnishSpec? = null,
-)
+    /** Fixed face width in `dp`; `null` (default) = the width comes from the modifier the caller passes
+     *  (or the content's natural width). [round] sets it equal to [height]. */
+    val width: Float? = null,
+) {
+    /**
+     * This skin as a **circle** of [diameter] `dp`: [width] = [height] = [diameter] and [cornerRadius] =
+     * half of it, so the face, the ink outline and the clip are all round. Everything else (outline,
+     * fill, depth, press effect, garnish) is kept, so it composes with presets:
+     * `OGControls.preset("slime")!!.round()`. The default 44dp is the minimum comfortable touch target.
+     * A [depth] lip still extends below the circle.
+     */
+    fun round(diameter: Float = 44f): OGControlSpec =
+        copy(width = diameter, height = diameter, cornerRadius = diameter / 2f)
+}
 
 /**
  * The hand-drawn ink edge of an [OGControl]: a rounded-rect inset from the button, roughened into a
